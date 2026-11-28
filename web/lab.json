@@ -378,6 +378,57 @@
    },
    "status": "kept",
    "why": "Before: democracies never broke up a protest, and autocracies did so 55% of the time, always as a heavy crackdown. Real records show police break up or arrest protesters in about a quarter of protests even in democracies, and deadly force is rare outside autocracies. New rates, any crackdown / deadly force: democracies 28% / 2%, hybrid 40% / 8%, autocracies 55% / 15%. On unseen countries the average miss on deadly force fell from 0.23-0.24 to 0.06-0.07, and on any crackdown from 0.16-0.20 to 0.14-0.15. Each country's V-Dem repression score added nothing on top of the kind of government (rank match 0.36 vs 0.37, 0.71 vs 0.68), so it isn't used."
+  },
+  {
+   "id": "hours",
+   "name": "Working hours",
+   "what": "Average hours worked a year per worker: long hours add a little day-to-day stress.",
+   "source": "Penn World Table via Our World in Data (annual working hours per worker), 130 countries",
+   "quick": {
+    "note": "Variables test: tuned on half the countries, scored on the other half, then on each country's real ups and downs 2015-2023"
+   },
+   "status": "kept",
+   "why": "Passed both rounds at the smallest strength tried (0.05 a standard unit): countries it never saw 0.839 to 0.845 and 0.779 to 0.783; year-to-year ups and downs unchanged (0.274 to 0.273). A small, steady help; it doesn't explain South Korea, whose hours are close to average."
+  },
+  {
+   "id": "resistance",
+   "name": "Resistance (getting used to lasting conditions)",
+   "what": "Simulated people slowly get used to stress that lasts for years, while a sudden shock lands in full.",
+   "source": "The simulation's own stress, remembered with a half-life of one or three years",
+   "quick": {
+    "note": "Resistance test: six settings, two rounds"
+   },
+   "status": "rejected",
+   "why": "Round 1 barely improved (0.839 to 0.848 and 0.779 to 0.782 on unseen countries), and round 2 got worse (ups and downs 0.274 to 0.245): it dulled real collapses like Lebanon's. The over-punishment of unequal and violent countries doesn't come through remembered stress."
+  },
+  {
+   "id": "shock",
+   "name": "Economic shock",
+   "what": "Inflation jumping above a country's own recent normal, and income per person falling, in that year.",
+   "source": "World Bank inflation and income per person, 2012-2023",
+   "quick": {
+    "note": "Variables test: three strengths, two rounds"
+   },
+   "status": "rejected",
+   "why": "Didn't help unseen countries (0.839 to 0.839, 0.779 to 0.776) and made year-to-year ups and downs worse (0.274 to 0.242). Sri Lanka and Egypt still come out far too happy: their collapse needs another explanation."
+  },
+  {
+   "id": "womenlaw",
+   "name": "Women's legal freedoms",
+   "what": "The World Bank's Women, Business and the Law index.",
+   "source": "World Bank (SG.LAW.INDX)",
+   "quick": null,
+   "status": "next",
+   "why": "Not tested yet: too few countries came back from the download. To try again with the full yearly file."
+  },
+  {
+   "id": "household",
+   "name": "Family ties (household size)",
+   "what": "Average number of people per household.",
+   "source": "UN household size data",
+   "quick": null,
+   "status": "next",
+   "why": "Not tested yet: the data file couldn't be found at the address tried. To find the right source."
   }
  ],
  "migration_baseline": {
@@ -432,6 +483,11 @@
      "United States, county by county",
      "U.S. Census Bureau American Community Survey 2017-2021, via CDC PLACES; county land area from the Census gazetteer",
      "At the finer levels of detail the US splits into its 3,143 counties (small ones grouped with neighbours): each gets its own hardship (share below 150% of the poverty line), unemployment, crowding, age and broadband, moved from the national figures by how far the county is from the US average. Inequality stays national."
+    ],
+    [
+     "Working hours",
+     "Penn World Table via Our World in Data",
+     "Long hours add a little day-to-day stress (0.05 a standard unit; passed the variables test)."
     ]
    ]
   },
@@ -483,6 +539,11 @@
      "Trade and stock market size",
      "World Bank Open Data (NE.TRD.GNFS.ZS, CM.MKT.LCAP.GD.ZS)",
      "Who trades with whom, and each country's market on the World Exchange page."
+    ],
+    [
+     "Growth reaching people",
+     "The simulation's own economy; World Bank growth",
+     "Each month, income per person grows with the country's simulated growth less its population growth, and poverty falls with the income most people feel: in unequal countries the gains reach most people less (in proportion to 1 - Gini). Internet, cities and ageing move on too; unemployment rises when growth falls below the usual pace."
     ]
    ]
   },
