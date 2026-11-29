@@ -657,6 +657,13 @@ export function mountGlobe(root, opts = {}) {
     }
   });
 
+  // ---- on a phone, the map's notes fold away behind a button so they don't cover the globe
+  const capBtn = document.getElementById("capBtn"), globeFig = document.getElementById("globe");
+  if (capBtn && globeFig) capBtn.addEventListener("click", () => {
+    const open = globeFig.classList.toggle("cap-open");
+    capBtn.setAttribute("aria-expanded", String(open)); capBtn.textContent = open ? "Hide notes" : "About this map";
+  });
+
   // ---- weather (an example, full screen only, off until ticked)
   const wxLabel = document.getElementById("wxToggle"), wxBox = document.getElementById("wxBox");
   function setWeather(on) {
