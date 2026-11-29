@@ -137,7 +137,7 @@ export function addMoon(scene, world, camera) {
   const moon = new THREE.Mesh(new THREE.SphereGeometry(SIZE, 64, 32), mat);
   moon.visible = false;
   scene.add(moon);
-  let base = null, secs = 300, t0 = 0;
+  let base = null, secs = 300, t0 = 0, fixedDay = null, last = null;
   const dir = new THREE.Vector3(), q = new THREE.Quaternion();
   return {
     setWorld(g) {                                 // a new simulated month has begun
@@ -147,10 +147,13 @@ export function addMoon(scene, world, camera) {
       secs = Math.max(30, Number(g.month_secs) || 300); t0 = performance.now();
       moon.visible = true; this.tick(t0);
     },
+    // for filming: where the moon and sun are overhead now, and holding the moon on one day of the month
+    info() { return last && { moon: last.moon, sun: last.sun, ahead: last.ahead }; },
+    hold(day) { fixedDay = day == null ? null : Math.max(0, Math.min(30, day)); },
     tick(now) {                                   // glide through the month: one simulated day per secs/30 seconds
       if (base == null) return;
-      const day = Math.min(30, ((now - t0) / 1000 / secs) * 30);
-      const p = overhead(base + day);
+      const day = fixedDay != null ? fixedDay : Math.min(30, ((now - t0) / 1000 / secs) * 30);
+      const p = overhead(base + day); last = p;
       // the real moon's direction, turned with the globe
       world.getWorldQuaternion(q);
       dir.copy(vec(p.moon[0], p.moon[1], 1)).applyQuaternion(q).normalize();
