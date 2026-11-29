@@ -3,7 +3,7 @@
 // seconds later the weather satellites' latest hour (GOES-East, GOES-West, Himawari) fades in over the Americas, the
 // Pacific, Asia and Australia. From there the clouds travel on the real winds about 3 km up (the forecast for this
 // hour, from Open-Meteo, fetched by the coordinator a few times a day): each cloud follows the wind's path, curving
-// round lows and highs, so storms turn the way they really are turning. Half an hour of weather passes each second.
+// round lows and highs, so storms turn the way they really are turning. Two hours of weather pass each second.
 // It starts as the real sky and then moves like it; it isn't a forecast, and it isn't the simulated world's weather.
 import * as THREE from "/vendor/three.min.js";
 
@@ -94,8 +94,8 @@ export function texture(cloud) {
 // its cloud was. Carrying a picture far smears it, so two copies run half a cycle apart and take turns, each fading
 // out before it has gone too far (a "flow map"); the eye sees one steady drift, never a jump.
 const MAXW = 45;                                         // m/s the wind texture can hold
-const SIM = 1800;                                        // seconds of weather a second (half an hour)
-const CYCLE = 16;                                        // seconds a copy lives (8 hours of weather)
+const SIM = 7200;                                        // seconds of weather a second (two hours)
+const CYCLE = 10;                                        // seconds a copy lives (20 hours of weather)
 
 // typical winds when the real ones aren't there: easterly trades, westerlies, polar easterlies (m/s)
 function usualWind(lat) {
