@@ -91,6 +91,9 @@ export function addMoon(scene, world, camera) {
       world.getWorldQuaternion(q);
       dir.copy(vec(p.moon[0], p.moon[1], 1)).applyQuaternion(q).normalize();
       moon.position.copy(dir).multiplyScalar(DIST);     // a real orbit: it passes behind the planet and in front of it
+      // seen from here the moon is far closer than the real one, so on the near side perspective would blow it up;
+      // keep it looking its true size next to the planet, about a quarter of Earth's width, wherever it is in its orbit
+      moon.scale.setScalar(moon.position.distanceTo(camera.position) / Math.max(camera.position.length(), 1e-3));
       sunDir.copy(vec(p.sun[0], p.sun[1], 1)).applyQuaternion(q).normalize();   // lit by the real sun, turned with the globe
     },
   };
