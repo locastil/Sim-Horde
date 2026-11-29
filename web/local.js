@@ -13,7 +13,7 @@ const DMAX = 4000;                              // people per km² that the dens
 const STOPS = [[1.0, [1.0, 0.24, 0.18]], [3.0, [1.0, 0.5, 0.12]], [5.0, [1.0, 0.8, 0.15]], [7.0, [0.25, 0.9, 0.5]], [9.0, [0.1, 0.78, 1.0]]];
 function moodColor(h) {
   if (h == null) return [0.85, 0.85, 0.8];
-  h = Math.min(9, Math.floor(Math.max(0, h) / 2) * 2 + 1);   // solid bands: each fifth of 0-10 is one colour
+  h = h >= 10 ? 9 : h >= 8 ? 7 : h >= 7 ? 5 : h >= 6 ? 3 : 1;   // solid bands: red below 6, orange 6s, yellow 7s, green 8-9, teal 10
   if (h <= STOPS[0][0]) return STOPS[0][1];
   for (let i = 1; i < STOPS.length; i++) if (h <= STOPS[i][0]) {
     const [a, ca] = STOPS[i - 1], [b, cb] = STOPS[i], f = (h - a) / (b - a);

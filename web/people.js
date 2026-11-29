@@ -10,12 +10,12 @@ const BUDGET = { low: 20000, medium: 60000, high: 160000, epic: 320000 };   // l
 const DETAIL = { Low: 0.6, Medium: 0.75, High: 0.9, Ultra: 1 };
 
 // the same colours as the happiness meter under the globe. The scale reads the 0-10 life rating as it is: red
-// in five solid bands, one per fifth of the 0-10 scale: red 0-2, orange 2-4, yellow 4-6, green 6-8, teal 8-10
+// in solid bands: red below 6, orange in the 6s, yellow in the 7s, green from 8, teal at 10
 // (a little more saturated than the meter, since small lights on a dark globe read paler)
 const STOPS = [[1.0, [1.0, 0.24, 0.18]], [3.0, [1.0, 0.5, 0.12]], [5.0, [1.0, 0.8, 0.15]], [7.0, [0.25, 0.9, 0.5]], [9.0, [0.1, 0.78, 1.0]]];
 function moodColor(h) {
   if (h == null) return [0.85, 0.85, 0.8];
-  h = Math.min(9, Math.floor(Math.max(0, h) / 2) * 2 + 1);   // solid bands: each fifth of 0-10 is one colour
+  h = h >= 10 ? 9 : h >= 8 ? 7 : h >= 7 ? 5 : h >= 6 ? 3 : 1;   // solid bands: red below 6, orange 6s, yellow 7s, green 8-9, teal 10
   if (h <= STOPS[0][0]) return STOPS[0][1];
   for (let i = 1; i < STOPS.length; i++) if (h <= STOPS[i][0]) {
     const [a, ca] = STOPS[i - 1], [b, cb] = STOPS[i], f = (h - a) / (b - a);

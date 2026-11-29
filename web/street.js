@@ -29,7 +29,7 @@
     return { h, busy, protests: !!(nv && nv.protests), conflict: !!(nv && nv.conflict), stag: mk && mk.flags && mk.flags.includes("stagflation") };
   }
   function happyColor(h) {
-    h = Math.min(9, Math.floor(Math.max(0, h) / 2) * 2 + 1);   // solid bands: each fifth of 0-10 is one colour
+    h = h >= 10 ? 9 : h >= 8 ? 7 : h >= 7 ? 5 : h >= 6 ? 3 : 1;   // solid bands: red below 6, orange 6s, yellow 7s, green 8-9, teal 10
     const stops = [[1.0, [232, 76, 61]], [3.0, [240, 140, 64]], [5.0, [242, 200, 92]], [7.0, [96, 200, 150]], [9.0, [30, 170, 190]]];   // same as the globe
     if (h <= stops[0][0]) return `rgb(${stops[0][1]})`;
     for (let i = 1; i < stops.length; i++) {
