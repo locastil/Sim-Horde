@@ -8,7 +8,8 @@
 import * as THREE from "/vendor/three.min.js";
 
 const W = 1024, H = 512, HOURS = 8;
-const GEO = ["GOES-East_ABI_Band13_Clean_Infrared", "GOES-West_ABI_Band13_Clean_Infrared", "Himawari_AHI_Band13_Clean_Infrared"];
+// each weather satellite and the longitude it sits over (its pictures are sharpest beneath it, and fade at the edge)
+const GEO = [["GOES-East_ABI_Band13_Clean_Infrared", -75.2], ["GOES-West_ABI_Band13_Clean_Infrared", -137.2], ["Himawari_AHI_Band13_Clean_Infrared", 140.7]];
 const POLAR = ["VIIRS_NOAA20_Brightness_Temp_BandI5_Night", "VIIRS_NOAA20_Brightness_Temp_BandI5_Day"];
 const url = (layer, time) => "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0" +
   `&LAYERS=${layer}&STYLES=&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=${W}&HEIGHT=${H}&FORMAT=image/png&TIME=${time}`;
@@ -22,12 +23,13 @@ async function pixels(layer, time) {
 }
 
 // how cloudy each pixel is, 0-1, or -1 where the picture has nothing
-// geostationary infrared: grey for warm (dark sea and land, lighter low cloud), colours for the coldest, tallest tops
+// geostationary infrared: a grey ramp up to about -30°C (darker is warmer: sea, land, then lighter for low and middle
+// cloud), then colours for the colder, taller tops (blue, then green, yellow and red for the coldest storms)
 function geoCloud(p, k) {
   if (p[k + 3] < 128) return -1;
-  const r = p[k] / 255, g = p[k + 1] / 255, b = p[k + 2] / 255, hi = Math.max(r, g, b), lo = Math.min(r, g, b);
-  if (hi - lo > 0.18) return 1;
-  return Math.max(0, Math.min(1, (lo - 0.42) / 0.3));
+  const r = p[k], g = p[k + 1], b = p[k + 2], hi = Math.max(r, g, b), lo = Math.min(r, g, b);
+  if (hi - lo > 46) return b >= r && b >= g ? 0.75 : 1;
+  return Math.max(0, Math.min(1, (lo - 140) / 80));
 }
 // VIIRS infrared: a ramp from pale (warm ground) to deep purple (cold cloud tops)
 function polarCloud(p, k) {
@@ -51,13 +53,23 @@ export async function build(onStill, onFrames) {
   const times = Array.from({ length: HOURS }, (_, h) => new Date(end - (HOURS - 1 - h) * 3600e3).toISOString().replace(".000", ""));
   const frames = [];
   for (const t of times) {
-    const got = await Promise.all(GEO.map((l) => pixels(l, t).catch(() => null)));
+    const got = await Promise.all(GEO.map(([l]) => pixels(l, t).catch(() => null)));
     if (got.every((g) => !g)) continue;
     const f = Float32Array.from(still);
-    for (let i = 0; i < W * H; i++) {
-      let best = -1;
-      for (const g of got) if (g) best = Math.max(best, geoCloud(g, i * 4));
-      if (best >= 0) f[i] = best;
+    for (let j = 0; j < H; j++) {
+      const lat = (90 - (j + 0.5) / H * 180) * Math.PI / 180;
+      for (let i = 0; i < W; i++) {
+        const lon = ((i + 0.5) / W * 360 - 180) * Math.PI / 180, n = j * W + i;
+        let sum = 0, wsum = 0;
+        got.forEach((g, s) => {
+          if (!g) return;
+          const v = geoCloud(g, n * 4); if (v < 0) return;
+          // how far from the point beneath the satellite: full weight within 55°, none by 72°, blending into the still
+          const ang = Math.acos(Math.cos(lat) * Math.cos(lon - GEO[s][1] * Math.PI / 180)) * 180 / Math.PI;
+          const w = Math.max(0, Math.min(1, (72 - ang) / 17)); sum += v * w; wsum += w;
+        });
+        if (wsum > 0) { const w = Math.min(1, wsum), base = Math.max(0, still[n]); f[n] = base * (1 - w) + (sum / wsum) * w; }
+      }
     }
     frames.push(f);
   }
