@@ -168,8 +168,15 @@ float made(vec2 uv){                                     // the cloud this place
   float n = mix(n0, n1, abs(1.0 - 2.0 * p0)) / 0.75;
   n += 0.22 * (fbm3(sph(uv) + vec3(0.0, 0.0, t * 2e-7), 50.0) - 0.5);    // small billows and gaps, not smooth sheets
   float base = texture2D(climo, uv).r;                   // how cloudy this region's real sky was
+  // where the wind turns like a low (anticlockwise north of the equator, clockwise south of it) air rises and
+  // clouds gather in swirls and fronts; where it turns like a high, skies clear
+  float lat = (uv.y - 0.5) * 180.0, cl = max(0.2, cos(radians(lat)));
+  vec2 ex = vec2(2.5 / 360.0, 0.0), ey = vec2(0.0, 2.5 / 180.0);
+  float dvdx = (windAt(uv + ex).y - windAt(uv - ex).y) / (2.0 * 2.5 * 111320.0 * cl);
+  float dudy = (windAt(uv + ey).x - windAt(uv - ey).x) / (2.0 * 2.5 * 110540.0);
+  float spin = clamp((dvdx - dudy) * sign(lat) / 5e-5, -1.0, 1.0) * smoothstep(5.0, 15.0, abs(lat));
   // tuned so the made-up sky keeps the real one's amount of cloud (about a quarter of the globe, more toward the poles)
-  return smoothstep(0.56, 0.96, n * 0.8 + base * 0.55);
+  return smoothstep(0.56, 0.96, n * 0.72 + base * 0.5 + spin * 0.3 + 0.04);
 }
 void main(){
   vec2 p = back(vUv, secs);
@@ -236,9 +243,9 @@ void main(){
   // blemishes: fine noise eats into thin cloud (ragged edges, holes) and makes thick cloud lumpy, with grey
   // shadowed pockets between the brighter tops; it drifts slowly so it never looks printed on
   vec3 P = sph(vUv) + vec3(time * 0.0007, 0.0, time * 0.0003);
-  float f = fbm3(P, 110.0), g = fbm3(P, 340.0);
+  float f = fbm3(P, 70.0), g = fbm3(P, 150.0);
   float eat = (1.0 - a) * 0.75 + 0.12;
-  float b = clamp((a - eat * (1.0 - f * 1.25)) / max(0.05, 1.0 - eat * 0.6), 0.0, 1.0) * (0.8 + 0.35 * g);
+  float b = clamp((a - eat * (1.0 - f * 1.25)) / max(0.05, 1.0 - eat * 0.6), 0.0, 1.0) * (0.86 + 0.2 * g);
   float v = (196.0 + 56.0 * clamp(b * (0.6 + 0.6 * g), 0.0, 1.0)) / 255.0;
   float edge = 0.75 + 0.25 * clamp(normalize(vV).z, 0.0, 1.0);
   gl_FragColor = vec4(vec3(v, v, min(1.0, v + 0.02)) * edge, 0.94 * clamp(b, 0.0, 1.0) * opacity);
