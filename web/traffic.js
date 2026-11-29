@@ -79,12 +79,15 @@ function along(p, s, out) {
 
 const COUNTS = { low: [300, 250], medium: [700, 450], high: [1200, 700], epic: [1800, 1000] };   // [planes, ships]
 
+let carried = null;                                   // planes and ships in flight, kept when the globe is rebuilt
+
 export function addTraffic(world, tier, data) {
   const group = new THREE.Group();
   world.add(group);
   const [maxPlanes, maxShips] = COUNTS[tier] || COUNTS.medium;
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let planes = [], ships = [], pGeo = null, sGeo = null, lines = [];
+  let planes = carried ? carried.planes : [], ships = carried ? carried.ships : [], pGeo = null, sGeo = null, lines = [];
+  carried = null;
 
   function clear() {
     for (const o of [...group.children]) { group.remove(o); o.geometry && o.geometry.dispose(); o.material && o.material.dispose(); }
@@ -99,9 +102,10 @@ export function addTraffic(world, tier, data) {
     const { globe, markets, cities } = data;
     clear();
     const oldShips = new Map(), oldPlanes = new Map();
-    for (const q of ships) { if (!oldShips.has(q.key)) oldShips.set(q.key, []); oldShips.get(q.key).push(q); }
-    for (const q of planes) { if (!oldPlanes.has(q.r.key)) oldPlanes.set(q.r.key, []); oldPlanes.get(q.r.key).push(q); }
+    for (const q of ships) { if (q.gone) continue; if (!oldShips.has(q.key)) oldShips.set(q.key, []); oldShips.get(q.key).push(q); }
+    for (const q of planes) { if (q.gone) continue; if (!oldPlanes.has(q.r.key)) oldPlanes.set(q.r.key, []); oldPlanes.get(q.r.key).push(q); }
     const reuse = (m, k) => { const l = m.get(k); return l && l.length ? l.shift() : null; };
+    const old = new Set([...ships, ...planes].filter((q) => !q.gone));
     const G = (globe && globe.nations) || {}, M = (markets && markets.nations) || {}, C = (cities && cities.cities) || {};
     const fighting = (num) => !!(G[num] && G[num].conflict);
     const growth = markets && markets.world && markets.world.growth != null ? markets.world.growth : 2.5;
@@ -123,7 +127,8 @@ export function addTraffic(world, tier, data) {
       const n = Math.round(nShips * l.w / wsum);
       for (let i = 0; i < n; i++) {
         const o = reuse(oldShips, l.key);
-        ships.push(o ? { ...o, p: l.path } : { key: l.key, p: l.path, s: Math.random() * l.path.len, dir: Math.random() < 0.5 ? 1 : -1, v: 0.01 * (0.8 + Math.random() * 0.4), fade: 0 });
+        const out = Math.random() < 0.5, fresh = old.size > 0;   // after the first time, new ships leave port
+        ships.push(o ? { ...o, p: l.path, retire: false } : { key: l.key, p: l.path, s: fresh ? (out ? 0 : l.path.len) : Math.random() * l.path.len, dir: fresh ? (out ? 1 : -1) : (Math.random() < 0.5 ? 1 : -1), v: 0.01 * (0.8 + Math.random() * 0.4) });
       }
       const lg = new THREE.BufferGeometry().setFromPoints(l.path.pts);
       group.add(new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xffb547, transparent: true, opacity: 0.12 * Math.min(1, l.w / 3), depthWrite: false })));
@@ -191,7 +196,8 @@ export function addTraffic(world, tier, data) {
       const speed = 0.012 + 0.02 * Math.min(1, r.ang);                                    // radians a second: long-haul cruises faster on screen
       for (let i = 0; i < n; i++) {
         const o = reuse(oldPlanes, r.key);
-        planes.push(o ? { ...o, r } : { r, f: Math.random(), dir: Math.random() < 0.5 ? 1 : -1, v: (speed / r.ang) * (0.85 + Math.random() * 0.3) });
+        const out = Math.random() < 0.5, fresh = old.size > 0;   // after the first time, new planes take off
+        planes.push(o ? { ...o, r, retire: false } : { r, f: fresh ? (out ? 0 : 1) : Math.random(), dir: fresh ? (out ? 1 : -1) : (Math.random() < 0.5 ? 1 : -1), v: (speed / r.ang) * (0.85 + Math.random() * 0.3) });
       }
       if (r.kind === "far" && n && lines++ < 220) {
         const pts = []; const t = new THREE.Vector3();
@@ -215,6 +221,8 @@ export function addTraffic(world, tier, data) {
     if (still_.length) group.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(still_), new THREE.PointsMaterial({ color: 0xffb547, size: tier === "epic" || tier === "high" ? 2.2 : 1.8, sizeAttenuation: false, transparent: true, opacity: 0.85 })));
     if (quay.length) group.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(quay), new THREE.PointsMaterial({ color: 0xfff1d0, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.7, depthWrite: false })));
 
+    for (const l of oldShips.values()) for (const q of l) if (!q.gone) ships.push({ ...q, retire: true });
+    for (const l of oldPlanes.values()) for (const q of l) if (!q.gone) planes.push({ ...q, retire: true });
     pGeo = new THREE.BufferGeometry(); pGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(Math.max(1, planes.length) * 3), 3));
     sGeo = new THREE.BufferGeometry(); sGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(Math.max(1, ships.length) * 3), 3));
     const big = tier === "epic" || tier === "high";
@@ -230,6 +238,8 @@ export function addTraffic(world, tier, data) {
     const pa = pGeo.attributes.position.array;
     planes.forEach((q, i) => {
       q.f += q.dir * q.v * step;
+      if (q.gone) { pa[i * 3] = pa[i * 3 + 1] = pa[i * 3 + 2] = 0; return; }
+      if (q.f > 1 || q.f < 0) { if (q.retire) { q.gone = true; return; } }
       if (q.f > 1) { q.f = 1; q.dir = -1; } else if (q.f < 0) { q.f = 0; q.dir = 1; }   // land, then fly back
       slerp(q.r.a, q.r.b, q.f, t).multiplyScalar(1.004 + 0.06 * Math.sin(Math.PI * q.f) * Math.min(1, q.r.ang));
       pa[i * 3] = t.x; pa[i * 3 + 1] = t.y; pa[i * 3 + 2] = t.z;
@@ -238,6 +248,8 @@ export function addTraffic(world, tier, data) {
     const sa = sGeo.attributes.position.array;
     ships.forEach((q, i) => {
       q.s += q.dir * q.v * step;
+      if (q.gone) { sa[i * 3] = sa[i * 3 + 1] = sa[i * 3 + 2] = 0; return; }
+      if ((q.s > q.p.len || q.s < 0) && q.retire) { q.gone = true; sa[i * 3] = sa[i * 3 + 1] = sa[i * 3 + 2] = 0; return; }
       if (q.s > q.p.len) { q.s = q.p.len; q.dir = -1; } else if (q.s < 0) { q.s = 0; q.dir = 1; }   // reach port, then sail back
       along(q.p, q.s, t);
       sa[i * 3] = t.x; sa[i * 3 + 1] = t.y; sa[i * 3 + 2] = t.z;
@@ -246,5 +258,5 @@ export function addTraffic(world, tier, data) {
   }
 
   if (data) setData(data);
-  return { setData, update, dispose: () => { clear(); world.remove(group); } };
+  return { setData, update, dispose: () => { carried = { planes: planes.filter((q) => !q.gone), ships: ships.filter((q) => !q.gone) }; clear(); world.remove(group); } };
 }
