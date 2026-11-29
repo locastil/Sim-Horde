@@ -666,7 +666,7 @@ html.st-open { overflow: hidden; }
 @media (max-width: 700px) {
   .viewport figcaption { left: 12px; right: 12px; bottom: 12px; max-width: none; }
   .viewport figcaption #globeCap, .viewport figcaption .tcap { display: none; }
-  .viewport.cap-open figcaption { background: rgba(7, 12, 23, .9); backdrop-filter: blur(6px); padding: 12px 14px 44px; border-radius: 14px; color: #C9D6E6; }
+  .viewport.cap-open figcaption { background: rgba(7, 12, 23, .9); backdrop-filter: blur(6px); padding: 12px 14px 44px; border-radius: 14px; color: #C9D6E6; top: 12px; overflow-y: auto; pointer-events: auto; }
   .viewport.cap-open figcaption #globeCap, .viewport.cap-open figcaption .tcap { display: block; }
   .cap-btn { display: block; position: absolute; right: 12px; bottom: 12px; z-index: 3; pointer-events: auto; font: 600 .78rem/1 var(--body); color: #C9D6E6;
     background: rgba(8, 14, 26, .7); backdrop-filter: blur(6px); border: 1px solid rgba(157, 180, 255, .2); padding: 8px 12px; border-radius: 999px; cursor: pointer; }
