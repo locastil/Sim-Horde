@@ -361,12 +361,14 @@
   },
   {
    "id": "sociable",
-   "name": "Sociability, as a personal trait",
-   "what": "Each simulated person gets their own sociability: how many people they meet and how much connection they need to feel all right, so a loner and a social person react differently to living alone or in a crowded city.",
-   "source": "To be tuned against county loneliness data in the California calibration",
-   "quick": null,
-   "status": "next",
-   "why": "There's no clean country-by-country measure (the obvious survey questions come from the same poll as the happiness surveys, and living alone tracks wealth instead), so this would be tested on people, not countries: does it help the California model match real loneliness by county?"
+   "name": "Hardship wears away ties (loneliness)",
+   "what": "Where poverty and unemployment are high, the connection people settle toward is lower: out of work and short of money, people's ties wear thin.",
+   "source": "Checked against the CDC's PLACES county figures for loneliness (433 county groups)",
+   "quick": {
+    "note": "Loneliness test: tuned on the counties of half the US states, scored on the other half; then a do-no-harm round"
+   },
+   "status": "kept",
+   "why": "Before, simulated connection barely related to real loneliness (0.06). At strength 0.12: 0.37 overall, and 0.13 to 0.36 and 0.00 to 0.40 on counties in states it never saw. Nothing that works got worse: national happiness 0.814 to 0.812, year-to-year ups and downs 0.273 to 0.284, county distress 0.591 to 0.585. It chose the strongest setting tried, so a little more may fit better still."
   },
   {
    "id": "crackdowns",
@@ -576,6 +578,11 @@
      "Behaviour weights",
      "Tuned in the California simulation against CDC PLACES, California DOJ crime figures, IRS migration and the Census",
      "How temperament, stress, irritation and hardship turn into how a day goes. The same weights run everywhere; only each country's conditions differ."
+    ],
+    [
+     "Isolation from hardship",
+     "Loneliness test, US counties (Nov 2026)",
+     "Each day, a person's connection drifts toward a level lowered by 0.12 times their place's poverty plus unemployment (standard units)."
     ]
    ]
   },

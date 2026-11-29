@@ -101,6 +101,8 @@ function checkWorldJob(p) {
   return null;
 }
 
+// hardship wears away people's ties (world_kernel.ISOLATION; passed the loneliness test, Nov 2026)
+const ISOLATION = 0.12;
 const sig = (x) => 1 / (1 + Math.exp(-x));
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
 
@@ -119,12 +121,13 @@ function runShard(job, onProgress) {
     trait = new Float32Array(N); stress = new Float32Array(N); irr = new Float32Array(N); conn = new Float32Array(N);
     for (let i = 0; i < N; i++) { trait[i] = R.normal(); stress[i] = 0.4 + 0.2 * R.next(); conn[i] = 0.5 + 0.2 * R.next(); }
   }
-  const cond = new Float64Array(K), home = new Float64Array(K), meet = new Float64Array(K);
+  const cond = new Float64Array(K), home = new Float64Array(K), meet = new Float64Array(K), iso = new Float64Array(K);
   for (let k = 0; k < K; k++) {
     cond[k] = th.w_pov * F.pov[k] + th.w_dens * F.dens[k] + th.w_unemp * F.unemp[k] + th.w_ineq * F.ineq[k]
       + th.w_young * F.young[k] + th.w_net * F.net[k] + P.kind[k];
     home[k] = clamp(0.45 + 0.18 * F.pov[k] + 0.12 * F.unemp[k] + 0.08 * F.ineq[k] + P.stress[k], 0.05, 2.5);
     meet[k] = 2.0 + 3.0 * (F.dens[k] + 1.0) / 2.0;
+    iso[k] = ISOLATION * (F.pov[k] + F.unemp[k]);
   }
   const kindN = new Float64Array(K), rudeN = new Float64Array(K), leaveN = new Float64Array(K);
   const gotR = new Float32Array(N), gotK = new Float32Array(N), rudeA = new Uint8Array(N), kindA = new Uint8Array(N), part = new Int32Array(N);
@@ -145,7 +148,7 @@ function runShard(job, onProgress) {
     for (let i = 0; i < N; i++) {
       const k = nat[i];
       irr[i] = clamp(irr[i] * 0.75 + 0.08 * th.hit * gotR[i] * (1.2 - conn[i]) - th.social * gotK[i] + 0.05 * P.irr[k], 0, 3);
-      conn[i] = clamp(conn[i] + 0.02 * (0.45 + 0.05 * gotK[i] - 0.12 * gotR[i] - conn[i]), 0.05, 1.0);
+      conn[i] = clamp(conn[i] + 0.02 * (0.45 + 0.05 * gotK[i] - 0.12 * gotR[i] - iso[k] - conn[i]), 0.05, 1.0);
       stress[i] = clamp(stress[i] + 0.03 * (home[k] + 0.25 * irr[i] - 0.3 * (conn[i] - 0.5) - stress[i]) + 0.03 * R.normal(), 0, 3);
       leaveN[k] += sig(-11.2 + 2.0 * stress[i] + 1.0 * F.pov[k] + P.leave[k]);
     }

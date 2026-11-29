@@ -27,6 +27,9 @@ WORLD_DEFAULT = dict(base=-2.6, w_trait=0.9, w_stress=1.0, w_irr=1.2, hit=0.45, 
 FEATURES = ("pov", "dens", "unemp", "ineq", "young", "net")     # each nation's conditions, scaled to about -1..1
 PRESSURE = ("stress", "irr", "leave", "kind")                  # political pressure on a nation this month
 STATE_KEYS = ("trait", "stress", "irr", "conn")
+# hardship wears away people's ties: where poverty and unemployment are high, the connection people settle
+# toward is lower (and higher where they are low). Passed the loneliness test (US counties, Nov 2026) at 0.12.
+ISOLATION = 0.12
 MAX_AGENTS = 4_000_000
 STATE_TAG = "f16v1:"       # state = this tag + base64 of the four arrays below, as little-endian float16, one after another
 
@@ -104,7 +107,7 @@ def run_shard(job, dev):
         got_rude = torch.zeros(N, device=dev).index_add_(0, partner, rude)
         got_kind = torch.zeros(N, device=dev).index_add_(0, partner, kind)
         irr = (irr * 0.75 + 0.08 * th["hit"] * got_rude * (1.2 - conn) - th["social"] * got_kind + 0.05 * P["irr"][nat]).clamp(0, 3)
-        conn = (conn + 0.02 * (0.45 + 0.05 * got_kind - 0.12 * got_rude - conn)).clamp(0.05, 1.0)
+        conn = (conn + 0.02 * (0.45 + 0.05 * got_kind - 0.12 * got_rude - ISOLATION * (F["pov"][nat] + F["unemp"][nat]) - conn)).clamp(0.05, 1.0)
         stress = (stress + 0.03 * (stress_home[nat] + 0.25 * irr - 0.3 * (conn - 0.5) - stress)
                   + 0.03 * torch.randn(N, generator=g, device=dev)).clamp(0.0, 3.0)
         # wanting to leave: rises steeply with stress, conflict and hardship (people per day)
