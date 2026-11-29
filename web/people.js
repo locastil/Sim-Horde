@@ -107,6 +107,7 @@ const cellPeople = (b) => (b ? Math.pow(10, b * GRID.L) - 1 : 0);
 // how bright a cell glows by how many live in it: a few scattered homes are a faint haze, a farm town a clear
 // glow, a city full strength (by headcount, so empty desert with one ranch stays dark-ish rather than lit up)
 let LUM = null;
+const GLOW = 0.55;        // how strongly the population glow lights the land (it adds light, so more washes it out)
 function lum() {
   LUM = new Float32Array(256);
   for (let b = 1; b < 256; b++) { const n = cellPeople(b), t = Math.max(0, Math.min(1, (Math.log10(n + 1) - 1.3) / 3.7)); LUM[b] = n < 10 ? 0 : 0.03 + 0.97 * t * t; }
@@ -232,7 +233,7 @@ export function addPeople(world, tier, data) {
     const tex = new THREE.DataTexture(data, TW, TH, THREE.RGBAFormat);
     tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
     glow = new THREE.Mesh(new THREE.SphereGeometry(1.0003, 256, 128),
-      new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: GLOW, blending: THREE.AdditiveBlending, depthWrite: false }));
     world.add(glow);
   }
 
@@ -363,7 +364,7 @@ export function addPeople(world, tier, data) {
     // (where one 5 km cell would fill the screen as a flat tint) it fades away and the dots and map take over
     setFade: (f, alt) => {
       group.visible = f > 0.01; for (const o of group.children) o.material.opacity = 0.95 * f;
-      if (glow) { const g = Math.max(f, 0.6 * Math.max(0, Math.min(1, ((alt == null ? 1 : alt) - 0.006) / 0.03))); glow.visible = g > 0.01; glow.material.opacity = 0.95 * g; }
+      if (glow) { const g = Math.max(f, 0.6 * Math.max(0, Math.min(1, ((alt == null ? 1 : alt) - 0.006) / 0.03))); glow.visible = g > 0.01; glow.material.opacity = GLOW * g; }
     },
     setData, update,
     dispose: () => { clear(); world.remove(group); if (glow) { world.remove(glow); glow.geometry.dispose(); glow.material.map.dispose(); glow.material.dispose(); glow = null; } },
