@@ -143,7 +143,7 @@
         worldKey = g.epoch; lastWorld = g; if (globe) globe.setWorld(g);
       }
       const cap = $("globeCap");
-      if (cap) cap.textContent = g && g.date ? `${g.date}${g.version ? " (version " + g.version + ")" : ""}. Drag to turn it; point at a country, or keep zooming in, all the way down to its people and traffic. Close up, right-drag (or two fingers) to tilt. City lights show where people live, coloured by how people rate their lives out of 10 (red at 3 or below, yellow through the 6s, green from 7); white dots are flights, amber are ships.` : g && g.warming ? `A new world is warming up: its simulated people are settling into their countries before day one (month ${g.warming[0] + 1} of ${g.warming[1]}). Nothing happens in the world until then.` : "The world starts when the first volunteer connects.";
+      if (cap) cap.textContent = g && g.date ? `${g.date}${g.version ? " (version " + g.version + ")" : ""}. Drag to turn it; point at a country, or keep zooming in, all the way down to its people and traffic. Close up, right-drag (or two fingers) to tilt. City lights show where people live, coloured by how people rate their lives out of 10 (red at 3 or below, yellow at 6 turning greener toward 7, green from 7); white dots are flights, amber are ships.` : g && g.warming ? `A new world is warming up: its simulated people are settling into their countries before day one (month ${g.warming[0] + 1} of ${g.warming[1]}). Nothing happens in the world until then.` : "The world starts when the first volunteer connects.";
     } catch (e) {
       $("liveLine").innerHTML = `<span class="live-dot off"></span>The coordinator isn't answering right now. This page will keep trying.`;
     }
