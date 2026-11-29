@@ -89,7 +89,7 @@ MIG_PUSH = dict(remittances=1.2, immigrants=1.5)      # in a broad range that sc
 # happiness_test.py and happiness_test2.py, chosen on half the countries and scored on the other half (see the
 # Model lab): a steady push on stress per standard unit of shorter healthy life; stronger settings and adding food
 # insecurity (which comes from the same Gallup poll as the happiness surveys) did no better.
-HAPPY_PUSH = dict(life_expectancy=0.1, working_hours=0.05)   # working hours: passed the variables test (Nov 2026), 0.05 a standard unit
+HAPPY_PUSH = dict(life_expectancy=0.1)   # working hours (0.05) taken out again, Nov 2026: it passed overall but pushed Latin America further from its surveys
 # The United States, county by county. At the finer levels of detail the US's simulated people are split into its
 # real counties (small neighbouring counties in the same state grouped together), each with its own conditions from
 # the Census Bureau's American Community Survey (world/us_counties_data.py): hardship from the share below 150% of
