@@ -31,7 +31,7 @@
         (list.length ? `<ul class="lab-items">${list.map((i) => `<li>
           <div class="lab-name"><b>${esc(i.name)}</b><span>${esc(i.what)}</span><small>${esc(i.source)}</small></div>
           <div class="lab-score"><em>Quick check</em>${quick(i.quick)}</div>
-          <div class="lab-why">${esc(i.why)}${full(i.full)}${i.live ? `<div class="lab-live"><em>In the live world since ${esc(i.live.since)}</em><span>${esc(i.live.note)}</span></div>` : ""}</div></li>`).join("")}</ul>` : `<p class="lab-note">${empty}</p>`) + "</div>";
+          <div class="lab-why">${esc(i.why)}${full(i.full)}${i.live ? `<div class="lab-live">${esc(i.live.note)}</div>` : ""}</div></li>`).join("")}</ul>` : `<p class="lab-note">${empty}</p>`) + "</div>";
     }).join("") + (L.migration_baseline ? `<p class="lab-note">${esc(L.migration_baseline.text)}</p>` : "") + `<p class="lab-note">Last updated ${esc(L.updated)}.</p>`;
     const inv = $("labInventory");
     if (inv && L.inventory) inv.innerHTML = L.inventory.map((g) => `<div class="lab-inv"><h3>${esc(g.title)}</h3>${g.note ? `<p class="lab-note">${esc(g.note)}</p>` : ""}` +
