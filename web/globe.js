@@ -288,7 +288,11 @@ export function mountGlobe(root, opts = {}) {
       scene.add(new THREE.AmbientLight(0xffffff, 1.15));
       const sun = new THREE.DirectionalLight(0xffffff, 2.1); sun.position.set(-3, 2, 4); scene.add(sun);
     } else {
-      mat = new THREE.MeshBasicMaterial({ map: tex });
+      // Low still gets the same sunlight (a plain matte surface, no shine), so dropping to Low when the view gets
+      // heavy doesn't flash the globe bright and unshaded, then snap back when it climbs again
+      mat = new THREE.MeshLambertMaterial({ map: tex });
+      scene.add(new THREE.AmbientLight(0xffffff, 1.15));
+      const sun = new THREE.DirectionalLight(0xffffff, 2.1); sun.position.set(-3, 2, 4); scene.add(sun);
     }
     earth = new THREE.Mesh(new THREE.SphereGeometry(1, T.seg, T.seg / 2), mat);
     world.add(earth);
