@@ -190,7 +190,7 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .world .news { border-top: 0; padding-top: 0; margin-top: 0; max-width: 880px; }
 .news-stats { color: var(--ink-2); }
 .news-note { font-size: .85rem; color: var(--ink-3); margin-top: 14px; }
-.ramp.happy { background: linear-gradient(90deg, #E84C3D, #F08C40, #F2C85C, #60C896, #1EAABE); width: 96px; }
+.ramp.happy { background: linear-gradient(90deg, #E84C3D 0%, #E84C3D 30%, #F08C40 45%, #F2C85C 60%, #D6CE58 69%, #60C896 73%, #1EAABE 90%, #1EAABE 100%); width: 120px; }
 .viewport figcaption { display: flex; flex-direction: column; gap: 6px; }
 .viewport .legend { color: #8FA3BC; }
 
