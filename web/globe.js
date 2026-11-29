@@ -9,7 +9,7 @@ import { addTraffic } from "/traffic.js";
 import { addPeople } from "/people.js";
 import { addLocal } from "/local.js";
 import { addMoon } from "/moon.js";
-const MOON = new URLSearchParams(location.search).has("moon");     // the moon is being tried out
+const MOON = !new URLSearchParams(location.search).has("nomoon");  // the moon is on for everyone (?nomoon hides it)
 
 const TIERS = {
   low:    { label: "Low",    tex: 1024, seg: 40,  dpr: 1,    light: false, atmo: false, stars: 0,    spec: false, aa: false, layers: ["countries_low"], fps: 30 },
