@@ -151,7 +151,7 @@ export function addWeather(world, cheap) {
       wind: { value: usual }, grid: { value: new THREE.Vector4(-75, 75, 72, 31) } },
     transparent: true, depthWrite: false,
     vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vUv; varying vec3 vV; void main(){ vUv = uv; vV = normalize(normalMatrix * normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);\n#include <logdepthbuf_vertex>\n}",
-    fragmentShader: "#include <logdepthbuf_pars_fragment>\n#define STEPS " + (cheap ? 2 : 5) + "\nuniform sampler2D map; uniform sampler2D prev; uniform float swap; uniform float time; uniform float opacity; varying vec2 vUv; varying vec3 vV;\n" + FLOW + `
+    fragmentShader: "#include <logdepthbuf_pars_fragment>\n#define STEPS " + (cheap ? 3 : 8) + "\nuniform sampler2D map; uniform sampler2D prev; uniform float swap; uniform float time; uniform float opacity; varying vec2 vUv; varying vec3 vV;\n" + FLOW + `
 vec4 sky(sampler2D tex, vec2 uv, vec2 b0, vec2 b1, float m){ return mix(texture2D(tex, b0), texture2D(tex, b1), m); }
 void main(){
 #include <logdepthbuf_fragment>
