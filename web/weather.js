@@ -1,10 +1,10 @@
-// Real clouds (full screen only, off until you tick it), from NASA's satellite imagery (GIBS), seen in infrared so
-// they show day and night and over the poles. The first picture is yesterday's, from the polar-orbiting VIIRS
-// (NOAA-20); a few seconds later the weather satellites' latest hour (GOES-East, GOES-West, Himawari) fades in over
-// the Americas, the Pacific, Asia and Australia. From there the sky moves on by itself: the clouds drift with the
-// world's prevailing winds (easterly trades near the equator, westerlies in the middle latitudes, easterlies again
-// round the poles), swirl in slow eddies, and thicken and thin as they go. So it starts as the real sky and then
-// evolves like one; it isn't a forecast, and it isn't the simulated world's weather yet.
+// Real clouds (off until you tick "Real clouds"), from NASA's satellite imagery (GIBS), seen in infrared so they show
+// day and night and over the poles. The first picture is yesterday's, from the polar-orbiting VIIRS (NOAA-20); a few
+// seconds later the weather satellites' latest hour (GOES-East, GOES-West, Himawari) fades in over the Americas, the
+// Pacific, Asia and Australia. From there the clouds travel on the real winds about 3 km up (the forecast for this
+// hour, from Open-Meteo, fetched by the coordinator a few times a day): each cloud follows the wind's path, curving
+// round lows and highs, so storms turn the way they really are turning. Half an hour of weather passes each second.
+// It starts as the real sky and then moves like it; it isn't a forecast, and it isn't the simulated world's weather.
 import * as THREE from "/vendor/three.min.js";
 
 const W = 1024, H = 512, HOURS = 1;
@@ -38,7 +38,7 @@ function polarCloud(p, k) {
   return Math.max(0, Math.min(1, (0.72 - lum) / 0.4));
 }
 
-export async function build(onStill, onFrames) {
+export async function build(onStill, onFrames, cheap) {
   // still: VIIRS night, then day where night has nothing
   const day = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
   const pol = await Promise.all(POLAR.map((l) => pixels(l, day).catch(() => null)));
@@ -48,6 +48,7 @@ export async function build(onStill, onFrames) {
     for (let i = 0; i < W * H; i++) if (still[i] < 0) still[i] = polarCloud(p, i * 4);
   }
   onStill(still);
+  if (cheap) return;                                     // phones keep to the one picture
   // moving: the geostationary satellites, hourly, ending a few hours ago (their pictures take a while to arrive)
   const end = new Date(Date.now() - 3 * 3600e3); end.setUTCMinutes(0, 0, 0);
   const times = Array.from({ length: HOURS }, (_, h) => new Date(end - (HOURS - 1 - h) * 3600e3).toISOString().replace(".000", ""));
@@ -89,64 +90,99 @@ export function texture(cloud) {
   return t;
 }
 
-// The sky moving on: each cloud is carried by a wind field, read from the picture a little "upwind" of where it
-// ends up. Carrying a picture too far smears it, so two copies run half a cycle apart and take turns, each fading
-// out before it has drifted far (a "flow map"); the eye sees one steady drift, never a jump.
+// The sky moving on: each point of the picture is traced back along the wind (a few steps, so paths curve) to where
+// its cloud was. Carrying a picture far smears it, so two copies run half a cycle apart and take turns, each fading
+// out before it has gone too far (a "flow map"); the eye sees one steady drift, never a jump.
+const MAXW = 45;                                         // m/s the wind texture can hold
+const SIM = 1800;                                        // seconds of weather a second (half an hour)
+const CYCLE = 16;                                        // seconds a copy lives (8 hours of weather)
+
+// typical winds when the real ones aren't there: easterly trades, westerlies, polar easterlies (m/s)
+function usualWind(lat) {
+  const al = Math.abs(lat);
+  return [-7 * Math.exp(-lat * lat / 300) + 12 * Math.exp(-((al - 45) ** 2) / 260) - 4 * Math.exp(-((al - 75) ** 2) / 90), 0];
+}
+function windTexture(nlon, nlat, at) {                 // at(i, j) -> [u, v] m/s; row 0 is the south
+  const d = new Uint8Array(nlon * nlat * 4);
+  for (let j = 0; j < nlat; j++) for (let i = 0; i < nlon; i++) {
+    const [u, v] = at(i, j), k = (j * nlon + i) * 4;
+    d[k] = Math.round((Math.max(-MAXW, Math.min(MAXW, u)) / MAXW * 0.5 + 0.5) * 255);
+    d[k + 1] = Math.round((Math.max(-MAXW, Math.min(MAXW, v)) / MAXW * 0.5 + 0.5) * 255); d[k + 3] = 255;
+  }
+  const t = new THREE.DataTexture(d, nlon, nlat, THREE.RGBAFormat);
+  t.wrapS = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return t;
+}
+async function realWind() {                            // this hour's winds from the coordinator, or null
+  const w = await fetch("/api/v1/wind").then((r) => r.json());
+  if (!w || !w.t0 || !w.u) return null;
+  const h = Math.max(0, Math.min(w.hours - 1, Math.round((Date.now() - Date.parse(w.t0)) / 3600e3)));
+  // the grid stops at 75° north and south: the rows beyond carry the edge rows' winds, fading to calm at the pole
+  return { tex: windTexture(w.nlon, w.nlat, (i, j) => [w.u[h][j * w.nlon + i], w.v[h][j * w.nlon + i]]), lat0: w.lat0, lat1: w.lat0 + w.dlat * (w.nlat - 1), nlon: w.nlon, nlat: w.nlat };
+}
+
 const FLOW = `
+uniform sampler2D wind; uniform vec4 grid;            // lat0, lat1, nlon, nlat
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   return mix(mix(hash(i), hash(i+vec2(1.0,0.0)), f.x), mix(hash(i+vec2(0.0,1.0)), hash(i+vec2(1.0,1.0)), f.x), f.y); }
 float fbm(vec2 p){ float t = 0.0, a = 0.5; for (int k = 0; k < 4; k++){ t += a*vnoise(p); p *= 2.03; a *= 0.5; } return t; }
-// wind, in degrees a "step": east-west by latitude, plus slow eddies (the curl of a drifting noise field)
-vec2 wind(vec2 uv, float t){
-  float lat = (uv.y - 0.5) * 180.0, al = abs(lat);
-  float u = -0.7*exp(-lat*lat/300.0) + 1.0*exp(-(al-45.0)*(al-45.0)/260.0) - 0.35*exp(-(al-75.0)*(al-75.0)/90.0);
-  vec2 q = vec2(uv.x*24.0, uv.y*12.0) + vec2(t*0.05, 0.0); float e = 0.02;
-  float n0 = fbm(q), nx = fbm(q + vec2(e, 0.0)), ny = fbm(q + vec2(0.0, e));
-  vec2 curl = vec2(ny - n0, -(nx - n0)) / e;
-  float polar = smoothstep(88.0, 70.0, al);
-  return (vec2(u, 0.0) + curl * 0.35) * polar;
+vec2 windAt(vec2 uv){                                   // m/s east and north
+  float lat = (uv.y - 0.5) * 180.0;
+  float ty = (clamp(lat, grid.x, grid.y) - grid.x) / (grid.y - grid.x) * (grid.w - 1.0) / grid.w + 0.5 / grid.w;
+  vec2 w = (texture2D(wind, vec2(uv.x + 0.5 / grid.z, ty)).rg * 2.0 - 1.0) * ${MAXW.toFixed(1)};
+  return w * smoothstep(89.0, 76.0, abs(lat));
 }
-vec2 toUv(vec2 deg, float y){ float c = max(0.25, cos((y - 0.5) * 3.14159)); return vec2(deg.x / 360.0 / c, deg.y / 180.0); }
+vec2 back(vec2 uv, float secs){                         // where the air at uv was 'secs' seconds ago
+  const int N = STEPS; float dt = secs / float(N);
+  for (int k = 0; k < N; k++){
+    vec2 w = windAt(uv); float c = max(0.2, cos((uv.y - 0.5) * 3.14159));
+    uv -= vec2(w.x * dt / (111320.0 * c) / 360.0, w.y * dt / 110540.0 / 180.0);
+  }
+  return uv;
+}
 `;
 
-export function addWeather(world) {
+export function addWeather(world, cheap) {
   const blank = texture(new Float32Array(W * H));
+  const usual = windTexture(72, 31, (i, j) => usualWind(-75 + j * 5));
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: blank }, prev: { value: blank }, swap: { value: 1 }, time: { value: 0 }, opacity: { value: 0 } },
+    uniforms: { map: { value: blank }, prev: { value: blank }, swap: { value: 1 }, time: { value: 0 }, opacity: { value: 0 },
+      wind: { value: usual }, grid: { value: new THREE.Vector4(-75, 75, 72, 31) } },
     transparent: true, depthWrite: false,
     vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vUv; varying vec3 vV; void main(){ vUv = uv; vV = normalize(normalMatrix * normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);\n#include <logdepthbuf_vertex>\n}",
-    fragmentShader: "#include <logdepthbuf_pars_fragment>\nuniform sampler2D map; uniform sampler2D prev; uniform float swap; uniform float time; uniform float opacity; varying vec2 vUv; varying vec3 vV;\n" + FLOW + `
-vec4 sky(sampler2D tex, vec2 uv){
-  const float CYCLE = 24.0, REACH = 5.0;               // seconds a copy lives; how many degrees it may drift
-  float p0 = fract(time / CYCLE), p1 = fract(time / CYCLE + 0.5);
-  vec2 w = wind(uv, time);
-  vec4 a = texture2D(tex, uv - toUv(w * REACH * p0, uv.y));
-  vec4 b = texture2D(tex, uv - toUv(w * REACH * p1, uv.y));
-  return mix(a, b, abs(1.0 - 2.0 * p0));
-}
+    fragmentShader: "#include <logdepthbuf_pars_fragment>\n#define STEPS " + (cheap ? 2 : 5) + "\nuniform sampler2D map; uniform sampler2D prev; uniform float swap; uniform float time; uniform float opacity; varying vec2 vUv; varying vec3 vV;\n" + FLOW + `
+vec4 sky(sampler2D tex, vec2 uv, vec2 b0, vec2 b1, float m){ return mix(texture2D(tex, b0), texture2D(tex, b1), m); }
 void main(){
 #include <logdepthbuf_fragment>
-  vec4 c = mix(sky(prev, vUv), sky(map, vUv), swap);
+  float p0 = fract(time / ${CYCLE.toFixed(1)}), p1 = fract(time / ${CYCLE.toFixed(1)} + 0.5), span = ${(CYCLE * SIM).toFixed(1)};
+  vec2 b0 = back(vUv, p0 * span), b1 = back(vUv, p1 * span); float m = abs(1.0 - 2.0 * p0);
+  vec4 c = mix(sky(prev, vUv, b0, b1, m), sky(map, vUv, b0, b1, m), swap);
   // clouds slowly build and thin as they travel
-  float grow = 0.8 + 0.4 * fbm(vec2(vUv.x*40.0, vUv.y*20.0) + vec2(time*0.03, -time*0.02));
+  float grow = 0.85 + 0.3 * fbm(vec2(vUv.x*40.0, vUv.y*20.0) + vec2(time*0.03, -time*0.02));
   float edge = 0.75 + 0.25 * clamp(normalize(vV).z, 0.0, 1.0);
   gl_FragColor = vec4(c.rgb * edge, clamp(c.a * grow, 0.0, 1.0) * opacity);
 }`,
   });
   // the pictures are centred on 0° longitude, the same as the globe's own texture
-  const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.01, 128, 64), mat);
+  const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.01, cheap ? 64 : 128, cheap ? 32 : 64), mat);
   clouds.renderOrder = 5; clouds.visible = false;
   world.add(clouds);
   let gone = false, fade = 0, ready = false;
-  const made = [blank];
+  const made = [blank, usual];
   const show = (t, first) => {                          // a newer picture fades in over a couple of seconds
     made.push(t);
     mat.uniforms.prev.value = first ? t : mat.uniforms.map.value; mat.uniforms.map.value = t; mat.uniforms.swap.value = first ? 1 : 0;
   };
+  const loadWind = () => realWind().then((w) => {
+    if (!w || gone) { if (w) w.tex.dispose(); return; }
+    made.push(w.tex); mat.uniforms.wind.value = w.tex; mat.uniforms.grid.value.set(w.lat0, w.lat1, w.nlon, w.nlat);
+  }).catch(() => {});
+  loadWind(); const windTimer = setInterval(loadWind, 30 * 60e3);   // a new hour's winds every half hour
   build(
     (still) => { if (gone) return; show(texture(still), true); ready = true; },
     (fr) => { if (gone) return; show(texture(fr[fr.length - 1]), false); },
+    cheap,
   ).catch(() => console.warn("The satellite clouds didn't load (NASA GIBS)."));
   return {
     update(dt, alt) {
@@ -157,6 +193,6 @@ void main(){
       mat.uniforms.opacity.value = fade * Math.max(0, Math.min(1, (alt - 0.04) / 0.35));   // clouds part as you zoom down to the streets
       clouds.visible = mat.uniforms.opacity.value > 0.01;
     },
-    dispose() { gone = true; world.remove(clouds); clouds.geometry.dispose(); made.forEach((t) => t.dispose()); mat.dispose(); },
+    dispose() { gone = true; clearInterval(windTimer); world.remove(clouds); clouds.geometry.dispose(); made.forEach((t) => t.dispose()); mat.dispose(); },
   };
 }

@@ -220,11 +220,12 @@ export function mountGlobe(root, opts = {}) {
   const autoTier = capTier(tierFor(gpu));
   let helping = false, ceiling = autoTier, beforeHelp = null;                       // ceiling: the highest tier Auto may climb back to
   const urlQ = new URLSearchParams(location.search).get("quality");
-  let mode = (urlQ && (TIERS[urlQ] || urlQ === "auto")) ? urlQ : (store.get("simhorde.quality") || "auto");
+  let mode = (urlQ && (TIERS[urlQ] || urlQ === "auto")) ? urlQ : "auto";     // everyone starts on Auto each visit
   let tier = mode === "auto" ? autoTier : mode;
 
   let worldData = null, painting = false, repaintQueued = false;
-  let weather = null, weatherOn = false, lit = false;
+  let weather = null, weatherOn = false;
+  const cheapSky = () => tier === "low" || handheld;        // phones and Low: one picture, shorter wind paths
   let traffic = null, people = null, local = null, moon = null, atmoMat = null, peopleKey = "";
   // the city lights only need redrawing when which countries are at war changes
   const warKey = () => Object.entries((tdata.globe && tdata.globe.nations) || {}).filter(([, n]) => n.conflict).map(([k]) => k).join();
@@ -294,7 +295,7 @@ export function mountGlobe(root, opts = {}) {
     people = addPeople(world, tier, null); document.querySelectorAll(".city-names, .street-names").forEach((b) => (b.textContent = "")); local = addLocal(world, tier); refreshPeople(true);
     traffic = addTraffic(world, tier, tdata.globe && tdata.cities ? tdata : null);
     moon = MOON ? addMoon(scene, world, camera) : null; if (moon && tdata.globe) moon.setWorld(tdata.globe);
-    lit = !!T.light; weather = weatherOn ? addWeather(world, lit) : null;
+    weather = weatherOn ? addWeather(world, cheapSky()) : null;
     drawPiece();
     if (T.atmo) {
       const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.07, T.seg / 2, T.seg / 4), atmoMat = new THREE.ShaderMaterial({
@@ -656,14 +657,14 @@ export function mountGlobe(root, opts = {}) {
     capBtn.setAttribute("aria-expanded", String(open)); capBtn.textContent = open ? "Hide notes" : "About this map";
   });
 
-  // ---- weather (an example, full screen only, off until ticked)
+  // ---- real clouds (off until ticked)
   const wxLabel = document.getElementById("wxToggle"), wxBox = document.getElementById("wxBox");
   function setWeather(on) {
     weatherOn = !!on;
-    if (weatherOn && !weather && world) weather = addWeather(world, lit);
+    if (weatherOn && !weather && world) weather = addWeather(world, cheapSky());
     if (!weatherOn && weather) { weather.dispose(); weather = null; }
   }
-  if (wxBox) wxBox.addEventListener("change", () => setWeather(wxBox.checked && document.fullscreenElement === document.getElementById("room")));
+  if (wxBox) wxBox.addEventListener("change", () => setWeather(wxBox.checked));
 
   // ---- full screen: the globe and its controls together
   const room = document.getElementById("room"), fsBtn = document.getElementById("fsBtn");
@@ -672,8 +673,6 @@ export function mountGlobe(root, opts = {}) {
     document.addEventListener("fullscreenchange", () => {
       const on = document.fullscreenElement === room;
       fsBtn.textContent = on ? "Exit full screen" : "Full screen"; fsBtn.setAttribute("aria-pressed", String(on));
-      if (wxLabel) wxLabel.hidden = !on;                     // the weather example is a full-screen view only
-      setWeather(on && wxBox && wxBox.checked);
       setTimeout(resize, 60);
     });
   } else if (fsBtn) fsBtn.hidden = true;
@@ -705,7 +704,7 @@ export function mountGlobe(root, opts = {}) {
     sw.addEventListener("click", () => { const open = swp.hidden; swp.hidden = !open; sw.setAttribute("aria-expanded", String(open)); });
   }
   hud.querySelectorAll("button[data-q]").forEach((b) => b.addEventListener("click", () => {
-    mode = b.dataset.q; store.set("simhorde.quality", mode);
+    mode = b.dataset.q;
     const next = mode === "auto" ? ceiling : mode; dprScale = 1; probation = 0; goodWindows = lowWindows = 0;
     if (next !== tier) { tier = next; build(); } else setHud();
   }));
