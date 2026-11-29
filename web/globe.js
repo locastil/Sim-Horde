@@ -198,6 +198,7 @@ async function paintBase(tier, W, H, world) {
 // happiness, 0-10: coral (less happy) through amber to teal (happier)
 const HAPPY_STOPS = [[1.0, [232, 76, 61]], [3.0, [240, 140, 64]], [5.0, [242, 200, 92]], [7.0, [96, 200, 150]], [9.0, [30, 170, 190]]];
 function happyColor(h) {
+  h = Math.min(9, Math.floor(Math.max(0, h) / 2) * 2 + 1);   // solid bands: each fifth of 0-10 is one colour
   const s = HAPPY_STOPS;
   if (h <= s[0][0]) return `rgb(${s[0][1].join(",")})`;
   for (let i = 1; i < s.length; i++) if (h <= s[i][0]) {
