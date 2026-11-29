@@ -496,6 +496,17 @@
    "what": "Extra pushes on how many people leave a country, on top of what the simulation already does (unhappy, stressed people want to leave; remittances and diaspora decide how many go): years of armed conflict, hunger, heat (separately for middle-income and the poorest countries), people displaced by disasters, and survey unhappiness.",
    "source": "Armed conflict: UCDP/PRIO Armed Conflict Dataset. Hunger: FAO prevalence of undernourishment, via the World Bank. Heat: Copernicus ERA5 temperature anomalies, via Our World in Data. Disasters: IDMC, via Our World in Data. Who leaves: World Bank net migration. Research: UNHCR Global Trends 2025, IDMC Global Report 2026, WFP At the Root of Exodus (2017), Cattaneo & Peri (2016), Missirian & Schlenker (2017), Gallup World Poll studies.",
    "why": "None of them helped us predict which countries people leave, on countries the test hadn't seen. Two results did match the research: heat lowers departures from the poorest countries (they're too poor to go), and where hunger rose, more people left. But conflict came out backwards, and we think that's our test, not the world: it left out the countries with the very largest outflows, which are mostly at war, and the World Bank's figure is arrivals minus departures, which hides refugees. Next we'll test war against UNHCR's count of refugees by where they fled from. The research also says most people forced to move stay inside their own country, which this test can't see."
+  },
+  {
+   "id": "goodnews",
+   "name": "Things going right: social reforms, protest wins, booms, debt relief, attention and aid",
+   "status": "next",
+   "quick": {
+    "note": "Added as game rules on 2026-11-29; rates are rough first settings, not yet checked against data"
+   },
+   "what": "Until now the world mostly broke: protests, coups, wars, sanctions, price spikes and crashes, and the good news was mostly the bad news ending. We added things that go right on their own: social reforms (health coverage, minimum wage, free school, parental leave, pensions, workers' rights, housing, equal pay and more), protests that win their demands, anti-corruption drives, economic booms, good world harvests, debt relief, sanctions lifted after talks, rivals pulling back from a border, health campaigns and new technology reaching people. Each one eases stress and the wish to leave for one to three years. Volunteers' computing power also stands for the world's attention: the finer a country is simulated this month (which regions get it is random), the likelier a crisis there draws international aid and mediators.",
+   "source": "Protest wins: share of protests the government accommodates, Mass Mobilization data (Clark and Regan). Other rates are rough yearly world totals we set by hand for now.",
+   "why": "So the simulation can go right as well as wrong. Next we check the rates against real counts and run the drift test, so good news doesn't make the world happier than real surveys."
   }
  ],
  "migration_baseline": {

@@ -26,6 +26,9 @@
     PROTEST: ["Protests", "pol"], CRACKDOWN: ["Crackdown", "pol"], COUP: ["Coup", "pol"], CONFLICT: ["Conflict", "pol"],
     WAR: ["War", "pol"], PEACE: ["Ceasefire", "pol"], BORDER: ["Border", "pol"], ELECTION: ["Election", "pol"],
     TRANSITION: ["Transition", "pol"], BACKSLIDING: ["Backsliding", "pol"], OPENING: ["Opening up", "pol"],
+    AID: ["Aid", "pol"], MEDIATION: ["Peace talks", "pol"], CONCESSION: ["Protest win", "pol"], REFORM: ["Reform", "pol"],
+    RAPPROCHEMENT: ["Making up", "pol"], HEALTH: ["Health", "pol"], TECH: ["Technology", "mkt"], BOOM: ["Boom", "mkt"],
+    RELIEF: ["Debt relief", "mkt"], LIFT: ["Sanctions lifted", "trade"],
   };
   const state = { m: null, g: null, range: 60, movers: "up", feed: "all", sort: "m1", desc: true, q: "", last: {} };
 
