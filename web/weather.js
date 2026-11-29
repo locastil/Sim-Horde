@@ -3,7 +3,7 @@
 // seconds later the weather satellites' latest hour (GOES-East, GOES-West, Himawari) fades in over the Americas, the
 // Pacific, Asia and Australia. From there the clouds travel on the real winds about 3 km up (the forecast for this
 // hour, from Open-Meteo, fetched by the coordinator a few times a day): each cloud follows the wind's path, curving
-// round lows and highs, so storms turn the way they really are turning. Three hours of weather pass each second.
+// round lows and highs, so storms turn the way they really are turning. An hour and a half of weather passes each second.
 // After that first real picture the sky is made up as it goes: clouds keep travelling on the winds, slowly thin
 // away, and new ones form, more where that region's real sky was cloudy, so it stays believable without ever
 // jumping back. It isn't a forecast, and it isn't the simulated world's weather.
@@ -97,8 +97,8 @@ export function texture(cloud) {
 // sky this place would make up on its own: new cloud forming and old cloud thinning, in patterns that drift on the
 // same winds, with more cloud where the real picture was cloudy. Nothing ever resets.
 const MAXW = 45;                                         // m/s the wind texture can hold
-const SIM = 10800;                                       // seconds of weather a second (three hours: fast enough to see clouds travel)
-const LIFE = 60 * 3600;                                  // weather-seconds for the made-up sky to replace a cloud (two and a half days, about 20 s)
+const SIM = 5400;                                        // seconds of weather a second (an hour and a half: clouds visibly travel without being dragged into streaks)
+const LIFE = 24 * 3600;                                  // weather-seconds for the made-up sky to replace a cloud (a day, about 16 s), before winds drag it thin
 
 // typical winds when the real ones aren't there: easterly trades, westerlies, polar easterlies (m/s)
 function usualWind(lat) {
@@ -162,7 +162,7 @@ float made(vec2 uv){                                     // the cloud this place
   // noise that drifts on the wind (two copies, taking turns, so it never stretches)
   vec2 w = windAt(uv); float c = max(0.2, cos((uv.y - 0.5) * 3.14159));
   vec2 v = vec2(w.x / (111320.0 * c) / 360.0, w.y / 110540.0 / 180.0);
-  float T = 40.0 * 3600.0, t = time, p0 = fract(t / T), p1 = fract(t / T + 0.5);
+  float T = 8.0 * 3600.0, t = time, p0 = fract(t / T), p1 = fract(t / T + 0.5);
   float n0 = fbm3(sph(uv - v * p0 * T) + 0.37 * floor(t / T), 10.0);
   float n1 = fbm3(sph(uv - v * p1 * T) + 0.61 * floor(t / T + 0.5), 10.0);
   float n = mix(n0, n1, abs(1.0 - 2.0 * p0)) / 0.75;
