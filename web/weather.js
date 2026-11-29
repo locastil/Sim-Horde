@@ -124,13 +124,15 @@ async function realWind() {                            // this hour's winds from
   return { tex: windTexture(w.nlon, w.nlat, (i, j) => [w.u[h][j * w.nlon + i], w.v[h][j * w.nlon + i]]), lat0: w.lat0, lat1: w.lat0 + w.dlat * (w.nlat - 1), nlon: w.nlon, nlat: w.nlat };
 }
 
-const FLOW = `
-uniform sampler2D wind; uniform vec4 grid;            // lat0, lat1, nlon, nlat
+const NOISE = `
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   return mix(mix(hash(i), hash(i+vec2(1.0,0.0)), f.x), mix(hash(i+vec2(0.0,1.0)), hash(i+vec2(1.0,1.0)), f.x), f.y); }
 float fbm(vec2 p){ float t = 0.0, a = 0.5; for (int k = 0; k < 4; k++){ t += a*vnoise(p); p *= 2.03; a *= 0.5; } return t; }
-vec2 windAt(vec2 uv){                                   // m/s east and north
+`;
+const FLOW = `
+uniform sampler2D wind; uniform vec4 grid;            // lat0, lat1, nlon, nlat
+${NOISE}vec2 windAt(vec2 uv){                                   // m/s east and north
   float lat = (uv.y - 0.5) * 180.0;
   float ty = (clamp(lat, grid.x, grid.y) - grid.x) / (grid.y - grid.x) * (grid.w - 1.0) / grid.w + 0.5 / grid.w;
   vec2 w = (texture2D(wind, vec2(uv.x + 0.5 / grid.z, ty)).rg * 2.0 - 1.0) * ${MAXW.toFixed(1)};
@@ -160,6 +162,7 @@ float made(vec2 uv){                                     // the cloud this place
   float n0 = fbm(q - vec2(v.x * 64.0, v.y * 32.0) * p0 * T + 17.0 * floor(t / T));
   float n1 = fbm(q - vec2(v.x * 64.0, v.y * 32.0) * p1 * T + 31.0 * floor(t / T + 0.5));
   float n = mix(n0, n1, abs(1.0 - 2.0 * p0)) / 0.75;
+  n += 0.22 * (fbm(q * 5.0 + vec2(0.0, t * 1e-5)) - 0.5);    // small billows and gaps, not smooth sheets
   float base = texture2D(climo, uv).r;                   // how cloudy this region's real sky was
   return smoothstep(0.46, 0.86, n * 0.8 + base * 0.55);
 }
@@ -218,10 +221,23 @@ export function addWeather(world, cheap, renderer) {
   };
 
   const mat = new THREE.ShaderMaterial({
-    uniforms: { cloud: { value: pair[0].texture }, opacity: { value: 0 } },
+    uniforms: { cloud: { value: pair[0].texture }, opacity: { value: 0 }, time: { value: 0 } },
     transparent: true, depthWrite: false,
     vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vUv; varying vec3 vV; void main(){ vUv = uv; vV = normalize(normalMatrix * normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);\n#include <logdepthbuf_vertex>\n}",
-    fragmentShader: "#include <logdepthbuf_pars_fragment>\nuniform sampler2D cloud; uniform float opacity; varying vec2 vUv; varying vec3 vV;\nvoid main(){\n#include <logdepthbuf_fragment>\nfloat a = texture2D(cloud, vUv).r; float v = (215.0 + 40.0 * a) / 255.0; float edge = 0.75 + 0.25 * clamp(normalize(vV).z, 0.0, 1.0); gl_FragColor = vec4(vec3(v, v, min(1.0, v + 0.02)) * edge, 0.94 * a * opacity); }",
+    fragmentShader: "#include <logdepthbuf_pars_fragment>\nuniform sampler2D cloud; uniform float opacity; uniform float time; varying vec2 vUv; varying vec3 vV;\n" + NOISE + `
+void main(){
+#include <logdepthbuf_fragment>
+  float a = texture2D(cloud, vUv).r;
+  // blemishes: fine noise eats into thin cloud (ragged edges, holes) and makes thick cloud lumpy, with grey
+  // shadowed pockets between the brighter tops; it drifts slowly so it never looks printed on
+  vec2 q = vec2(vUv.x * 360.0, vUv.y * 180.0) + vec2(time * 0.04, time * 0.015);
+  float f = fbm(q), g = fbm(q * 3.1 + 7.0);
+  float eat = (1.0 - a) * 0.75 + 0.12;
+  float b = clamp((a - eat * (1.0 - f * 1.25)) / max(0.05, 1.0 - eat * 0.6), 0.0, 1.0) * (0.8 + 0.35 * g);
+  float v = (196.0 + 56.0 * clamp(b * (0.6 + 0.6 * g), 0.0, 1.0)) / 255.0;
+  float edge = 0.75 + 0.25 * clamp(normalize(vV).z, 0.0, 1.0);
+  gl_FragColor = vec4(vec3(v, v, min(1.0, v + 0.02)) * edge, 0.94 * clamp(b, 0.0, 1.0) * opacity);
+}`,
   });
   // the pictures are centred on 0° longitude, the same as the globe's own texture
   const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.01, cheap ? 64 : 128, cheap ? 32 : 64), mat);
@@ -254,7 +270,7 @@ export function addWeather(world, cheap, renderer) {
       const nudge = pull >= 1 && pull <= 1.0001 ? 1 : pull > 0 ? Math.min(1, dt / pull * 1.5) : 0;
       if (pull === 1) pull = 0.0001; else if (pull > 0) pull = Math.max(0, pull - dt);
       step(dt * SIM, nudge, time);
-      mat.uniforms.cloud.value = pair[0].texture;
+      mat.uniforms.cloud.value = pair[0].texture; mat.uniforms.time.value += dt;
       fade = Math.min(1, fade + dt * 1.5);
       mat.uniforms.opacity.value = fade * Math.max(0, Math.min(1, (alt - 0.04) / 0.35));   // clouds part as you zoom down to the streets
       clouds.visible = mat.uniforms.opacity.value > 0.01;
