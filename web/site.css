@@ -455,6 +455,10 @@ html.st-open { overflow: hidden; }
 .sc-out h2 { font-size: clamp(1.4rem, 2.3vw, 2rem); max-width: 36ch; }
 .sc-sub { color: var(--ink-2); margin-top: -4px; }
 .sc-watch { margin: 22px 0 8px; }
+.sc-story { margin: 30px 0 10px; max-width: 72ch; }
+.sc-story h4 { margin: 1.4em 0 .4em; font-size: 1.05rem; }
+.sc-story p { margin: 0 0 .8em; line-height: 1.6; }
+.sc-story .sc-note { color: #5B6B80; font-size: .92rem; }
 .sc-watch .viewport { aspect-ratio: 16 / 10; }
 .sc-play { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
 .sc-play input[type=range] { flex: 1; accent-color: #2F5BFF; }

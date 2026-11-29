@@ -259,6 +259,95 @@
     $("table").querySelector("tbody").innerHTML = rows.slice(0, 15).map((r) => `<tr><th scope="row">${esc(r.n.name)}</th><td class="num">${nf.format(r.hn)}</td><td class="num">${nf.format(r.hs)}</td>`
       + `<td class="num ${r.d < 0 ? "down" : r.d > 0 ? "up" : ""}">${sgn(r.d)}</td><td class="num">${Math.round(r.ln)} → ${Math.round(r.ls)}</td></tr>`).join("");
     chart(); map(rows);
+    if (final) story(); else $("story").hidden = true;
+  }
+
+  // ------------------------------------------------------------ the write-up: what happened, in plain words
+  function story() {
+    const ms = res.months; if (!ms.length || !res.start) return;
+    const N = new Map(base.nations.map((n) => [n.c, n]));
+    const hAt = (row, c) => (row && row[c] ? H(row[c].happy) : null);
+    const wAt = (row, cs) => { let s = 0, w = 0; for (const c of cs) { const n = N.get(c), h = hAt(row, c); if (n && h != null) { s += h * n.pop; w += n.pop; } } return w ? s / w : null; };
+    const leaveAt = (row, cs) => { let s = 0, w = 0; for (const c of cs) { const n = N.get(c); if (n && row && row[c]) { s += row[c].leave * n.pop; w += n.pop; } } return w ? s / w : null; };
+    const rowAt = (m) => (m <= 0 ? res.start : (ms.find((x) => x.month === m) || ms[ms.length - 1]).scenario);
+    const all = base.nations.map((n) => n.c), end = ms[ms.length - 1], last = end.month;
+    const f2 = (x) => nf.format(x), pts = (x) => `${x < 0 ? "down" : "up"} ${f2(Math.abs(x))} points`;
+    const mWord = (m) => m <= 0 ? "the start" : m <= 12 ? `month ${m}` : `month ${m} (year ${Math.ceil(m / 12)})`;
+    const list = (a) => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+    const names = (cs, k = 4) => { const nm = cs.map((c) => (N.get(c) || {}).name).filter(Boolean); return nm.length > k ? `${list(nm.slice(0, k))} and ${nm.length - k} more` : list(nm); };
+    const P = [];
+    const h = (t) => P.push(`<h4>${esc(t)}</h4>`), p = (t) => P.push(`<p>${t}</p>`);
+
+    // what was set up
+    const evs = (res.events || []).map((e) => {
+      let cs = []; try { cs = e.where ? whereCodes(e) || [] : []; } catch (x) {}
+      return Object.assign({}, e, { cs, label: kindOf(e).label });
+    });
+    h("The setup");
+    if (!evs.length) p(`Nothing was changed: this was ${last} months of ordinary life, a baseline to compare other scenarios against.`);
+    else p(`You ran ${last} months with ${evs.length} event${evs.length > 1 ? "s" : ""}. `
+      + evs.map((e) => `<b>${esc(e.label)}</b>${e.strength && typeof e.strength === "string" ? ` (${esc(e.strength)})` : ""} ${e.cs.length ? (e.where === "all" ? "everywhere" : `in ${esc(names(e.cs))}`) : ""}, from ${mWord(e.start)} for ${e.months < 12 ? `${e.months} month${e.months > 1 ? "s" : ""}` : `${e.months / 12} year${e.months > 12 ? "s" : ""}`}`).join("; ") + ".");
+
+    // the world's arc
+    const series = ms.map((x) => [x.month, worldHappy(x.scenario)]), w0 = worldHappy(res.start), w1 = series[series.length - 1][1];
+    const lo = series.reduce((a, b) => (b[1] < a[1] ? b : a)), hi = series.reduce((a, b) => (b[1] > a[1] ? b : a));
+    h("The world as a whole");
+    let arc = `The world began at ${f2(w0)} out of 10 and ended at ${f2(w1)} (${Math.abs(w1 - w0) < 0.02 ? "about where it started" : pts(w1 - w0)}). `;
+    if (w0 - lo[1] > 0.03) arc += `Its lowest point came in ${mWord(lo[0])}, at ${f2(lo[1])}${lo[0] < last ? `, and by the end it had ${w1 - lo[1] > 0.03 ? `climbed back ${f2(w1 - lo[1])} points` : "barely recovered"}` : ", the very last month: it was still falling when the run ended"}. `;
+    if (hi[1] - w0 > 0.03) arc += `Its best month was ${mWord(hi[0])}, at ${f2(hi[1])}. `;
+    const l0 = leaveAt(res.start, all), l1 = leaveAt(end.scenario, all);
+    if (l0 != null && l1 != null) arc += Math.abs(l1 - l0) < 0.3 ? `Across the world, the share of people wanting to leave their country hardly moved (about ${Math.round(l1)} per 1,000 a year).`
+      : `Across the world, people leaving their countries went from about ${Math.round(l0)} to ${Math.round(l1)} per 1,000 a year.`;
+    p(arc);
+
+    // each event
+    for (const e of evs) {
+      if (!e.cs.length) continue;
+      const endM = Math.min(last, e.start + e.months - 1), before = rowAt(e.start - 1), during = rowAt(endM);
+      const a = wAt(before, e.cs), b = wAt(during, e.cs), z = wAt(end.scenario, e.cs);
+      if (a == null || b == null) continue;
+      h(`${e.label}${e.where === "all" ? ", everywhere" : ` in ${names(e.cs, 3)}`}`);
+      let t = `Where it struck, happiness went from ${f2(a)} just before it began to ${f2(b)} by ${endM >= last ? "the end of the run" : `the time it ended (${mWord(endM)})`}: ${Math.abs(b - a) < 0.02 ? "almost no change" : pts(b - a)}. `;
+      const ch = e.cs.map((c) => [c, (hAt(during, c) ?? 0) - (hAt(before, c) ?? 0)]).filter((x) => N.get(x[0])).sort((x, y) => x[1] - y[1]);
+      if (ch.length > 1) {
+        const worst = ch[0], best = ch[ch.length - 1];
+        t += worst[1] < 0 ? `${esc(N.get(worst[0]).name)} was hit hardest (${pts(worst[1])}). ` : "";
+        if (best[1] - worst[1] > 0.1) t += `${esc(N.get(best[0]).name)} ${best[1] < 0 ? "came through best" : "did best"} (${pts(best[1])}). `;
+      }
+      const la = leaveAt(before, e.cs), lb = leaveAt(during, e.cs);
+      if (la != null && lb != null && Math.abs(lb - la) >= 0.5) t += `People wanting to leave there went from about ${Math.round(la)} to ${Math.round(lb)} per 1,000 a year. `;
+      // spillover onto neighbours that weren't part of it
+      const nb = [...new Set(e.cs.flatMap((c) => (N.get(c) || {}).b || []))].filter((c) => !e.cs.includes(c) && N.get(c));
+      if (nb.length && e.where !== "all") {
+        const na = wAt(before, nb), nbb = wAt(during, nb);
+        if (na != null && nbb != null) t += Math.abs(nbb - na) < 0.02 ? `Neighbouring countries (${esc(names(nb, 3))}) were barely touched. ` : `Their neighbours (${esc(names(nb, 3))}) moved too: ${pts(nbb - na)}. `;
+      }
+      if (endM < last && z != null) t += Math.abs(z - b) < 0.02 ? `After it ended, nothing much changed by the end of the run (${f2(z)}).` : z > b ? `Once it was over, they recovered to ${f2(z)} by the end.` : `Even after it ended, they kept sliding, to ${f2(z)} by the end.`;
+      p(t);
+    }
+
+    // regions
+    h("Region by region");
+    const regs = REGIONS.map((r) => { const cs = base.nations.filter((n) => n.region === r).map((n) => n.c); return [r, wAt(res.start, cs), wAt(end.scenario, cs)]; })
+      .filter((x) => x[1] != null && x[2] != null).sort((x, y) => (x[2] - x[1]) - (y[2] - y[1]));
+    p(regs.map(([r, a, b]) => `${r}: ${f2(a)} to ${f2(b)} (${Math.abs(b - a) < 0.02 ? "steady" : pts(b - a)})`).join(". ") + ".");
+
+    // countries
+    const rows = base.nations.map((n) => { const a = hAt(res.start, n.c), b = hAt(end.scenario, n.c); return a != null && b != null ? [n, b - a, a, b] : null; }).filter(Boolean);
+    const down = rows.filter((r) => r[1] < -0.05).sort((x, y) => x[1] - y[1]).slice(0, 5), up = rows.filter((r) => r[1] > 0.05).sort((x, y) => y[1] - x[1]).slice(0, 5);
+    h("The countries that changed most");
+    p((down.length ? `Lost the most happiness: ${down.map(([n, d, a, b]) => `${esc(n.name)} (${f2(a)} to ${f2(b)})`).join(", ")}. ` : "No country lost much happiness. ")
+      + (up.length ? `Gained the most: ${up.map(([n, d, a, b]) => `${esc(n.name)} (${f2(a)} to ${f2(b)})`).join(", ")}.` : "No country gained much."));
+    const lv = base.nations.map((n) => (res.start[n.c] && end.scenario[n.c] ? [n, end.scenario[n.c].leave - res.start[n.c].leave] : null)).filter(Boolean).sort((x, y) => y[1] - x[1]).filter((x) => x[1] >= 1).slice(0, 5);
+    if (lv.length) p(`Where the urge to leave rose most: ${lv.map(([n, d]) => `${esc(n.name)} (+${Math.round(d)} per 1,000 a year)`).join(", ")}.`);
+
+    // what it can and can't tell you
+    h("How to read this");
+    P.push(`<p class="sc-note">This is one run of a simulated world, with a little chance in it: run it again and the numbers will shift a bit, so trust the big moves more than the small ones. `
+      + `The people are simulated from real conditions in each country (poverty, jobs, crowding, inequality, ties between people) and their happiness is lined up with real surveys, `
+      + `but the events act through rough settings, not forecasts. It shows how pressures could spread, not what will happen.</p>`);
+    $("storyBody").innerHTML = P.join("");
+    $("story").hidden = false;
   }
 
   function chart() {
