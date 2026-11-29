@@ -368,7 +368,7 @@
     "note": "Loneliness test: tuned on the counties of half the US states, scored on the other half; then a do-no-harm round"
    },
    "status": "kept",
-   "why": "Before, simulated connection barely related to real loneliness (0.06). At strength 0.12: 0.37 overall, and 0.13 to 0.36 and 0.00 to 0.40 on counties in states it never saw. Nothing that works got worse: national happiness 0.814 to 0.812, year-to-year ups and downs 0.273 to 0.284, county distress 0.591 to 0.585. It chose the strongest setting tried, so a little more may fit better still."
+   "why": "Before, simulated connection barely related to real loneliness (0.06). At strength 0.12: 0.37 overall, and 0.13 to 0.36 and 0.00 to 0.40 on counties in states it never saw. Nothing that works got worse: national happiness 0.814 to 0.812, year-to-year ups and downs 0.273 to 0.284, county distress 0.591 to 0.585. It chose the strongest setting tried, so a little more may fit better still. Also passed the regional rule (fair hours test): no region's gap from its surveys widened."
   },
   {
    "id": "crackdowns",
@@ -389,8 +389,8 @@
    "quick": {
     "note": "Variables test: tuned on half the countries, scored on the other half, then on each country's real ups and downs 2015-2023"
    },
-   "status": "set_aside",
-   "why": "Passed the variables test on the overall fit (0.839 to 0.845 and 0.779 to 0.783 on unseen countries) and went live, then pushed Latin America further from its surveys: Colombia works some of the longest hours in the data, and its people say they're happy. Taken out again. Being re-tested in three forms (all countries, rich countries only, hours above the region's normal) under a new rule: no world region's gap from its surveys may widen by more than 0.15."
+   "status": "kept",
+   "why": "Passed the variables test (unseen countries 0.839 to 0.845 and 0.779 to 0.783), then the fair hours test with the new regional rule: unseen countries 0.836 to 0.840 and 0.778 to 0.783, ups and downs 0.287 to 0.284, and no region worse (Latin America's gap from its surveys -0.34 to -0.33). Briefly taken out after Latin America fell further from its surveys in the live world, but the test showed hours weren't the cause. Rich countries only also passed, with a smaller gain; hours above the region's normal didn't help."
   },
   {
    "id": "resistance",
@@ -485,6 +485,11 @@
      "United States, county by county",
      "U.S. Census Bureau American Community Survey 2017-2021, via CDC PLACES; county land area from the Census gazetteer",
      "At the finer levels of detail the US splits into its 3,143 counties (small ones grouped with neighbours): each gets its own hardship (share below 150% of the poverty line), unemployment, crowding, age and broadband, moved from the national figures by how far the county is from the US average. Inequality stays national."
+    ],
+    [
+     "Working hours",
+     "Penn World Table via Our World in Data",
+     "Long hours add a little day-to-day stress (0.05 a standard unit; passed the variables test and the fair hours test, no region worse)."
     ]
    ]
   },
