@@ -473,8 +473,8 @@
    "status": "next",
    "quick": null,
    "what": "How much a country's taxes and benefits narrow inequality (inequality before taxes and transfers minus after), so growth reaches people according to what's left after them; and a lever for scenarios that raise or lower taxes.",
-   "source": "Standardized World Income Inequality Database (SWIID), about 190 countries",
-   "why": "Next in line: the growth rule uses one inequality figure, held fixed, and can't tell a country made equal by redistribution from one that's equal before taxes."
+   "source": "Standardized World Income Inequality Database (SWIID) v9.92, April 2026 (Solt, F. 2020, Social Science Quarterly 101(3):1183-1199; fsolt.org/swiid): inequality before and after taxes and transfers, year by year, for 185 of the simulation's countries",
+   "why": "Being tested: four versions on real 2015-2023 conditions (plain average income; the live rule; gains shared by inequality after taxes and transfers; and that plus SWIID for the inequality condition itself). The SWIID also measures every country on income, so India no longer reads as one of the most equal countries."
   },
   {
    "id": "wealth",
