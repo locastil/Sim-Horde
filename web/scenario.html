@@ -108,6 +108,29 @@
     <div class="sc-progress"><div class="sc-bar"><i id="bar"></i></div><p id="progress"></p></div>
     <h2 id="headline"></h2>
     <p class="sc-sub" id="subline"></p>
+    <div class="sc-watch room" id="room">
+      <figure class="viewport" id="globe" aria-label="3D globe of your world, month by month">
+        <div class="gl" tabindex="0" aria-label="Drag or use the arrow keys to turn the globe; plus and minus to zoom"></div>
+        <div class="gtip" role="status" hidden></div>
+        <div class="hud">
+          <div class="hud-top"><span class="dot"></span><span>Rendering at <b class="q">Auto</b> on <span class="hw">your device</span></span><span class="fps"></span></div>
+          <div class="hud-right">
+            <div class="seg" role="group" aria-label="Graphics quality">
+              <button type="button" data-q="auto">Auto</button><button type="button" data-q="low">Low</button><button type="button" data-q="medium">Medium</button><button type="button" data-q="high">High</button><button type="button" data-q="epic">Epic</button>
+            </div>
+            <button type="button" class="fs-btn" id="fsBtn" aria-pressed="false">Full screen</button>
+          </div>
+          <p class="note" hidden></p>
+        </div>
+        <figcaption><span class="legend" aria-hidden="true"><span>Life rating 3</span><i class="ramp happy"></i><span>9 out of 10</span></span><span>Your world, not the shared one: city lights are coloured by how people there rate their lives in this month of your scenario.</span></figcaption>
+      </figure>
+      <div class="sc-play">
+        <button type="button" class="btn small" id="playBtn" aria-pressed="false">Play</button>
+        <label class="sr" for="monthSlider">Month</label>
+        <input type="range" id="monthSlider" min="0" max="0" value="0" step="1">
+        <output id="monthOut" for="monthSlider">Start</output>
+      </div>
+    </div>
     <div class="sc-grid">
       <figure class="sc-chart">
         <figcaption>World happiness, month by month <span class="sc-key"><i class="k-normal"></i>Where it began <i class="k-yours"></i>Your world</span></figcaption>

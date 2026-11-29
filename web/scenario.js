@@ -183,8 +183,65 @@
   // ------------------------------------------------------------ results
   const nf = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 });
   const sgn = (x) => (x > 0 ? "+" : x < 0 ? "−" : "") + nf.format(Math.abs(x));
+  // ------------------------------------------------------------ the globe: your world, month by month
+  // The same 3D globe as the shared world, but its lights take their colour from this scenario's month.
+  let globe = null, globeP = null, shown = -1, playT = 0, busy = false;
+  const conflictAt = (m) => {                                    // who is at war in month m (peace ends fighting already going on)
+    const war = new Set(), calm = new Set();
+    for (const e of res.events || []) {
+      if (m < e.start || m >= e.start + e.months) continue;
+      let cs = []; try { cs = e.where ? whereCodes(e) : []; } catch (x) {}
+      for (const c of cs) (e.type === "war" ? war : e.type === "peace" ? calm : new Set()).add(c);
+    }
+    return { war, calm };
+  };
+  function worldAt(m) {
+    const row = m === 0 ? res.start : (res.months.find((x) => x.month === m) || {}).scenario;
+    if (!row) return null;
+    const G = (live && live.nations) || {}, { war, calm } = conflictAt(m), out = {};
+    for (const n of base.nations) {
+      const r = row[n.c], g = G[n.num] || { name: n.name };
+      if (!r) continue;
+      const atWar = war.has(n.c) || (!!g.conflict && !calm.has(n.c));
+      out[n.num] = Object.assign({}, g, { happiness: H(r.happy), conflict: atWar, conflict_level: war.has(n.c) ? 2 : g.conflict_level, survey: null });
+    }
+    return { nations: out };
+  }
+  async function showMonth(m) {
+    if (!globe || busy) return;
+    const g = worldAt(m); if (!g) return;
+    busy = true; shown = m;
+    try { await globe.setWorld(g, { quick: true }); } finally { busy = false; }
+    $("monthOut").textContent = m === 0 ? "Start" : `Month ${m}` + (m > 12 ? ` · year ${Math.ceil(m / 12)}` : "");
+  }
+  function watchUpdate(final) {
+    const sl = $("monthSlider"); if (!sl || !res.start) return;
+    const max = res.months.length ? res.months[res.months.length - 1].month : 0;
+    const follow = Number(sl.value) === Number(sl.max);          // at the latest month: keep following while it runs
+    sl.max = String(max);
+    if (follow) sl.value = String(max);
+    if (!globeP) globeP = import("/globe.js").then((mod) => { globe = mod.mountGlobe($("globe")); showMonth(Number(sl.value)); })
+                                            .catch((e) => console.warn("globe", e));
+    else if (follow && Number(sl.value) !== shown) showMonth(Number(sl.value));
+  }
+  $("monthSlider").addEventListener("input", (e) => { stopPlay(); showMonth(Number(e.target.value)); });
+  function stopPlay() { if (playT) { clearInterval(playT); playT = 0; $("playBtn").textContent = "Play"; $("playBtn").setAttribute("aria-pressed", "false"); } }
+  $("playBtn").addEventListener("click", () => {
+    if (playT) return stopPlay();
+    const sl = $("monthSlider");
+    if (Number(sl.value) >= Number(sl.max)) sl.value = "0";
+    $("playBtn").textContent = "Pause"; $("playBtn").setAttribute("aria-pressed", "true");
+    playT = setInterval(() => {
+      if (busy) return;
+      const next = Number(sl.value) + 1;
+      if (next > Number(sl.max)) return stopPlay();
+      sl.value = String(next); showMonth(next);
+    }, 700);
+  });
+
   function draw(final) {
     const last = res.months[res.months.length - 1]; if (!last || !res.start) return;
+    watchUpdate(final);
     const w0 = worldHappy(res.start), w1 = worldHappy(last.scenario), dw = w1 - w0;
     const yrsDone = (last.month / 12);
     const when = last.month % 12 === 0 ? `${yrsDone} year${yrsDone > 1 ? "s" : ""}` : `${last.month} months`;

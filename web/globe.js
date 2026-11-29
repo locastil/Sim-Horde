@@ -428,12 +428,13 @@ export function mountGlobe(root, opts = {}) {
   }
 
   /* --- the world's happiness */
-  async function setWorld(g) {
+  // quick: a scenario playing back month by month (the lights recolour at once; the land and borders stay as they are)
+  async function setWorld(g, opts = {}) {
     worldData = { nations: g.nations };
-    tdata.globe = g; if (traffic && tdata.cities) traffic.setData(tdata);
+    tdata.globe = g; tdata.instant = !!opts.quick; if (traffic && tdata.cities) traffic.setData(tdata);
     if (moon) moon.setWorld(g);
-    refreshPeople(false);
-    if (!tex) return;
+    refreshPeople(!!opts.quick);
+    if (!tex || (opts.quick && base)) return;
     if (painting) { repaintQueued = true; return; }
     painting = true;
     const cv = tex.image;

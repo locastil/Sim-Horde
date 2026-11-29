@@ -454,6 +454,13 @@ html.st-open { overflow: hidden; }
 .sc-bar i { display: block; height: 100%; width: 0; background: var(--cobalt); transition: width .3s; }
 .sc-out h2 { font-size: clamp(1.4rem, 2.3vw, 2rem); max-width: 36ch; }
 .sc-sub { color: var(--ink-2); margin-top: -4px; }
+.sc-watch { margin: 22px 0 8px; }
+.sc-watch .viewport { aspect-ratio: 16 / 10; }
+.sc-play { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+.sc-play input[type=range] { flex: 1; accent-color: #2F5BFF; }
+.sc-play output { min-width: 11ch; font-variant-numeric: tabular-nums; font-weight: 600; }
+.room:fullscreen .sc-play { position: absolute; left: 20px; right: 20px; bottom: 20px; color: #E9EFF7; }
+@media (max-width: 800px) { .sc-watch .viewport { aspect-ratio: 1 / 1.1; } }
 .sc-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 22px; margin: 22px 0 30px; }
 .sc-grid figure { margin: 0; position: relative; }
 .sc-grid figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; font-weight: 600; font-size: .9rem; margin-bottom: 8px; }

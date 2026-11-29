@@ -213,7 +213,7 @@ export function addPeople(world, tier, data) {
   let glow = null, glowAt = 0;
   function paintGlow(fcol, fwar, f, fw) {
     const now = performance.now();
-    if (glow && now - glowAt < 20000) return;
+    if (glow && now - glowAt < 20000 && !(last && last.instant)) return;   // a scenario playing back repaints every month
     glowAt = now;
     if (!LUM) lum();
     const { w, h, v } = GRID, TW = Math.min(w, tier === "epic" ? 8192 : 4096), TH = TW / 2;
