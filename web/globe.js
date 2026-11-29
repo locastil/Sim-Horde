@@ -354,6 +354,7 @@ export function mountGlobe(root, opts = {}) {
       const spin = reduceMotion || alt() < 0.6 ? 0 : 0.035;                 // the slow turn stops once you're close
       lon += vLon * dt * 60 * 0.12; if (alt() > 1.2) lat += (15 - lat) * 0.004 * dt * 60; vLon += (spin - vLon) * 0.04;
     }
+    if (spotGroup) spotGroup.children.forEach((m) => (m.material.opacity = 0.55 + 0.3 * Math.sin(now / 900 + m.userData.phase)));
     if (pieceGroup) { pulse += dt; pieceGroup.children.forEach((l) => (l.material.opacity = piece && piece.state === "done" ? Math.max(0, 1 - (pulse - piece.doneAt) * 0.8) : 0.55 + 0.4 * Math.sin(pulse * 3))); }
     lat = Math.max(-70, Math.min(75, lat));
     lon = ((((lon + 180) % 360) + 360) % 360) - 180;              // keep it in -180..180 as the globe spins
@@ -435,6 +436,7 @@ export function mountGlobe(root, opts = {}) {
     tdata.globe = g; tdata.instant = !!opts.quick; if (traffic && tdata.cities) traffic.setData(tdata);
     if (moon) moon.setWorld(g);
     refreshPeople(!!opts.quick);
+    drawSpots();
     if (!tex || (opts.quick && base)) return;
     if (painting) { repaintQueued = true; return; }
     painting = true;
@@ -566,7 +568,7 @@ export function mountGlobe(root, opts = {}) {
       }
       if (hit) {
         const flags = [hit.conflict ? conflictText(hit) : "", hit.protests ? "protests" : ""].filter(Boolean);
-        tip.innerHTML = `<b>${esc(hit.name)}</b> <i style="opacity:.6">simulated</i><br>${esc(hit.gov)}: ${esc(hit.ruling)} hold${/^the ruling|^the armed|^the opposition/.test(hit.ruling) ? "s" : ""} power<br>Happiness ${hit.happiness.toFixed(1)} / 10` + (hit.survey != null ? ` <span style="opacity:.6">(surveys: ${hit.survey.toFixed(1)})</span>` : "") + (flags.length ? `<br>${flags.join(", ")}` : "") + (hit.netmig != null ? `<br>Migration ${hit.netmig > 0 ? "+" : ""}${hit.netmig.toFixed(1)} per 1,000 a year` + (hit.netmig_real != null ? ` <span style="opacity:.6">(real: ${hit.netmig_real > 0 ? "+" : ""}${hit.netmig_real.toFixed(1)})</span>` : "") : "") + (hit.detail && hit.detail !== "Low" ? `<br><span style="opacity:.6">Simulated at ${esc(hit.detail)} detail</span>` : "") + (hit.mediation ? `<br>The world is watching: mediators in talks, aid arriving` : hit.aid ? `<br>The world is watching: international aid arriving` : "") + (hit.debt != null && hit.debt > 0 ? `<br>Public debt ${hit.debt}% of GDP` + (hit.deficit > 0 ? `, deficit ${hit.deficit.toFixed(1)}%` : hit.deficit < 0 ? `, surplus ${(-hit.deficit).toFixed(1)}%` : "") + (hit.austerity ? " (spending cuts after a debt crisis)" : "") : "") + `<br><span style="opacity:.6">Zoom in, or double-click, to see its people and traffic</span>`;
+        tip.innerHTML = `<b>${esc(hit.name)}</b> <i style="opacity:.6">simulated</i><br>${esc(hit.gov)}: ${esc(hit.ruling)} hold${/^the ruling|^the armed|^the opposition/.test(hit.ruling) ? "s" : ""} power<br>Happiness ${hit.happiness.toFixed(1)} / 10` + (hit.survey != null ? ` <span style="opacity:.6">(surveys: ${hit.survey.toFixed(1)})</span>` : "") + (flags.length ? `<br>${flags.join(", ")}` : "") + (hit.netmig != null ? `<br>Migration ${hit.netmig > 0 ? "+" : ""}${hit.netmig.toFixed(1)} per 1,000 a year` + (hit.netmig_real != null ? ` <span style="opacity:.6">(real: ${hit.netmig_real > 0 ? "+" : ""}${hit.netmig_real.toFixed(1)})</span>` : "") : "") + (hit.detail && hit.detail !== "Low" ? `<br><span style="opacity:.6">Simulated at ${esc(hit.detail)} detail</span>` : "") + (hit.spotlight ? `<br>In the spotlight: volunteers' devices are watching this crisis` : "") + (hit.mediation ? `<br>Mediators in talks, aid arriving` : hit.aid ? `<br>International aid arriving` : "") + (hit.debt != null && hit.debt > 0 ? `<br>Public debt ${hit.debt}% of GDP` + (hit.deficit > 0 ? `, deficit ${hit.deficit.toFixed(1)}%` : hit.deficit < 0 ? `, surplus ${(-hit.deficit).toFixed(1)}%` : "") + (hit.austerity ? " (spending cuts after a debt crisis)" : "") : "") + `<br><span style="opacity:.6">Zoom in, or double-click, to see its people and traffic</span>`;
       } else if (Math.abs(la) < 80) { tip.hidden = true; return; }
       tip.style.left = e.clientX - r.left + "px"; tip.style.top = e.clientY - r.top + "px"; tip.hidden = false;
       return;
@@ -684,7 +686,36 @@ export function mountGlobe(root, opts = {}) {
   } else if (fsBtn) fsBtn.hidden = true;
 
   let hoverFeats = null;
-  loadLayer("countries_low").then((f) => { hoverFeats = f; tdata.shapes = new Map(f); refreshPeople(true); });
+  loadLayer("countries_low").then((f) => { hoverFeats = f; tdata.shapes = new Map(f); refreshPeople(true); drawSpots(); });
+
+  // ---- the spotlight: a soft beam over each country in crisis that volunteers' devices are watching this month
+  let spotGroup = null, spotTex = null;
+  function drawSpots() {
+    if (spotGroup) { world.remove(spotGroup); spotGroup.traverse((o) => o.geometry && o.geometry.dispose()); spotGroup = null; }
+    const ns = worldData && worldData.nations; if (!ns || !hoverFeats) return;
+    const lit = Object.keys(ns).filter((k) => ns[k] && ns[k].spotlight);
+    if (!lit.length) return;
+    if (!spotTex) {
+      const c = document.createElement("canvas"); c.width = 4; c.height = 128;
+      const g = c.getContext("2d"), gr = g.createLinearGradient(0, 128, 0, 0);
+      gr.addColorStop(0, "rgba(255,244,214,0.85)"); gr.addColorStop(0.35, "rgba(255,240,205,0.28)"); gr.addColorStop(1, "rgba(255,240,205,0)");
+      g.fillStyle = gr; g.fillRect(0, 0, 4, 128); spotTex = new THREE.CanvasTexture(c);
+    }
+    spotGroup = new THREE.Group();
+    const H = 0.32, up = new THREE.Vector3(0, 1, 0);
+    for (const k of lit) {
+      const ctr = centreOf([k]); if (!ctr) continue;
+      const geo = new THREE.CylinderGeometry(0.003, 0.028, H, 32, 1, true);
+      geo.translate(0, H / 2, 0);                                  // base at the surface, narrowing upward like a beam from above
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: spotTex, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+                                                                   blending: THREE.AdditiveBlending, opacity: 0.8 }));
+      const at = v3(ctr.lon, ctr.lat, 1.0);
+      m.position.copy(at); m.quaternion.setFromUnitVectors(up, at.clone().normalize());
+      m.userData.phase = Math.random() * 6.28;
+      spotGroup.add(m);
+    }
+    world.add(spotGroup);
+  }
   function insideFlat(x, y, ring) {
     let c = false;
     for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
