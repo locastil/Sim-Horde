@@ -91,9 +91,17 @@ export function addTraffic(world, tier, data) {
     lines = [];
   }
 
+  // every month the routes are worked out again from the simulated world; the planes and ships already flying
+  // keep their places (only the extra or fewer ones change), so nothing jumps
+  let seeded = 1;
+  const rand = () => ((seeded = (seeded * 16807) % 2147483647) / 2147483647);
   function setData(data) {
     const { globe, markets, cities } = data;
     clear();
+    const oldShips = new Map(), oldPlanes = new Map();
+    for (const q of ships) { if (!oldShips.has(q.key)) oldShips.set(q.key, []); oldShips.get(q.key).push(q); }
+    for (const q of planes) { if (!oldPlanes.has(q.r.key)) oldPlanes.set(q.r.key, []); oldPlanes.get(q.r.key).push(q); }
+    const reuse = (m, k) => { const l = m.get(k); return l && l.length ? l.shift() : null; };
     const G = (globe && globe.nations) || {}, M = (markets && markets.nations) || {}, C = (cities && cities.cities) || {};
     const fighting = (num) => !!(G[num] && G[num].conflict);
     const growth = markets && markets.world && markets.world.growth != null ? markets.world.growth : 2.5;
@@ -101,19 +109,22 @@ export function addTraffic(world, tier, data) {
 
     // ---- ships
     const redSea = ["887", "818", "232", "262", "706"].some(fighting), hormuz = ["364", "512", "784"].some(fighting);
-    const lanes = LANES.map((L) => {
+    const lanes = LANES.map((L, li) => {
       let w = L.w;
       if (L.via && L.via.includes("suez") && redSea) w *= 0.15;
       if (L.via === "cape" && redSea) w *= 4;
       if (L.via && L.via.includes("hormuz") && hormuz) w *= 0.2;
-      return { ...L, w, path: path(L.p, 1.00008) };
+      return { ...L, w, key: li, path: path(L.p, 1.00008) };
     });
     const wsum = lanes.reduce((a, l) => a + l.w, 0);
     const nShips = Math.round(maxShips * trade);
     ships = [];
     for (const l of lanes) {
       const n = Math.round(nShips * l.w / wsum);
-      for (let i = 0; i < n; i++) ships.push({ p: l.path, s: Math.random() * l.path.len, dir: Math.random() < 0.5 ? 1 : -1, v: 0.01 * (0.8 + Math.random() * 0.4) });
+      for (let i = 0; i < n; i++) {
+        const o = reuse(oldShips, l.key);
+        ships.push(o ? { ...o, p: l.path } : { key: l.key, p: l.path, s: Math.random() * l.path.len, dir: Math.random() < 0.5 ? 1 : -1, v: 0.01 * (0.8 + Math.random() * 0.4), fade: 0 });
+      }
       const lg = new THREE.BufferGeometry().setFromPoints(l.path.pts);
       group.add(new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xffb547, transparent: true, opacity: 0.12 * Math.min(1, l.w / 3), depthWrite: false })));
     }
@@ -138,7 +149,7 @@ export function addTraffic(world, tier, data) {
       const key = a.join() + "|" + b.join(); if (seen.has(key)) return; seen.add(key);
       const A = vec(a[0], a[1], 1), Bv = vec(b[0], b[1], 1), ang = A.angleTo(Bv);
       if (ang < 0.012) return;                                                     // under ~75 km: nobody flies that
-      routes.push({ a: A, b: Bv, ang, w, kind });
+      routes.push({ a: A, b: Bv, ang, w, kind, key });
     };
     const W = {}; for (const num of Object.keys(C)) W[num] = weight(num);
     for (const [num, w] of Object.entries(W)) {
@@ -178,7 +189,10 @@ export function addTraffic(world, tier, data) {
     for (const r of routes) {
       const exact = (nPlanes * r.w) / wr, n = Math.floor(exact) + (Math.random() < exact % 1 ? 1 : 0);
       const speed = 0.012 + 0.02 * Math.min(1, r.ang);                                    // radians a second: long-haul cruises faster on screen
-      for (let i = 0; i < n; i++) planes.push({ r, f: Math.random(), dir: Math.random() < 0.5 ? 1 : -1, v: (speed / r.ang) * (0.85 + Math.random() * 0.3) });
+      for (let i = 0; i < n; i++) {
+        const o = reuse(oldPlanes, r.key);
+        planes.push(o ? { ...o, r } : { r, f: Math.random(), dir: Math.random() < 0.5 ? 1 : -1, v: (speed / r.ang) * (0.85 + Math.random() * 0.3) });
+      }
       if (r.kind === "far" && n && lines++ < 220) {
         const pts = []; const t = new THREE.Vector3();
         for (let k = 0; k <= 32; k++) { const f = k / 32; pts.push(slerp(r.a, r.b, f, t).clone().multiplyScalar(1.004 + 0.06 * Math.sin(Math.PI * f) * Math.min(1, r.ang))); }
@@ -188,14 +202,15 @@ export function addTraffic(world, tier, data) {
 
     // ships at anchor and the lit terminals of the big ports (fewer waiting ships when trade is down)
     const still_ = [], quay = [];
+    seeded = 1;                                                    // same spots every time
     for (const P of PORTS) {
       const n = Math.round(P.n * trade * (tier === "low" ? 0.5 : 1));
       for (let i = 0; i < n; i++) {
-        const r = P.spread * Math.sqrt(Math.random()), a = Math.random() * Math.PI * 2;
+        const r = P.spread * Math.sqrt(rand()), a = rand() * Math.PI * 2;
         still_.push(vec(P.anchor[0] + (r * Math.cos(a)) / Math.cos(P.anchor[1] * D), P.anchor[1] + r * Math.sin(a), 1.00008));
       }
       const [w0, s0, e0, n0] = P.quay;
-      for (let i = 0; i < 60; i++) quay.push(vec(w0 + Math.random() * (e0 - w0), s0 + Math.random() * (n0 - s0), 1.00005));
+      for (let i = 0; i < 60; i++) quay.push(vec(w0 + rand() * (e0 - w0), s0 + rand() * (n0 - s0), 1.00005));
     }
     if (still_.length) group.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(still_), new THREE.PointsMaterial({ color: 0xffb547, size: tier === "epic" || tier === "high" ? 2.2 : 1.8, sizeAttenuation: false, transparent: true, opacity: 0.85 })));
     if (quay.length) group.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(quay), new THREE.PointsMaterial({ color: 0xfff1d0, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.7, depthWrite: false })));
@@ -215,7 +230,7 @@ export function addTraffic(world, tier, data) {
     const pa = pGeo.attributes.position.array;
     planes.forEach((q, i) => {
       q.f += q.dir * q.v * step;
-      if (q.f > 1) { q.f = 0; } else if (q.f < 0) { q.f = 1; }
+      if (q.f > 1) { q.f = 1; q.dir = -1; } else if (q.f < 0) { q.f = 0; q.dir = 1; }   // land, then fly back
       slerp(q.r.a, q.r.b, q.f, t).multiplyScalar(1.004 + 0.06 * Math.sin(Math.PI * q.f) * Math.min(1, q.r.ang));
       pa[i * 3] = t.x; pa[i * 3 + 1] = t.y; pa[i * 3 + 2] = t.z;
     });
@@ -223,7 +238,7 @@ export function addTraffic(world, tier, data) {
     const sa = sGeo.attributes.position.array;
     ships.forEach((q, i) => {
       q.s += q.dir * q.v * step;
-      if (q.s > q.p.len) q.s -= q.p.len; else if (q.s < 0) q.s += q.p.len;
+      if (q.s > q.p.len) { q.s = q.p.len; q.dir = -1; } else if (q.s < 0) { q.s = 0; q.dir = 1; }   // reach port, then sail back
       along(q.p, q.s, t);
       sa[i * 3] = t.x; sa[i * 3 + 1] = t.y; sa[i * 3 + 2] = t.z;
     });
