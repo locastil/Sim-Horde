@@ -9,6 +9,7 @@ import { addTraffic } from "/traffic.js";
 import { addPeople } from "/people.js";
 import { addLocal } from "/local.js";
 import { addMoon } from "/moon.js";
+import { addWeather } from "/weather.js";
 const MOON = !new URLSearchParams(location.search).has("nomoon");  // the moon is on for everyone (?nomoon hides it)
 
 const TIERS = {
@@ -231,6 +232,7 @@ export function mountGlobe(root, opts = {}) {
   let tier = mode === "auto" ? autoTier : mode;
 
   let worldData = null, painting = false, repaintQueued = false;
+  let weather = null, weatherOn = false, lit = false;
   let traffic = null, people = null, local = null, moon = null, atmoMat = null, peopleKey = "";
   // the city lights only need redrawing when which countries are at war changes
   const warKey = () => Object.entries((tdata.globe && tdata.globe.nations) || {}).filter(([, n]) => n.conflict).map(([k]) => k).join();
@@ -300,6 +302,7 @@ export function mountGlobe(root, opts = {}) {
     people = addPeople(world, tier, null); document.querySelectorAll(".city-names, .street-names").forEach((b) => (b.textContent = "")); local = addLocal(world, tier); refreshPeople(true);
     traffic = addTraffic(world, tier, tdata.globe && tdata.cities ? tdata : null);
     moon = MOON ? addMoon(scene, world, camera) : null; if (moon && tdata.globe) moon.setWorld(tdata.globe);
+    lit = !!T.light; weather = weatherOn ? addWeather(world, lit) : null;
     drawPiece();
     if (T.atmo) {
       const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.07, T.seg / 2, T.seg / 4), atmoMat = new THREE.ShaderMaterial({
@@ -345,6 +348,7 @@ export function mountGlobe(root, opts = {}) {
     if (now - lastFrame < minGap) return;
     const dt = Math.min(0.05, (now - (lastFrame || now)) / 1000); lastFrame = now;
     if (moon) moon.tick(now);
+    if (weather) weather.update(dt, alt());
     if (!dragging && focus && now < focus.until) {
       const dLon = ((focus.lon - lon + 540) % 360) - 180;
       lon += dLon * Math.min(1, dt * 1.6); lat += (focus.lat - lat) * Math.min(1, dt * 1.6); vLon = 0;
@@ -653,6 +657,15 @@ export function mountGlobe(root, opts = {}) {
     }
   });
 
+  // ---- weather (an example, full screen only, off until ticked)
+  const wxLabel = document.getElementById("wxToggle"), wxBox = document.getElementById("wxBox");
+  function setWeather(on) {
+    weatherOn = !!on;
+    if (weatherOn && !weather && world) weather = addWeather(world, lit);
+    if (!weatherOn && weather) { weather.dispose(); weather = null; }
+  }
+  if (wxBox) wxBox.addEventListener("change", () => setWeather(wxBox.checked && document.fullscreenElement === document.getElementById("room")));
+
   // ---- full screen: the globe and its controls together
   const room = document.getElementById("room"), fsBtn = document.getElementById("fsBtn");
   if (fsBtn && room && room.requestFullscreen) {
@@ -660,6 +673,8 @@ export function mountGlobe(root, opts = {}) {
     document.addEventListener("fullscreenchange", () => {
       const on = document.fullscreenElement === room;
       fsBtn.textContent = on ? "Exit full screen" : "Full screen"; fsBtn.setAttribute("aria-pressed", String(on));
+      if (wxLabel) wxLabel.hidden = !on;                     // the weather example is a full-screen view only
+      setWeather(on && wxBox && wxBox.checked);
       setTimeout(resize, 60);
     });
   } else if (fsBtn) fsBtn.hidden = true;

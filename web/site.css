@@ -656,3 +656,7 @@ html.st-open { overflow: hidden; }
 .idea-form .btn:disabled, .idea-form textarea:disabled { opacity: 0.5; }
 .sc-levers { font-size: .84rem; color: var(--ink-2); opacity: .85; }
 #chatLog li.ag-wait { opacity: .7; font-style: italic; }
+
+.wx-toggle { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; margin-right: .4rem; }
+.wx-toggle[hidden] { display: none; }
+.wx-toggle input { accent-color: #9cc3ff; margin: 0; }
