@@ -296,8 +296,8 @@
     if (w0 - lo[1] > 0.03) arc += `Its lowest point came in ${mWord(lo[0])}, at ${f2(lo[1])}${lo[0] < last ? `, and by the end it had ${w1 - lo[1] > 0.03 ? `climbed back ${f2(w1 - lo[1])} points` : "barely recovered"}` : ", the very last month: it was still falling when the run ended"}. `;
     if (hi[1] - w0 > 0.03) arc += `Its best month was ${mWord(hi[0])}, at ${f2(hi[1])}. `;
     const l0 = leaveAt(res.start, all), l1 = leaveAt(end.scenario, all);
-    if (l0 != null && l1 != null) arc += Math.abs(l1 - l0) < 0.3 ? `Across the world, the share of people wanting to leave their country hardly moved (about ${Math.round(l1)} per 1,000 a year).`
-      : `Across the world, people leaving their countries went from about ${Math.round(l0)} to ${Math.round(l1)} per 1,000 a year.`;
+    if (l0 != null && l1 != null) arc += Math.abs(l1 - l0) < 0.3 ? `Across the world, the number of people wanting to leave their country hardly moved (about ${Math.round(l1)} per 1,000 a year).`
+      : `Across the world, people wanting to leave their country went from about ${Math.round(l0)} to ${Math.round(l1)} per 1,000 a year.`;
     p(arc);
 
     // each event
