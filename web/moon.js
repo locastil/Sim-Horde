@@ -89,7 +89,6 @@ export function addMoon(scene, world, camera) {
       // the real moon's direction, turned with the globe, then moved out to just behind the globe's edge on that side
       world.getWorldQuaternion(q);
       dir.copy(vec(p.moon[0], p.moon[1], 1)).applyQuaternion(q).normalize();
-      view.copy(camera.position).normalize();
       moon.position.copy(dir).multiplyScalar(DIST);     // a real orbit: it passes behind the planet and in front of it
       sunDir.copy(vec(p.sun[0], p.sun[1], 1)).applyQuaternion(q).normalize();   // lit by the real sun, turned with the globe
     },
