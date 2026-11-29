@@ -456,11 +456,13 @@
   {
    "id": "redistribution",
    "name": "Redistribution: who gets the gains",
-   "status": "next",
-   "quick": null,
+   "status": "rejected",
+   "quick": {
+    "note": "Redistribution test: four versions on real 2015-2023 conditions, three rounds"
+   },
    "what": "How much a country's taxes and benefits narrow inequality (inequality before taxes and transfers minus after), so growth reaches people according to what's left after them; and a lever for scenarios that raise or lower taxes.",
    "source": "Standardized World Income Inequality Database (SWIID) v9.92, April 2026 (Solt, F. 2020, Social Science Quarterly 101(3):1183-1199; fsolt.org/swiid): inequality before and after taxes and transfers, year by year, for 185 of the simulation's countries",
-   "why": "Being tested: four versions on real 2015-2023 conditions (plain average income; the live rule; gains shared by inequality after taxes and transfers; and that plus SWIID for the inequality condition itself). The SWIID also measures every country on income, so India no longer reads as one of the most equal countries."
+   "why": "The growth rule we already had held up: sharing growth by inequality tracks real year-to-year changes better than plain average income (0.284 to 0.295). Sharing it by inequality after taxes and transfers added nothing (0.286). Using the SWIID's inequality for the model tracked changes best (0.311) but pushed Latin America further from its surveys (-0.33 to -0.51), so it failed the regional rule."
   },
   {
    "id": "wealth",
