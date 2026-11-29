@@ -8,6 +8,8 @@ import * as THREE from "/vendor/three.min.js";
 import { addTraffic } from "/traffic.js";
 import { addPeople } from "/people.js";
 import { addLocal } from "/local.js";
+import { addMoon } from "/moon.js";
+const MOON = new URLSearchParams(location.search).has("moon");     // the moon is being tried out
 
 const TIERS = {
   low:    { label: "Low",    tex: 1024, seg: 40,  dpr: 1,    light: false, atmo: false, stars: 0,    spec: false, aa: false, layers: ["countries_low"], fps: 30 },
@@ -229,7 +231,7 @@ export function mountGlobe(root, opts = {}) {
   let tier = mode === "auto" ? autoTier : mode;
 
   let worldData = null, painting = false, repaintQueued = false;
-  let traffic = null, people = null, local = null, atmoMat = null, peopleKey = "";
+  let traffic = null, people = null, local = null, moon = null, atmoMat = null, peopleKey = "";
   // the city lights only need redrawing when which countries are at war changes
   const warKey = () => Object.entries((tdata.globe && tdata.globe.nations) || {}).filter(([, n]) => n.conflict).map(([k]) => k).join();
   const refreshPeople = (force) => {
@@ -297,6 +299,7 @@ export function mountGlobe(root, opts = {}) {
     world.add(earth);
     people = addPeople(world, tier, null); document.querySelectorAll(".city-names, .street-names").forEach((b) => (b.textContent = "")); local = addLocal(world, tier); refreshPeople(true);
     traffic = addTraffic(world, tier, tdata.globe && tdata.cities ? tdata : null);
+    moon = MOON ? addMoon(world) : null; if (moon && tdata.globe) moon.setWorld(tdata.globe);
     drawPiece();
     if (T.atmo) {
       const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.07, T.seg / 2, T.seg / 4), atmoMat = new THREE.ShaderMaterial({
@@ -341,6 +344,7 @@ export function mountGlobe(root, opts = {}) {
     const minGap = 1000 / fpsOf(tier) - 2;
     if (now - lastFrame < minGap) return;
     const dt = Math.min(0.05, (now - (lastFrame || now)) / 1000); lastFrame = now;
+    if (moon) moon.tick(now);
     if (!dragging && focus && now < focus.until) {
       const dLon = ((focus.lon - lon + 540) % 360) - 180;
       lon += dLon * Math.min(1, dt * 1.6); lat += (focus.lat - lat) * Math.min(1, dt * 1.6); vLon = 0;
@@ -426,6 +430,7 @@ export function mountGlobe(root, opts = {}) {
   async function setWorld(g) {
     worldData = { nations: g.nations };
     tdata.globe = g; if (traffic && tdata.cities) traffic.setData(tdata);
+    if (moon) moon.setWorld(g);
     refreshPeople(false);
     if (!tex) return;
     if (painting) { repaintQueued = true; return; }
