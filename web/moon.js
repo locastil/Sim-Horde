@@ -5,7 +5,7 @@
 import * as THREE from "/vendor/three.min.js";
 
 const D = Math.PI / 180;
-const DIST = 2.2, SIZE = 0.2;                     // in Earth radii: much closer than the real moon (60), so it stays in view
+const DIST = 2.2, SIZE = 0.273;                   // in Earth radii: the true size (27% of Earth), but about 27 times closer than real (60) so it stays in view
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 
 function vec(lon, lat, r) {                       // same mapping as the globe's texture
@@ -86,7 +86,7 @@ export function addMoon(scene, world, camera) {
       if (base == null) return;
       const day = Math.min(30, ((now - t0) / 1000 / secs) * 30);
       const p = overhead(base + day);
-      // the real moon's direction, turned with the globe, then moved out to just behind the globe's edge on that side
+      // the real moon's direction, turned with the globe
       world.getWorldQuaternion(q);
       dir.copy(vec(p.moon[0], p.moon[1], 1)).applyQuaternion(q).normalize();
       moon.position.copy(dir).multiplyScalar(DIST);     // a real orbit: it passes behind the planet and in front of it
