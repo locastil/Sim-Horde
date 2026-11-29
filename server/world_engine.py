@@ -34,6 +34,12 @@ import world_kernel as WK
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+# Stability and event risk measured against each country's own usual stress rather than the world's average (being
+# tested by drift_test.py, Nov 2026; off until it passes). STAB_OWN: stability falls when stress rises above the
+# country's own normal (a three-year memory). EVENT_OWN: the share of event risk that does the same (0 = world average).
+STAB_OWN = False
+EVENT_OWN = 0.0
+NORM_KEEP = 0.5 ** (1 / 36)
 WARMUP = 3                           # hidden months before day one, so the simulated people settle in first
 REGION_CAP = 480_000                 # people in one region of a job: under the worker's limit of 500,000
 
@@ -1044,12 +1050,16 @@ class World:
                     hits.append(n)
             return hits
 
-        dz = lambda n: n["last"]["stress"] - mean_stress
+        for n in live:                                  # each country's own usual stress: a slow memory
+            n["stress_norm"] = NORM_KEEP * n.get("stress_norm", n["last"]["stress"]) + (1 - NORM_KEEP) * n["last"]["stress"]
+        own = lambda n: n["last"]["stress"] - n["stress_norm"]
+        dz_world = lambda n: n["last"]["stress"] - mean_stress
+        dz = (lambda n: (1 - EVENT_OWN) * dz_world(n) + EVENT_OWN * own(n)) if EVENT_OWN else dz_world
         # countdowns
         for n in live:
             for k in ("protests", "crackdown", "coup_recent", "turnover", "standoff"):
                 n[k] = max(0, n[k] - 1)
-            n["stab"] += 0.02 * (0.55 - n["stab"]) - 0.04 * max(0.0, dz(n))
+            n["stab"] += 0.02 * (0.55 - n["stab"]) - 0.04 * max(0.0, own(n) if STAB_OWN else dz_world(n))
         # protest waves
         for n in draw("protest", lambda n: {"dem": 1.2, "hyb": 1.0, "aut": 0.5, "mil": 0.7}[n["gov"]]
                       * math.exp(3 * dz(n) + 1.5 * (n["last"]["irr"] - mean_irr) + 0.5 * n["feat"]["net"]
