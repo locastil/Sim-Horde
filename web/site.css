@@ -184,6 +184,9 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .news li span { display: block; font-size: .78rem; color: var(--ink-3); margin-bottom: 2px; }
 .news-laws { font-size: .85rem; color: var(--ink-3); }
 .world { padding-top: 24px; padding-bottom: 40px; }
+.world-year { margin: 0 0 -0.08em; font-family: var(--display); font-weight: 800; font-size: clamp(4.5rem, 17vw, 12rem);
+  line-height: 0.85; letter-spacing: -0.05em; font-variation-settings: "wdth" 75; font-variant-numeric: tabular-nums;
+  color: #12203A; text-align: right; user-select: none; }
 .world .news { border-top: 0; padding-top: 0; margin-top: 0; max-width: 880px; }
 .news-stats { color: var(--ink-2); }
 .news-note { font-size: .85rem; color: var(--ink-3); margin-top: 14px; }

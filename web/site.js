@@ -122,6 +122,8 @@
     if (!g || !g.date) { box.hidden = true; return; }
     box.hidden = false;
     $("worldDate").textContent = g.version ? `${g.date} · version ${g.version}` : g.date;
+    const yr = (String(g.date).match(/\d{4}/) || [])[0], yb = $("worldYear");
+    if (yb && yr) { yb.textContent = yr; yb.setAttribute("aria-label", `The simulated world is in ${yr}`); yb.hidden = false; }
     const nat = Object.keys(g.nations).length;
     const fit = happyCheck(g);
     $("worldStats").innerHTML = `${nat ? fmt.format(nat) + " countries" : "Every country"} and ${big(g.people)} people, simulated as ${fmt.format(g.simulated_detail || g.simulated)}${g.simulated_detail > g.simulated ? " with all the detail volunteers added" : ` (one for every ${fmt.format(g.scale)})`}. `
