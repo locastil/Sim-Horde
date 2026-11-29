@@ -98,7 +98,10 @@ export function texture(cloud) {
 // same winds, with more cloud where the real picture was cloudy. Nothing ever resets.
 const MAXW = 45;                                         // m/s the wind texture can hold
 const SIM = 5400;                                        // seconds of weather a second (an hour and a half: clouds visibly travel without being dragged into streaks)
-const LIFE = 24 * 3600;                                  // weather-seconds for the made-up sky to replace a cloud (a day, about 16 s), before winds drag it thin
+const LIFE = 4 * 24 * 3600;                              // weather-seconds for the made-up sky to replace a cloud (four days, about a minute):
+                                                         // the real clouds you load stay the real ones for a good while, travelling on the winds
+const STEP_HZ = 8;                                       // the sky is carried forward 8 times a second, not every frame: each carry blurs a
+                                                         // little, so fewer, bigger carries keep clouds crisp instead of dragging them into streaks
 
 // typical winds when the real ones aren't there: easterly trades, westerlies, polar easterlies (m/s)
 function usualWind(lat) {
@@ -257,7 +260,7 @@ void main(){
   const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.01, cheap ? 64 : 128, cheap ? 32 : 64), mat);
   clouds.renderOrder = 5; clouds.visible = false;
   world.add(clouds);
-  let gone = false, fade = 0, ready = false, time = 0, pull = 0;
+  let gone = false, fade = 0, ready = false, time = 0, pull = 0, acc = 0;
   const made = [blank, usual, climo0];
   const real = (cloudArr, first) => {                   // a real picture: the sky is pulled to it for a few seconds
     const t = texture(cloudArr); made.push(t); stepMat.uniforms.real.value = t; pull = first ? 1 : 2.5;
@@ -273,17 +276,21 @@ void main(){
   if (fresh && memo.still) { real(memo.still, true); if (memo.latest && !cheap) real(memo.latest, true); ready = true; }
   else build(
     (still) => { memo = { at: Date.now(), still }; if (gone) return; real(still, true); ready = true; },
-    (fr) => { if (memo) memo.latest = fr[fr.length - 1]; if (gone) return; real(fr[fr.length - 1], false); },
+    (fr) => { if (memo) memo.latest = fr[fr.length - 1]; if (gone) return; real(fr[fr.length - 1], true); },   // the newest real sky: taken as it is
     cheap,
   ).catch(() => console.warn("The satellite clouds didn't load (NASA GIBS)."));
   return {
     update(dt, alt) {
       if (!ready) return;
-      time += dt * SIM;
-      // while a real picture is arriving, the sky is held to it (fully for the first, a soft 2.5 s blend for later ones)
-      const nudge = pull >= 1 && pull <= 1.0001 ? 1 : pull > 0 ? Math.min(1, dt / pull * 1.5) : 0;
-      if (pull === 1) pull = 0.0001; else if (pull > 0) pull = Math.max(0, pull - dt);
-      step(dt * SIM, nudge, time);
+      acc += dt;
+      if (acc >= 1 / STEP_HZ || pull === 1) {
+        const sdt = acc; acc = 0;
+        time += sdt * SIM;
+        // while a real picture is arriving, the sky is held to it (fully for a fresh one, a soft 2.5 s blend otherwise)
+        const nudge = pull >= 1 && pull <= 1.0001 ? 1 : pull > 0 ? Math.min(1, sdt / pull * 1.5) : 0;
+        if (pull === 1) pull = 0.0001; else if (pull > 0) pull = Math.max(0, pull - sdt);
+        step(sdt * SIM, nudge, time);
+      }
       mat.uniforms.cloud.value = pair[0].texture; mat.uniforms.time.value += dt;
       fade = Math.min(1, fade + dt * 1.5);
       mat.uniforms.opacity.value = fade * Math.max(0, Math.min(1, (alt - 0.04) / 0.35));   // clouds part as you zoom down to the streets
