@@ -129,6 +129,11 @@ float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); 
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   return mix(mix(hash(i), hash(i+vec2(1.0,0.0)), f.x), mix(hash(i+vec2(0.0,1.0)), hash(i+vec2(1.0,1.0)), f.x), f.y); }
 float fbm(vec2 p){ float t = 0.0, a = 0.5; for (int k = 0; k < 4; k++){ t += a*vnoise(p); p *= 2.03; a *= 0.5; } return t; }
+// a point on the globe for a map position, and noise laid on the globe itself (from three sides, blended), so it is
+// the same size everywhere and doesn't bunch into streaks at the poles the way noise drawn on the flat map does
+vec3 sph(vec2 uv){ float la = (uv.y - 0.5) * 3.14159265, lo = uv.x * 6.28318531; return vec3(cos(la) * cos(lo), sin(la), cos(la) * sin(lo)); }
+float fbm3(vec3 p, float k){ vec3 w = abs(p); w = w * w; w /= (w.x + w.y + w.z);
+  return fbm(p.yz * k) * w.x + fbm(p.zx * k + 3.7) * w.y + fbm(p.xy * k + 7.1) * w.z; }
 `;
 const FLOW = `
 uniform sampler2D wind; uniform vec4 grid;            // lat0, lat1, nlon, nlat
@@ -158,11 +163,10 @@ float made(vec2 uv){                                     // the cloud this place
   vec2 w = windAt(uv); float c = max(0.2, cos((uv.y - 0.5) * 3.14159));
   vec2 v = vec2(w.x / (111320.0 * c) / 360.0, w.y / 110540.0 / 180.0);
   float T = 40.0 * 3600.0, t = time, p0 = fract(t / T), p1 = fract(t / T + 0.5);
-  vec2 q = vec2(uv.x * 64.0, uv.y * 32.0);
-  float n0 = fbm(q - vec2(v.x * 64.0, v.y * 32.0) * p0 * T + 17.0 * floor(t / T));
-  float n1 = fbm(q - vec2(v.x * 64.0, v.y * 32.0) * p1 * T + 31.0 * floor(t / T + 0.5));
+  float n0 = fbm3(sph(uv - v * p0 * T) + 0.37 * floor(t / T), 10.0);
+  float n1 = fbm3(sph(uv - v * p1 * T) + 0.61 * floor(t / T + 0.5), 10.0);
   float n = mix(n0, n1, abs(1.0 - 2.0 * p0)) / 0.75;
-  n += 0.22 * (fbm(q * 5.0 + vec2(0.0, t * 1e-5)) - 0.5);    // small billows and gaps, not smooth sheets
+  n += 0.22 * (fbm3(sph(uv) + vec3(0.0, 0.0, t * 2e-7), 50.0) - 0.5);    // small billows and gaps, not smooth sheets
   float base = texture2D(climo, uv).r;                   // how cloudy this region's real sky was
   return smoothstep(0.46, 0.86, n * 0.8 + base * 0.55);
 }
@@ -230,8 +234,8 @@ void main(){
   float a = texture2D(cloud, vUv).r;
   // blemishes: fine noise eats into thin cloud (ragged edges, holes) and makes thick cloud lumpy, with grey
   // shadowed pockets between the brighter tops; it drifts slowly so it never looks printed on
-  vec2 q = vec2(vUv.x * 360.0, vUv.y * 180.0) + vec2(time * 0.04, time * 0.015);
-  float f = fbm(q), g = fbm(q * 3.1 + 7.0);
+  vec3 P = sph(vUv) + vec3(time * 0.0007, 0.0, time * 0.0003);
+  float f = fbm3(P, 110.0), g = fbm3(P, 340.0);
   float eat = (1.0 - a) * 0.75 + 0.12;
   float b = clamp((a - eat * (1.0 - f * 1.25)) / max(0.05, 1.0 - eat * 0.6), 0.0, 1.0) * (0.8 + 0.35 * g);
   float v = (196.0 + 56.0 * clamp(b * (0.6 + 0.6 * g), 0.0, 1.0)) / 255.0;
