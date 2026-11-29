@@ -295,7 +295,7 @@ export function mountGlobe(root, opts = {}) {
     people = addPeople(world, tier, null); document.querySelectorAll(".city-names, .street-names").forEach((b) => (b.textContent = "")); local = addLocal(world, tier); refreshPeople(true);
     traffic = addTraffic(world, tier, tdata.globe && tdata.cities ? tdata : null);
     moon = MOON ? addMoon(scene, world, camera) : null; if (moon && tdata.globe) moon.setWorld(tdata.globe);
-    weather = weatherOn ? addWeather(world, cheapSky()) : null;
+    weather = weatherOn ? addWeather(world, cheapSky(), renderer) : null;
     drawPiece();
     if (T.atmo) {
       const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.07, T.seg / 2, T.seg / 4), atmoMat = new THREE.ShaderMaterial({
@@ -661,7 +661,7 @@ export function mountGlobe(root, opts = {}) {
   const wxLabel = document.getElementById("wxToggle"), wxBox = document.getElementById("wxBox");
   function setWeather(on) {
     weatherOn = !!on;
-    if (weatherOn && !weather && world) weather = addWeather(world, cheapSky());
+    if (weatherOn && !weather && world) weather = addWeather(world, cheapSky(), renderer);
     if (!weatherOn && weather) { weather.dispose(); weather = null; }
   }
   if (wxBox) wxBox.addEventListener("change", () => setWeather(wxBox.checked));

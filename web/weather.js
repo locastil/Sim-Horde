@@ -3,7 +3,7 @@
 // seconds later the weather satellites' latest hour (GOES-East, GOES-West, Himawari) fades in over the Americas, the
 // Pacific, Asia and Australia. From there the clouds travel on the real winds about 3 km up (the forecast for this
 // hour, from Open-Meteo, fetched by the coordinator a few times a day): each cloud follows the wind's path, curving
-// round lows and highs, so storms turn the way they really are turning. Two hours of weather pass each second.
+// round lows and highs, so storms turn the way they really are turning. Twenty minutes of weather pass each second.
 // It starts as the real sky and then moves like it; it isn't a forecast, and it isn't the simulated world's weather.
 import * as THREE from "/vendor/three.min.js";
 
@@ -90,12 +90,13 @@ export function texture(cloud) {
   return t;
 }
 
-// The sky moving on: each point of the picture is traced back along the wind (a few steps, so paths curve) to where
-// its cloud was. Carrying a picture far smears it, so two copies run half a cycle apart and take turns, each fading
-// out before it has gone too far (a "flow map"); the eye sees one steady drift, never a jump.
+// The sky moving on: the clouds are really carried. A small map records, for every point, how far its air has come
+// since the sky was last reset; each frame that map is itself carried one step along the wind, and the cloud picture
+// is drawn through it, so clouds travel on and stay sharp. Winds this hour don't change while you watch, so after a
+// while clouds pile up and stretch; every RESET seconds a fresh sky (from the same real pictures) quietly fades in.
 const MAXW = 45;                                         // m/s the wind texture can hold
-const SIM = 7200;                                        // seconds of weather a second (two hours)
-const CYCLE = 10;                                        // seconds a copy lives (20 hours of weather)
+const SIM = 1200;                                        // seconds of weather a second (twenty minutes)
+const RESET = 50, BLEND = 5;                             // a fresh sky every 50 s (about 17 hours of weather), faded in over 5 s
 
 // typical winds when the real ones aren't there: easterly trades, westerlies, polar easterlies (m/s)
 function usualWind(lat) {
@@ -143,23 +144,53 @@ vec2 back(vec2 uv, float secs){                         // where the air at uv w
 }
 `;
 
-export function addWeather(world, cheap) {
+// one step of carrying the "how far has this air come" map (an offset in uv, so it wraps round the world cleanly)
+const STEP_FRAG = `
+uniform sampler2D offs; uniform float secs;
+varying vec2 vUv;
+void main(){
+  vec2 p = back(vUv, secs);                              // where this air was a moment ago
+  vec2 from = p + texture2D(offs, vec2(fract(p.x), clamp(p.y, 0.0, 1.0))).rg;
+  vec2 o = from - vUv; o.x -= floor(o.x + 0.5);          // the shorter way round
+  gl_FragColor = vec4(o, 0.0, 1.0);
+}`;
+
+export function addWeather(world, cheap, renderer) {
   const blank = texture(new Float32Array(W * H));
   const usual = windTexture(72, 31, (i, j) => usualWind(-75 + j * 5));
+  const shared = { wind: { value: usual }, grid: { value: new THREE.Vector4(-75, 75, 72, 31) } };
+  // the offset maps: two ping-pong pairs (the sky now, and a fresh one fading in)
+  const OW = cheap ? 256 : 512, OH = OW / 2;
+  const rt = () => new THREE.WebGLRenderTarget(OW, OH, { type: THREE.HalfFloatType, format: THREE.RGBAFormat,
+    wrapS: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+  const sky = [[rt(), rt()], [rt(), rt()]];
+  const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+  const quadScene = new THREE.Scene(); quadScene.add(quad);
+  const stepMat = new THREE.ShaderMaterial({
+    uniforms: { ...shared, offs: { value: null }, secs: { value: 0 } },
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: "#define STEPS 2\n" + FLOW + STEP_FRAG, depthTest: false, depthWrite: false,
+  });
+  const zeroMat = new THREE.ShaderMaterial({ vertexShader: "void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: "void main(){ gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); }", depthTest: false, depthWrite: false });
+  const pass = (m, target) => { const prev = renderer.getRenderTarget(); quad.material = m; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); renderer.setRenderTarget(prev); };
+  const clear = (pair) => { pass(zeroMat, pair[0]); pass(zeroMat, pair[1]); };
+  const advance = (pair, secs) => { stepMat.uniforms.offs.value = pair[0].texture; stepMat.uniforms.secs.value = secs; pass(stepMat, pair[1]); pair.reverse(); };
+  clear(sky[0]); clear(sky[1]);
+
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: blank }, prev: { value: blank }, swap: { value: 1 }, time: { value: 0 }, opacity: { value: 0 },
-      wind: { value: usual }, grid: { value: new THREE.Vector4(-75, 75, 72, 31) } },
+    uniforms: { ...shared, map: { value: blank }, prev: { value: blank }, swap: { value: 1 }, time: { value: 0 }, opacity: { value: 0 },
+      offA: { value: sky[0][0].texture }, offB: { value: sky[1][0].texture }, fresh: { value: 0 } },
     transparent: true, depthWrite: false,
     vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vUv; varying vec3 vV; void main(){ vUv = uv; vV = normalize(normalMatrix * normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);\n#include <logdepthbuf_vertex>\n}",
-    fragmentShader: "#include <logdepthbuf_pars_fragment>\n#define STEPS " + (cheap ? 3 : 8) + "\nuniform sampler2D map; uniform sampler2D prev; uniform float swap; uniform float time; uniform float opacity; varying vec2 vUv; varying vec3 vV;\n" + FLOW + `
-vec4 sky(sampler2D tex, vec2 uv, vec2 b0, vec2 b1, float m){ return mix(texture2D(tex, b0), texture2D(tex, b1), m); }
+    fragmentShader: "#include <logdepthbuf_pars_fragment>\n#define STEPS 1\nuniform sampler2D map; uniform sampler2D prev; uniform float swap; uniform float time; uniform float opacity;\nuniform sampler2D offA; uniform sampler2D offB; uniform float fresh; varying vec3 vV;\nvarying vec2 vUv;\n" + FLOW.replace("varying vec2 vUv;", "") + `
+vec4 pic(vec2 uv){ return mix(texture2D(prev, uv), texture2D(map, uv), swap); }
 void main(){
 #include <logdepthbuf_fragment>
-  float p0 = fract(time / ${CYCLE.toFixed(1)}), p1 = fract(time / ${CYCLE.toFixed(1)} + 0.5), span = ${(CYCLE * SIM).toFixed(1)};
-  vec2 b0 = back(vUv, p0 * span), b1 = back(vUv, p1 * span); float m = abs(1.0 - 2.0 * p0);
-  vec4 c = mix(sky(prev, vUv, b0, b1, m), sky(map, vUv, b0, b1, m), swap);
+  vec4 a = pic(vUv + texture2D(offA, vUv).rg), b = pic(vUv + texture2D(offB, vUv).rg);
+  vec4 c = mix(a, b, fresh);
   // clouds slowly build and thin as they travel
-  float grow = 0.85 + 0.3 * fbm(vec2(vUv.x*40.0, vUv.y*20.0) + vec2(time*0.03, -time*0.02));
+  float grow = 0.88 + 0.24 * fbm(vec2(vUv.x*40.0, vUv.y*20.0) + vec2(time*0.03, -time*0.02));
   float edge = 0.75 + 0.25 * clamp(normalize(vV).z, 0.0, 1.0);
   gl_FragColor = vec4(c.rgb * edge, clamp(c.a * grow, 0.0, 1.0) * opacity);
 }`,
@@ -168,7 +199,7 @@ void main(){
   const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.01, cheap ? 64 : 128, cheap ? 32 : 64), mat);
   clouds.renderOrder = 5; clouds.visible = false;
   world.add(clouds);
-  let gone = false, fade = 0, ready = false;
+  let gone = false, fade = 0, ready = false, age = 0, cur = 0;
   const made = [blank, usual];
   const show = (t, first) => {                          // a newer picture fades in over a couple of seconds
     made.push(t);
@@ -176,7 +207,7 @@ void main(){
   };
   const loadWind = () => realWind().then((w) => {
     if (!w || gone) { if (w) w.tex.dispose(); return; }
-    made.push(w.tex); mat.uniforms.wind.value = w.tex; mat.uniforms.grid.value.set(w.lat0, w.lat1, w.nlon, w.nlat);
+    made.push(w.tex); shared.wind.value = w.tex; shared.grid.value.set(w.lat0, w.lat1, w.nlon, w.nlat);
   }).catch(() => {});
   loadWind(); const windTimer = setInterval(loadWind, 30 * 60e3);   // a new hour's winds every half hour
   build(
@@ -187,12 +218,25 @@ void main(){
   return {
     update(dt, alt) {
       if (!ready) return;
-      mat.uniforms.time.value += dt;
+      const secs = dt * SIM;
+      mat.uniforms.time.value += dt; age += dt;
+      advance(sky[cur], secs);
+      if (age > RESET) {                                  // a fresh sky fades in, then takes over
+        if (age - dt <= RESET) clear(sky[1 - cur]);
+        advance(sky[1 - cur], secs);
+        const f = Math.min(1, (age - RESET) / BLEND);
+        if (f >= 1) { cur = 1 - cur; age = 0; }
+        mat.uniforms.fresh.value = f >= 1 ? 0 : f;
+      } else mat.uniforms.fresh.value = 0;
+      mat.uniforms.offA.value = sky[cur][0].texture; mat.uniforms.offB.value = sky[1 - cur][0].texture;
       mat.uniforms.swap.value = Math.min(1, mat.uniforms.swap.value + dt / 2.5);
       fade = Math.min(1, fade + dt * 1.5);
       mat.uniforms.opacity.value = fade * Math.max(0, Math.min(1, (alt - 0.04) / 0.35));   // clouds part as you zoom down to the streets
       clouds.visible = mat.uniforms.opacity.value > 0.01;
     },
-    dispose() { gone = true; clearInterval(windTimer); world.remove(clouds); clouds.geometry.dispose(); made.forEach((t) => t.dispose()); mat.dispose(); },
+    dispose() {
+      gone = true; clearInterval(windTimer); world.remove(clouds); clouds.geometry.dispose(); made.forEach((t) => t.dispose()); mat.dispose();
+      sky.flat().forEach((r) => r.dispose()); stepMat.dispose(); zeroMat.dispose(); quad.geometry.dispose();
+    },
   };
 }
