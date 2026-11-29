@@ -161,7 +161,7 @@ float made(vec2 uv){                                     // the cloud this place
   float n1 = fbm(q - vec2(v.x * 64.0, v.y * 32.0) * p1 * T + 31.0 * floor(t / T + 0.5));
   float n = mix(n0, n1, abs(1.0 - 2.0 * p0)) / 0.75;
   float base = texture2D(climo, uv).r;                   // how cloudy this region's real sky was
-  return smoothstep(0.52, 0.78, n * 0.8 + base * 0.55);
+  return smoothstep(0.46, 0.86, n * 0.8 + base * 0.55);
 }
 void main(){
   vec2 p = back(vUv, secs);
@@ -221,7 +221,7 @@ export function addWeather(world, cheap, renderer) {
     uniforms: { cloud: { value: pair[0].texture }, opacity: { value: 0 } },
     transparent: true, depthWrite: false,
     vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vUv; varying vec3 vV; void main(){ vUv = uv; vV = normalize(normalMatrix * normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);\n#include <logdepthbuf_vertex>\n}",
-    fragmentShader: "#include <logdepthbuf_pars_fragment>\nuniform sampler2D cloud; uniform float opacity; varying vec2 vUv; varying vec3 vV;\nvoid main(){\n#include <logdepthbuf_fragment>\nfloat a = texture2D(cloud, vUv).r; a = a * a * (3.0 - 2.0 * a); float v = (215.0 + 40.0 * a) / 255.0; float edge = 0.75 + 0.25 * clamp(normalize(vV).z, 0.0, 1.0); gl_FragColor = vec4(vec3(v, v, min(1.0, v + 0.02)) * edge, 0.94 * a * opacity); }",
+    fragmentShader: "#include <logdepthbuf_pars_fragment>\nuniform sampler2D cloud; uniform float opacity; varying vec2 vUv; varying vec3 vV;\nvoid main(){\n#include <logdepthbuf_fragment>\nfloat a = texture2D(cloud, vUv).r; float v = (215.0 + 40.0 * a) / 255.0; float edge = 0.75 + 0.25 * clamp(normalize(vV).z, 0.0, 1.0); gl_FragColor = vec4(vec3(v, v, min(1.0, v + 0.02)) * edge, 0.94 * a * opacity); }",
   });
   // the pictures are centred on 0° longitude, the same as the globe's own texture
   const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.01, cheap ? 64 : 128, cheap ? 32 : 64), mat);
