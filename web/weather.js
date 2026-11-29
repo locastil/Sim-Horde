@@ -141,7 +141,7 @@ ${NOISE}vec2 windAt(vec2 uv){                                   // m/s east and 
   float lat = (uv.y - 0.5) * 180.0;
   float ty = (clamp(lat, grid.x, grid.y) - grid.x) / (grid.y - grid.x) * (grid.w - 1.0) / grid.w + 0.5 / grid.w;
   vec2 w = (texture2D(wind, vec2(uv.x + 0.5 / grid.z, ty)).rg * 2.0 - 1.0) * ${MAXW.toFixed(1)};
-  return w * smoothstep(89.0, 76.0, abs(lat));
+  return w * smoothstep(82.0, 64.0, abs(lat));          // calm toward the poles, where the map's lines bunch together
 }
 vec2 back(vec2 uv, float secs){                         // where the air at uv was 'secs' seconds ago
   const int N = STEPS; float dt = secs / float(N);
@@ -181,7 +181,9 @@ float made(vec2 uv){                                     // the cloud this place
 void main(){
   vec2 p = back(vUv, secs);
   float d = texture2D(cloud, vec2(fract(p.x), clamp(p.y, 0.0, 1.0))).r;
-  d += (made(vUv) - d) * (1.0 - exp(-secs / ${LIFE.toFixed(1)}));
+  // near the poles the made-up sky takes over faster, so nothing gets dragged into spokes round the pole
+  float polar = 1.0 + 4.0 * smoothstep(55.0, 78.0, abs((vUv.y - 0.5) * 180.0));
+  d += (made(vUv) - d) * (1.0 - exp(-secs * polar / ${LIFE.toFixed(1)}));
   d += (texture2D(real, vUv).a - d) * nudge;
   gl_FragColor = vec4(clamp(d, 0.0, 1.0), 0.0, 0.0, 1.0);
 }`;
