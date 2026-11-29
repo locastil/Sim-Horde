@@ -361,8 +361,8 @@
   },
   {
    "id": "sociable",
-   "name": "Hardship wears away ties (loneliness)",
-   "what": "Where poverty and unemployment are high, the connection people settle toward is lower: out of work and short of money, people's ties wear thin.",
+   "name": "Isolation and hardship",
+   "what": "Where work and money are scarce, people have fewer chances to connect: the connection they settle toward is lower where poverty and unemployment are high, and higher where they are low. The county data shows the pattern; it doesn't show which way it runs (isolation can also make hardship harder to escape).",
    "source": "Checked against the CDC's PLACES county figures for loneliness (433 county groups)",
    "quick": {
     "note": "Loneliness test: tuned on the counties of half the US states, scored on the other half; then a do-no-harm round"
@@ -580,9 +580,9 @@
      "How temperament, stress, irritation and hardship turn into how a day goes. The same weights run everywhere; only each country's conditions differ."
     ],
     [
-     "Isolation from hardship",
+     "Isolation and hardship",
      "Loneliness test, US counties (Nov 2026)",
-     "Each day, a person's connection drifts toward a level lowered by 0.12 times their place's poverty plus unemployment (standard units)."
+     "Where work and money are scarce, fewer chances to connect: each day, a person's connection drifts toward a level lowered by 0.12 times their place's poverty plus unemployment (standard units)."
     ]
    ]
   },

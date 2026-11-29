@@ -101,7 +101,7 @@ function checkWorldJob(p) {
   return null;
 }
 
-// hardship wears away people's ties (world_kernel.ISOLATION; passed the loneliness test, Nov 2026)
+// isolation and hardship: where work and money are scarce, fewer chances to connect (world_kernel.ISOLATION; passed the loneliness test, Nov 2026)
 const ISOLATION = 0.12;
 const sig = (x) => 1 / (1 + Math.exp(-x));
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
