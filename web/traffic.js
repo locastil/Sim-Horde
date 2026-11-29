@@ -45,10 +45,19 @@ const PORTS = [
   { name: "Sydney (Port Botany)", anchor: [151.35, -34.05], spread: 0.06, n: 6, quay: [151.2, -33.98, 151.24, -33.96] },
   { name: "Lagos", anchor: [3.35, 6.3], spread: 0.08, n: 16, quay: [3.35, 6.43, 3.4, 6.46] },
 ];
+// Los Angeles to Honolulu: the container route that supplies Hawaii
+const HAWAII = [[-118.22, 33.71], [-118.35, 33.62], [-119, 33.6], [-121, 33.0], [-140, 27], [-157.5, 21.15], [-157.88, 21.3]];
+// places a country's few biggest cities miss, far from the rest of it, busy with visitors: [country number, lon, lat,
+// people, how much busier than their size (tourism), foreign links by country number]
+const REMOTE = [
+  ["840", -157.92, 21.32, 1000000, 3, ["392", "036"]],          // Honolulu: the US mainland, Tokyo and Sydney
+  ["840", -149.9, 61.2, 300000, 1.5, []],                       // Anchorage
+  ["724", -15.43, 28.1, 900000, 2.5, ["826", "276"]],           // Las Palmas, Canary Islands: Spain, London and Germany
+];
 const LANES = [
   { p: ASIA_SUEZ, w: 10, via: "suez" }, { p: ASIA_CAPE, w: 2, via: "cape" }, { p: PACIFIC, w: 8 }, { p: KOREA_JAPAN, w: 4 }, { p: ATLANTIC, w: 7 },
   { p: PANAMA, w: 4 }, { p: GULF, w: 6, via: "hormuz" }, { p: GULF_WEST, w: 3, via: "hormuz+suez" }, { p: BRAZIL, w: 3 }, { p: BRAZIL_ASIA, w: 3 },
-  { p: WEST_AFRICA, w: 2 }, { p: AUSTRALIA, w: 4 },
+  { p: WEST_AFRICA, w: 2 }, { p: AUSTRALIA, w: 4 }, { p: HAWAII, w: 1.5 },
 ];
 
 function path(points, r) {                         // a polyline sampled on the sphere every ~1 degree, with running length
@@ -145,6 +154,12 @@ export function addTraffic(world, tier, data) {
         const to = byName[pn]; if (!to || !W[to]) continue;
         add([cs[0][2], cs[0][1]], [C[to][0][2], C[to][0][1]], Math.sqrt(w * W[to]) * 1.6, "far");
       }
+    }
+    // remote parts of a country (Hawaii, Alaska, the Canaries): flights to its biggest cities and a few abroad
+    for (const [num, lon, lat, people, busy, abroad] of REMOTE) {
+      const w = W[num], cs = C[num]; if (!w || !cs) continue;
+      for (const c of cs.slice(0, 4)) add([lon, lat], [c[2], c[1]], w * Math.sqrt(c[3] * people) / 1e6 * 0.6 * busy, "far");
+      for (const to of abroad) if (W[to] && C[to]) add([lon, lat], [C[to][0][2], C[to][0][1]], Math.sqrt(w * W[to]) * 0.15 * busy, "far");
     }
     // overseas: the busiest countries linked across oceans and continents (New York-London, Los Angeles-Tokyo...)
     const hubs = Object.entries(W).filter(([, w]) => w > 0).sort((a, b) => b[1] - a[1]).slice(0, 45);
