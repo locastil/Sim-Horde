@@ -492,32 +492,32 @@
  "inventory": [
   {
    "title": "Each country's conditions",
-   "note": "Every simulated person lives with their country's real figures. These set how hard daily life is, and so how people's days go.",
+   "note": "Everyone in a country lives with that country's real numbers. These decide how hard an ordinary day is.",
    "rows": [
     [
      "Population",
      "World Bank Open Data (SP.POP.TOTL)",
-     "How many people each country has, and its share of the simulated people."
+     "How many people, and how many simulated people each country gets."
     ],
     [
      "Income per person (PPP)",
      "World Bank Open Data (NY.GDP.PCAP.PP.CD)",
-     "Hardship: the poorer the country, the more strain in people's days."
+     "Poorer country, harder days."
     ],
     [
      "Unemployment",
      "World Bank Open Data (SL.UEM.TOTL.ZS)",
-     "Strain from not having work."
+     "Being out of work wears on people."
     ],
     [
      "Inequality (Gini)",
      "World Bank Open Data (SI.POV.GINI)",
-     "Strain from the gap between rich and poor."
+     "A big gap between rich and poor adds strain."
     ],
     [
      "Share living in cities",
      "World Bank Open Data (SP.URB.TOTL.IN.ZS)",
-     "Crowding: more encounters with strangers each day."
+     "City people run into more strangers every day."
     ],
     [
      "Share of working age",
@@ -527,68 +527,68 @@
     [
      "Share online",
      "World Bank Open Data (IT.NET.USER.ZS)",
-     "How connected people are; also makes protests likelier to spread."
+     "How connected people are. Also helps protests spread."
     ],
     [
      "Healthy life expectancy",
      "WHO, via Our World in Data",
-     "Added after testing (below): a steady push on day-to-day stress where people live shorter healthy lives."
+     "Shorter healthy lives, a bit more daily stress. Passed its test."
     ],
     [
      "United States, county by county",
      "U.S. Census Bureau American Community Survey 2017-2021, via CDC PLACES; county land area from the Census gazetteer",
-     "At the finer levels of detail the US splits into its 3,143 counties (small ones grouped with neighbours): each gets its own hardship (share below 150% of the poverty line), unemployment, crowding, age and broadband, moved from the national figures by how far the county is from the US average. Inequality stays national."
+     "Up close, the US runs county by county: each county gets its own poverty, jobs, crowding, age and broadband. Small counties are grouped with their neighbours."
     ],
     [
      "Working hours",
      "Penn World Table via Our World in Data",
-     "Long hours add a little day-to-day stress (0.05 a standard unit; passed the variables test and the fair hours test, no region worse)."
+     "Long hours add a little stress. We pulled it once by mistake, retested it, and it stayed."
     ]
    ]
   },
   {
    "title": "Each country's politics and economy",
-   "note": "Where each country starts, and the real rates its events are drawn at.",
+   "note": "Where every country starts, and how often things happen to it.",
    "rows": [
     [
      "Kind of government",
      "Regimes of the World (V-Dem), via Our World in Data; World Bank governance indicators where missing",
-     "Democracy, hybrid, autocracy or military rule: elections, protests, coups and crackdowns depend on it. Leaders and parties are named only by office and broad family, never real people."
+     "Democracy, hybrid, autocracy or military rule. Elections, protests, coups and crackdowns all depend on it. Leaders are only ever named by their office, never as real people."
     ],
     [
      "Political stability",
      "World Bank Worldwide Governance Indicators (PV.EST)",
-     "Each country's starting stability, which moves with what happens in the simulation: it falls when stress rises above the country's own usual level (a three-year memory) and recovers toward the middle otherwise; half of the risk of protests, coups and conflict is judged against the country's own normal too (drift test, Nov 2026)."
+     "Starts from the real figure, then moves with events. A country gets shakier when its people get more stressed than they usually are, not just for being poorer than Denmark. That one stopped a spiral that was wrecking Brazil and South Africa."
     ],
     [
      "Armed conflicts today",
      "UCDP/PRIO Armed Conflict Dataset v26.1 (CC BY 4.0)",
-     "Countries fighting at home when the world started (November 2026)."
+     "Who was fighting when the world started, in November 2026."
     ],
     [
      "Coups",
      "Powell & Thyne coup data",
-     "About 3 attempts a year worldwide, about half succeeding; which countries depends on the simulation."
+     "About three tries a year worldwide; roughly half work."
     ],
     [
      "New civil conflicts, wars between neighbours",
      "UCDP/PRIO",
-     "A few new conflicts a year, rare wars; a civil conflict ends with about a 10% chance a year (a bit more once the country is stable again)."
+     "A few new conflicts a year, wars are rare. Fighting ends more often once a country calms down."
     ],
     [
      "Protests and how governments answer them",
      "Mass Mobilization Protest Data (CC0)",
-     "Added after testing (below): police break up some protests even in democracies; deadly force is rare outside autocracies."
+     "Police break up some protests even in democracies. Deadly force is rare outside autocracies."
     ],
     [
      "Refugees",
      "Upper limit from the worst flights on record",
-     "People fleeing fighting go to neighbouring countries, at most 12% of a country's people a year."
+     "People fleeing a war go next door, capped at 12% of a country a year, about the worst on record."
     ],
     [
      "Inflation and growth",
      "World Bank Open Data (FP.CPI.TOTL.ZG, NY.GDP.MKTP.KD.ZG)",
-     "Each country starts from its real figures and drifts back toward its usual level."
+     "Starts from the real numbers and drifts back to normal."
     ],
     [
      "Trade and stock market size",
@@ -598,28 +598,28 @@
     [
      "Growth reaching people",
      "The simulation's own economy; World Bank growth",
-     "Each month, income per person grows with the country's simulated growth less its population growth, and poverty falls with the income most people feel: in unequal countries the gains reach most people less (in proportion to 1 - Gini). Internet, cities and ageing move on too; unemployment rises when growth falls below the usual pace."
+     "When the economy grows, people get a little less poor. In unequal countries most people feel less of it. Internet spreads, cities grow, people age."
     ]
    ]
   },
   {
    "title": "Who moves",
-   "note": "Migration: who wants to leave comes from the simulated people; where they go and how many actually leave uses these.",
+   "note": "The simulated people decide who wants to leave. These decide who actually goes, and where.",
    "rows": [
     [
      "Net migration",
      "World Bank Open Data (SM.POP.NETM)",
-     "Where arrivals go, and the real figure the simulation's migration is scored against."
+     "Where newcomers go, and the real number we score migration against."
     ],
     [
      "Money sent home",
      "World Bank Open Data",
-     "Added after testing (below): countries whose people already left (and send money back) lose more people."
+     "Places whose people already left, and send money back, lose more people. Passed its test."
     ],
     [
      "Immigrants already living there",
      "UN, via the World Bank",
-     "Added after testing (below): people follow others who went before them."
+     "People follow the ones who went before them. Passed its test."
     ]
    ]
   },
@@ -630,23 +630,23 @@
     [
      "Behaviour weights",
      "Tuned in the California simulation against CDC PLACES, California DOJ crime figures, IRS migration and the Census",
-     "How temperament, stress, irritation and hardship turn into how a day goes. The same weights run everywhere; only each country's conditions differ."
+     "How mood, stress and hardship turn into a kind or rude day. Tuned on California, then used everywhere unchanged."
     ],
     [
      "Isolation and hardship",
      "Loneliness test, US counties (Nov 2026)",
-     "Where work and money are scarce, fewer chances to connect: each day, a person's connection drifts toward a level lowered by 0.12 times their place's poverty plus unemployment (standard units)."
+     "Where work and money are scarce, people get fewer chances to connect. Took the loneliness match from almost nothing to 0.37."
     ]
    ]
   },
   {
    "title": "What the simulation is checked against",
-   "note": "Scores on the home page and in this lab.",
+   "note": "How we know if it's any good. Scores are on the home page and below.",
    "rows": [
     [
      "Happiness",
      "World Happiness Report survey results, via Our World in Data",
-     "Simulated happiness by country, year by year (World Happiness Report). The scale from the simulation to the 0-10 survey scale is set once, at a world's start, keeping the surveys' spread, and never refitted."
+     "World Happiness Report scores, country by country, year by year. The scale gets set once when a world starts and then left alone, so any change you see is the simulation's."
     ],
     [
      "Migration",
@@ -656,64 +656,64 @@
     [
      "US counties",
      "CDC PLACES County Data 2025 (BRFSS surveys)",
-     "Simulated stress against the share of adults in frequent mental distress (rank match 0.61 across 557 county groups), and simulated connection against loneliness (0.08 before isolation and hardship was added; 0.37 in its test). CDC PLACES."
+     "Stress against the CDC's mental distress numbers: 0.61. Connection against loneliness: 0.08 before the isolation fix, 0.37 in its test."
     ],
     [
      "No region gets worse (since Nov 2026)",
      "test_rules.py",
-     "Every happiness test also measures each of eight world regions' average gap from its surveys; a change fails if any region's gap widens by more than 0.15 points, however much the overall fit improves."
+     "A change has to leave every part of the world at least as close to its surveys. Added after working hours fooled us."
     ],
     [
      "Regions within countries",
      "OECD Regional Well-Being (life satisfaction); Global Data Lab for each region's conditions",
-     "Within each of 14 countries, regions ranked by simulated happiness against their real life satisfaction: 0.28 on average; strong in Colombia (0.80), Italy (0.66), Mexico and Japan (about 0.5), near zero or below in Switzerland, the Netherlands, Australia, the UK and US states."
+     "Regions inside 14 countries against how happy people there say they are: 0.28 on average. Good in Colombia and Italy, weak in Switzerland, the Netherlands and the UK."
     ],
     [
      "Ten years ahead (drift test)",
      "drift_test.py",
-     "The world run ten simulated years from today's real figures: no region may drift more than 0.3 points from its surveys, no more than 5% of countries may sit at the stability floor, conflicts must stay between 20 and 55, protests and coups within half to double their real rates."
+     "We run the world ten years ahead and make sure it doesn't wander off: no region drifting more than 0.3, few countries stuck in collapse, conflicts and protests near real rates."
     ]
    ]
   },
   {
    "title": "Downloaded but not used yet",
-   "note": "Kept for checks we haven't built.",
+   "note": "Sitting there for checks we haven't built.",
    "rows": [
     [
      "Share aged 65+, homicide and suicide rates",
      "World Bank Open Data",
-     "Loaded with each country's figures; nothing in the model reads them yet."
+     "Loaded, not used yet."
     ]
    ]
   },
   {
    "title": "What the globe shows",
-   "note": "Display only: none of these change the simulation.",
+   "note": "Just for the picture. None of this changes the simulation.",
    "rows": [
     [
      "Where people live",
      "GHS-POP R2023A population grid, 2025 (European Commission, Joint Research Centre), CC BY 4.0",
-     "People per ~4.6 km cell, built from census counts spread over satellite-mapped buildings: the lights from space and the close-up people both come from it, so cities, suburbs and sprawl show as they are."
+     "A 4.6 km population grid from satellite-mapped buildings. The lights and the close-up people both come from it."
     ],
     [
      "Towns and cities",
      "GeoNames (CC BY 4.0)",
-     "Where each country's people live on the globe, and the place names."
+     "Where people live on the globe, and the place names."
     ],
     [
      "Roads, homes and street names",
      "© OpenStreetMap contributors, served by OpenFreeMap",
-     "The close-up map, and where the close-up people live."
+     "The close-up map."
     ],
     [
      "Vehicles per person",
      "WHO, via Our World in Data",
-     "How many cars are on the roads close up."
+     "How many cars you see on the roads up close."
     ],
     [
      "Terrain",
      "AWS Open Data terrain tiles (Mapzen: SRTM, GMTED, ETOPO1)",
-     "The mountains and sea floor."
+     "Mountains and sea floor."
     ],
     [
      "Borders",
