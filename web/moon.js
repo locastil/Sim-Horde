@@ -64,15 +64,15 @@ function surface() {
     const lat = (0.5 - (j + 0.5) / h) * Math.PI, cl = Math.cos(lat), v = j / h;
     for (let i = 0; i < w; i++) {
       const u = i / w, lon = (u - 0.25) * 2 * Math.PI;           // the near side's middle faces the Earth (see tick)
-      const hi = fbm(u, v, 8), lo = fbm(u + 0.37, v + 0.21, 6);
+      const hi = fbm(u, v, 8), lo = fbm(u + 0.37, v + 0.21, 6), sh = fbm(u + 0.61, v + 0.47, 16);
       let m = 0;
       for (const [sla, slo, r, st] of seas) {                     // how far into a sea, with ragged shores
         let dl = lon - slo; dl -= 2 * Math.PI * Math.round(dl / (2 * Math.PI));
-        const d = Math.hypot(dl * cl / st, lat - sla) / r + (lo - 0.5) * 0.7;
-        if (d < 1.15) m = Math.max(m, Math.min(1, (1.15 - d) / 0.35));
+        const d = Math.hypot(dl * cl / st, lat - sla) / r + (lo - 0.5) * 1.3 + (sh - 0.5) * 0.9;
+        if (d < 1.2) m = Math.max(m, Math.min(1, (1.2 - d) / 0.6));
       }
       sea[j * w + i] = m;
-      const high = 0.70 + 0.16 * (hi - 0.5), low = 0.36 + 0.10 * (lo - 0.5);
+      const high = 0.72 + 0.18 * (hi - 0.5), low = 0.44 + 0.16 * (sh - 0.5) + 0.08 * (hi - 0.5);
       const a = high + (low - high) * m * m * (3 - 2 * m);
       const k = (j * w + i) * 4, g = 255 * a;
       px[k] = g; px[k + 1] = g * 0.995; px[k + 2] = g * (0.98 + 0.02 * m); px[k + 3] = 255;
@@ -87,13 +87,13 @@ function surface() {
     const lat = (0.5 - cy / H) * Math.PI, sx = 1 / Math.max(0.15, Math.cos(lat));
     x.save(); x.translate(cx, cy); x.scale(sx, 1);
     const gr = x.createRadialGradient(0, 0, 0, 0, 0, r);
-    gr.addColorStop(0, `rgba(40,40,42,${0.16 * k})`); gr.addColorStop(0.62, `rgba(40,40,42,${0.10 * k})`);
-    gr.addColorStop(0.82, `rgba(255,255,250,${0.13 * k})`); gr.addColorStop(1, "rgba(255,255,250,0)");
+    gr.addColorStop(0, `rgba(60,60,62,${0.09 * k})`); gr.addColorStop(0.55, `rgba(60,60,62,${0.06 * k})`);
+    gr.addColorStop(0.8, `rgba(255,255,250,${0.07 * k})`); gr.addColorStop(1, "rgba(255,255,250,0)");
     x.fillStyle = gr; x.beginPath(); x.arc(0, 0, r, 0, 6.283); x.fill(); x.restore();
   };
   for (let n = 0; n < 4200; n++) {
     const cx = rnd() * W, cy = H * (0.03 + rnd() * 0.94);
-    const r = Math.min(48, 1.3 * Math.pow(1 - rnd(), -1 / 1.7));
+    const r = Math.min(26, 1.2 * Math.pow(1 - rnd(), -1 / 1.6));
     const m = sea[Math.floor(cy / 2) * w + Math.floor(cx / 2)];
     if (m > 0.5 && rnd() < 0.85) continue;
     crater(cx, cy, r, (0.55 + 0.45 * rnd()) * (1 - 0.6 * m));
@@ -101,14 +101,14 @@ function surface() {
   for (const [la, lo, r, k] of RAYED) {             // bright young craters and their rays
     const cx = ((lo / 360 + 0.25 + 1) % 1) * W, cy = (0.5 - la / 180) * H, sx = 1 / Math.cos(la * D), R = r / 360 * W;
     x.save(); x.translate(cx, cy); x.scale(sx, 1);
-    for (let q = 0; q < 34; q++) {
-      const ang = rnd() * 6.283, len = R * (4 + rnd() * 14 * k), w = R * (0.15 + rnd() * 0.35);
+    for (let q = 0; q < 14; q++) {
+      const ang = rnd() * 6.283, len = R * (6 + rnd() * 16 * k), w = R * (0.8 + rnd() * 1.4);
       const gr = x.createLinearGradient(0, 0, Math.cos(ang) * len, Math.sin(ang) * len);
-      gr.addColorStop(0, `rgba(255,255,250,${0.16 * k})`); gr.addColorStop(1, "rgba(255,255,250,0)");
-      x.strokeStyle = gr; x.lineWidth = w; x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(ang) * len, Math.sin(ang) * len); x.stroke();
+      gr.addColorStop(0, `rgba(255,255,250,${0.07 * k})`); gr.addColorStop(1, "rgba(255,255,250,0)");
+      x.lineCap = "round"; x.strokeStyle = gr; x.lineWidth = w; x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(ang) * len, Math.sin(ang) * len); x.stroke();
     }
     const halo = x.createRadialGradient(0, 0, 0, 0, 0, R * 2.2);
-    halo.addColorStop(0, `rgba(255,255,250,${0.45 * k})`); halo.addColorStop(1, "rgba(255,255,250,0)");
+    halo.addColorStop(0, `rgba(255,255,250,${0.3 * k})`); halo.addColorStop(1, "rgba(255,255,250,0)");
     x.fillStyle = halo; x.beginPath(); x.arc(0, 0, R * 2.2, 0, 6.283); x.fill(); x.restore();
     crater(cx, cy, R * 0.6, 1.2);
   }
