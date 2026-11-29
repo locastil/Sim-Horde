@@ -63,12 +63,14 @@ function surface() {                              // grey highlands, darker "sea
 
 export function addMoon(scene, world, camera) {
   const sunDir = new THREE.Vector3(1, 0, 0);         // where the sunlight comes from, turned with the globe
+  // the globe draws with a logarithmic depth buffer, so the moon has to write its depth the same way,
+  // or the planet always wins and the moon can never pass in front of it
   const mat = new THREE.ShaderMaterial({
     uniforms: { map: { value: surface() }, sun: { value: sunDir } },
-    vertexShader: "varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv = uv; vN = normalize(normal); vV = normalize(normalMatrix * normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
+    vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv = uv; vN = normalize(normal); vV = normalize(normalMatrix * normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);\n#include <logdepthbuf_vertex>\n}",
     // shaded like a ball: light falls off toward the shadow line, craters get relief from the surface's own light and dark
     // (catching light on one side, shadow on the other), and the edge darkens a little as you look across it
-    fragmentShader: "uniform sampler2D map; uniform vec3 sun; varying vec2 vUv; varying vec3 vN; varying vec3 vV; float lum(vec2 u){ vec3 c = texture2D(map, u).rgb; return dot(c, vec3(0.333)); } void main(){ vec3 n = normalize(vN); vec3 t = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-4)); vec3 b = cross(n, t); float h = lum(vUv); float hx = lum(vUv + vec2(1.0 / 2048.0, 0.0)) - h; float hy = lum(vUv + vec2(0.0, 1.0 / 1024.0)) - h; vec3 nb = normalize(n - (t * hx + b * hy) * 7.0); float d = max(dot(nb, sun), 0.0) * smoothstep(-0.03, 0.18, dot(n, sun)); float limb = 0.72 + 0.28 * clamp(normalize(vV).z, 0.0, 1.0); vec3 c = texture2D(map, vUv).rgb; gl_FragColor = vec4(c * (0.02 + 1.18 * pow(d, 0.85)) * limb, 1.0); }",
+    fragmentShader: "#include <logdepthbuf_pars_fragment>\nuniform sampler2D map; uniform vec3 sun; varying vec2 vUv; varying vec3 vN; varying vec3 vV; float lum(vec2 u){ vec3 c = texture2D(map, u).rgb; return dot(c, vec3(0.333)); } void main(){\n#include <logdepthbuf_fragment>\nvec3 n = normalize(vN); vec3 t = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-4)); vec3 b = cross(n, t); float h = lum(vUv); float hx = lum(vUv + vec2(1.0 / 2048.0, 0.0)) - h; float hy = lum(vUv + vec2(0.0, 1.0 / 1024.0)) - h; vec3 nb = normalize(n - (t * hx + b * hy) * 7.0); float d = max(dot(nb, sun), 0.0) * smoothstep(-0.03, 0.18, dot(n, sun)); float limb = 0.72 + 0.28 * clamp(normalize(vV).z, 0.0, 1.0); vec3 c = texture2D(map, vUv).rgb; gl_FragColor = vec4(c * (0.02 + 1.18 * pow(d, 0.85)) * limb, 1.0); }",
   });
   const moon = new THREE.Mesh(new THREE.SphereGeometry(SIZE, 64, 32), mat);
   moon.visible = false;
