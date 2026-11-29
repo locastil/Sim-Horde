@@ -686,5 +686,5 @@ html.st-open { overflow: hidden; }
     background: rgba(8, 14, 26, .7); backdrop-filter: blur(6px); border: 1px solid rgba(157, 180, 255, .2); padding: 8px 12px; border-radius: 999px; cursor: pointer; }
   .viewport .legend { font-size: .74rem; gap: 6px; padding-right: 116px; }
   .viewport .legend span { white-space: nowrap; }
-  .viewport .legend .ramp { width: 56px; flex: none; }
+  .viewport .legend .ramp { width: 100px; flex: none; }
 }
