@@ -484,7 +484,18 @@
    "quick": null,
    "what": "Disasters hitting crops and homes, then food insecurity, then people moving: mostly within their own country, short-distance and temporary, and rarely across a border. Later, the warming and rainfall changes projected for each country.",
    "source": "Disaster displacement: IDMC. Food insecurity: FAO. Disasters by country and year: EM-DAT. Projections: World Bank Climate Change Knowledge Portal (CMIP6)",
-   "why": "Proposed, not yet tested. Real weather is already on the globe as a picture: tick Real clouds to see NASA's satellite clouds (GIBS: VIIRS on NOAA-20; GOES-East, GOES-West, Himawari) carried on this hour's real winds (Open-Meteo), then made up as they go. Nothing in the simulation reacts to it yet. The test comes first: if knowing a country's disasters doesn't improve our past-year predictions of migration and happiness, the weather stays a picture."
+   "why": "Proposed, not yet tested. Real weather is already on the globe as a picture: tick Real clouds to see NASA's satellite clouds (GIBS: VIIRS on NOAA-20; GOES-East, GOES-West, Himawari) carried on this hour's real winds (Open-Meteo), then made up as they go. Nothing in the simulation reacts to it yet. The test comes first: if knowing a country's disasters doesn't improve our past-year predictions of migration and happiness, the weather stays a picture. First check (migration drivers test, below): heat and disasters didn't improve which countries people leave, though heat does seem to trap the poorest."
+  },
+  {
+   "id": "migdrivers",
+   "name": "What pushes people to leave: war, hunger, heat, disasters, unhappiness",
+   "status": "rejected",
+   "quick": {
+    "note": "Migration drivers test: six drivers on the 101 countries people really left, 2015-2023, three rounds"
+   },
+   "what": "Extra pushes on how many people leave a country, on top of what the simulation already does (unhappy, stressed people want to leave; remittances and diaspora decide how many go): years of armed conflict, hunger, heat (separately for middle-income and the poorest countries), people displaced by disasters, and survey unhappiness.",
+   "source": "Armed conflict: UCDP/PRIO Armed Conflict Dataset. Hunger: FAO prevalence of undernourishment, via the World Bank. Heat: Copernicus ERA5 temperature anomalies, via Our World in Data. Disasters: IDMC, via Our World in Data. Who leaves: World Bank net migration. Research: UNHCR Global Trends 2025, IDMC Global Report 2026, WFP At the Root of Exodus (2017), Cattaneo & Peri (2016), Missirian & Schlenker (2017), Gallup World Poll studies.",
+   "why": "None of them helped us predict which countries people leave, on countries the test hadn't seen. Two results did match the research: heat lowers departures from the poorest countries (they're too poor to go), and where hunger rose, more people left. But conflict came out backwards, and we think that's our test, not the world: it left out the countries with the very largest outflows, which are mostly at war, and the World Bank's figure is arrivals minus departures, which hides refugees. Next we'll test war against UNHCR's count of refugees by where they fled from. The research also says most people forced to move stay inside their own country, which this test can't see."
   }
  ],
  "migration_baseline": {
