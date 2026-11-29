@@ -65,9 +65,10 @@ export function addMoon(scene, world, camera) {
   const sunDir = new THREE.Vector3(1, 0, 0);         // where the sunlight comes from, turned with the globe
   const mat = new THREE.ShaderMaterial({
     uniforms: { map: { value: surface() }, sun: { value: sunDir } },
-    vertexShader: "varying vec2 vUv; varying vec3 vN; void main(){ vUv = uv; vN = normalize(normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
-    // lit by the sun on one side, with faint earthshine on the dark side
-    fragmentShader: "uniform sampler2D map; uniform vec3 sun; varying vec2 vUv; varying vec3 vN; void main(){ vec3 n = normalize(vN); float l = smoothstep(-0.02, 0.06, dot(n, sun)); float limb = 0.82 + 0.18 * clamp(n.z, 0.0, 1.0); vec3 c = texture2D(map, vUv).rgb; gl_FragColor = vec4(c * (0.025 + 1.05 * l) * limb, 1.0); }",
+    vertexShader: "varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv = uv; vN = normalize(normal); vV = normalize(normalMatrix * normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
+    // shaded like a ball: light falls off toward the shadow line, craters get relief from the surface's own light and dark
+    // (catching light on one side, shadow on the other), and the edge darkens a little as you look across it
+    fragmentShader: "uniform sampler2D map; uniform vec3 sun; varying vec2 vUv; varying vec3 vN; varying vec3 vV; float lum(vec2 u){ vec3 c = texture2D(map, u).rgb; return dot(c, vec3(0.333)); } void main(){ vec3 n = normalize(vN); vec3 t = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-4)); vec3 b = cross(n, t); float h = lum(vUv); float hx = lum(vUv + vec2(1.0 / 2048.0, 0.0)) - h; float hy = lum(vUv + vec2(0.0, 1.0 / 1024.0)) - h; vec3 nb = normalize(n - (t * hx + b * hy) * 7.0); float d = max(dot(nb, sun), 0.0) * smoothstep(-0.03, 0.18, dot(n, sun)); float limb = 0.72 + 0.28 * clamp(normalize(vV).z, 0.0, 1.0); vec3 c = texture2D(map, vUv).rgb; gl_FragColor = vec4(c * (0.02 + 1.18 * pow(d, 0.85)) * limb, 1.0); }",
   });
   const moon = new THREE.Mesh(new THREE.SphereGeometry(SIZE, 64, 32), mat);
   moon.visible = false;
