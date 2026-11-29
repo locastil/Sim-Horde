@@ -1,55 +1,116 @@
-// Real clouds (full screen only, off until you tick it): yesterday's whole-world satellite picture from NASA
-// (VIIRS on NOAA-20, via NASA's Global Imagery Browse Services, GIBS), with the land and sea taken out so only the
-// clouds lie over the globe. They're the real sky of the most recent full day, not the simulated world's weather.
+// Real clouds (full screen only, off until you tick it), from NASA's satellite imagery (GIBS), seen in infrared so
+// they show day and night and over the poles:
+//  - moving: the last hours of the weather satellites over the Americas and the Pacific (GOES-East, GOES-West) and
+//    over Asia and Australia (Himawari), looped, so storms turn and fronts sweep as they really did;
+//  - still, everywhere else (Europe, Africa, the Indian Ocean) and over the poles: yesterday's pictures from the
+//    polar-orbiting VIIRS (NOAA-20), night passes first and day passes where there's no night.
+// This is the real sky of the last day, not the simulated world's weather.
 import * as THREE from "/vendor/three.min.js";
 
-const LAYER = "VIIRS_NOAA20_CorrectedReflectance_TrueColor";
-const url = (day) => "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0" +
-  `&LAYERS=${LAYER}&STYLES=&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=2048&HEIGHT=1024&FORMAT=image/jpeg&TIME=${day}`;
-export const cloudDay = () => new Date(Date.now() - 864e5).toISOString().slice(0, 10);   // yesterday (UTC): a full day of passes
+const W = 1024, H = 512, HOURS = 8;
+const GEO = ["GOES-East_ABI_Band13_Clean_Infrared", "GOES-West_ABI_Band13_Clean_Infrared", "Himawari_AHI_Band13_Clean_Infrared"];
+const POLAR = ["VIIRS_NOAA20_Brightness_Temp_BandI5_Night", "VIIRS_NOAA20_Brightness_Temp_BandI5_Day"];
+const url = (layer, time) => "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0" +
+  `&LAYERS=${layer}&STYLES=&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=${W}&HEIGHT=${H}&FORMAT=image/png&TIME=${time}`;
 
-async function cloudMap() {
-  const img = new Image(); img.crossOrigin = "anonymous"; img.src = url(cloudDay());
+async function pixels(layer, time) {
+  const img = new Image(); img.crossOrigin = "anonymous"; img.src = url(layer, time);
   await img.decode();
-  const W = img.width, H = img.height, c = document.createElement("canvas"); c.width = W; c.height = H;
-  const x = c.getContext("2d"); x.drawImage(img, 0, 0);
-  const d = x.getImageData(0, 0, W, H), p = d.data;
-  for (let j = 0; j < H; j++) {
-    const lat = 90 - (j + 0.5) / H * 180;
-    // Antarctica's ice is as white as cloud from above, so the far south keeps only a little
-    const ice = lat < -62 ? 0.2 : 1;
-    for (let i = 0; i < W; i++) {
-      const k = (j * W + i) * 4, r = p[k] / 255, g = p[k + 1] / 255, b = p[k + 2] / 255;
-      const lo = Math.min(r, g, b), hi = Math.max(r, g, b), sat = hi > 0 ? (hi - lo) / hi : 0;
-      // clouds are bright and colourless; land, sea, deserts and the gaps between passes are darker or tinted
-      let a = Math.max(0, Math.min(1, (lo - 0.3) / 0.42));
-      a = a * a * (3 - 2 * a) * Math.max(0, 1 - sat * 2.2) * ice;
-      const v = 200 + 55 * Math.min(1, hi * 1.1);
-      p[k] = v; p[k + 1] = v; p[k + 2] = Math.min(255, v + 4); p[k + 3] = 255 * a;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d"); x.drawImage(img, 0, 0, W, H);
+  return x.getImageData(0, 0, W, H).data;
+}
+
+// how cloudy each pixel is, 0-1, or -1 where the picture has nothing
+// geostationary infrared: grey for warm (dark sea and land, lighter low cloud), colours for the coldest, tallest tops
+function geoCloud(p, k) {
+  if (p[k + 3] < 128) return -1;
+  const r = p[k] / 255, g = p[k + 1] / 255, b = p[k + 2] / 255, hi = Math.max(r, g, b), lo = Math.min(r, g, b);
+  if (hi - lo > 0.18) return 1;
+  return Math.max(0, Math.min(1, (lo - 0.42) / 0.3));
+}
+// VIIRS infrared: a ramp from pale (warm ground) to deep purple (cold cloud tops)
+function polarCloud(p, k) {
+  if (p[k + 3] < 128 || p[k] + p[k + 1] + p[k + 2] < 12) return -1;
+  const lum = (0.3 * p[k] + 0.59 * p[k + 1] + 0.11 * p[k + 2]) / 255;
+  return Math.max(0, Math.min(1, (0.72 - lum) / 0.4));
+}
+
+export async function build(onStill, onFrames) {
+  // still: VIIRS night, then day where night has nothing
+  const day = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+  const pol = await Promise.all(POLAR.map((l) => pixels(l, day).catch(() => null)));
+  const still = new Float32Array(W * H).fill(-1);
+  for (const p of pol) {
+    if (!p) continue;
+    for (let i = 0; i < W * H; i++) if (still[i] < 0) still[i] = polarCloud(p, i * 4);
+  }
+  onStill(still);
+  // moving: the geostationary satellites, hourly, ending a few hours ago (their pictures take a while to arrive)
+  const end = new Date(Date.now() - 3 * 3600e3); end.setUTCMinutes(0, 0, 0);
+  const times = Array.from({ length: HOURS }, (_, h) => new Date(end - (HOURS - 1 - h) * 3600e3).toISOString().replace(".000", ""));
+  const frames = [];
+  for (const t of times) {
+    const got = await Promise.all(GEO.map((l) => pixels(l, t).catch(() => null)));
+    if (got.every((g) => !g)) continue;
+    const f = Float32Array.from(still);
+    for (let i = 0; i < W * H; i++) {
+      let best = -1;
+      for (const g of got) if (g) best = Math.max(best, geoCloud(g, i * 4));
+      if (best >= 0) f[i] = best;
     }
+    frames.push(f);
+  }
+  if (frames.length > 1) onFrames(frames);
+}
+
+export function texture(cloud) {
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d"), d = x.createImageData(W, H), p = d.data;
+  for (let i = 0; i < W * H; i++) {
+    let a = Math.max(0, cloud[i]); a = a * a * (3 - 2 * a);
+    const k = i * 4, v = 215 + 40 * a;
+    p[k] = v; p[k + 1] = v; p[k + 2] = Math.min(255, v + 5); p[k + 3] = 240 * a;
   }
   x.putImageData(d, 0, 0);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
 }
 
-export function addWeather(world, lit) {
-  const opts = { transparent: true, depthWrite: false, opacity: 0 };
-  const mat = lit ? new THREE.MeshLambertMaterial(opts) : new THREE.MeshBasicMaterial(opts);
-  // the picture is centred on 0° longitude, the same as the globe's own texture
+export function addWeather(world) {
+  const blank = texture(new Float32Array(W * H));
+  // two pictures, blended: the loop glides from each hour to the next
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { a: { value: blank }, b: { value: blank }, mixAB: { value: 0 }, opacity: { value: 0 } },
+    transparent: true, depthWrite: false,
+    vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vUv; varying vec3 vV; void main(){ vUv = uv; vV = normalize(normalMatrix * normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);\n#include <logdepthbuf_vertex>\n}",
+    fragmentShader: "#include <logdepthbuf_pars_fragment>\nuniform sampler2D a; uniform sampler2D b; uniform float mixAB; uniform float opacity; varying vec2 vUv; varying vec3 vV; void main(){\n#include <logdepthbuf_fragment>\nvec4 c = mix(texture2D(a, vUv), texture2D(b, vUv), mixAB); float edge = 0.75 + 0.25 * clamp(normalize(vV).z, 0.0, 1.0); gl_FragColor = vec4(c.rgb * edge, c.a * opacity); }",
+  });
+  // the pictures are centred on 0° longitude, the same as the globe's own texture
   const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.01, 128, 64), mat);
   clouds.renderOrder = 5; clouds.visible = false;
   world.add(clouds);
-  let ready = false, gone = false, fade = 0;
-  cloudMap().then((t) => { if (gone) { t.dispose(); return; } mat.map = t; mat.needsUpdate = true; ready = true; })
-    .catch(() => console.warn("The satellite clouds didn't load (NASA GIBS)."));
+  let gone = false, fade = 0, ready = false, frames = null, clock = 0, stillTex = null;
+  build(
+    (still) => { if (gone) return; stillTex = texture(still); mat.uniforms.a.value = mat.uniforms.b.value = stillTex; ready = true; },
+    (fr) => { if (gone) return; frames = fr.map(texture); },
+  ).catch(() => console.warn("The satellite clouds didn't load (NASA GIBS)."));
   return {
     update(dt, alt) {
       if (!ready) return;
-      fade = Math.min(1, fade + dt * 1.5);                   // ease in once loaded
-      mat.opacity = fade * Math.max(0, Math.min(1, (alt - 0.04) / 0.35));   // clouds part as you zoom down to the streets
-      clouds.visible = mat.opacity > 0.01;
+      fade = Math.min(1, fade + dt * 1.5);
+      mat.uniforms.opacity.value = fade * Math.max(0, Math.min(1, (alt - 0.04) / 0.35));   // clouds part as you zoom down to the streets
+      clouds.visible = mat.uniforms.opacity.value > 0.01;
+      if (frames) {                                          // about 1.5 seconds an hour, then round again
+        clock = (clock + dt / 1.5) % frames.length;
+        const i = Math.floor(clock), j = (i + 1) % frames.length;
+        mat.uniforms.a.value = frames[i]; mat.uniforms.b.value = frames[j];
+        mat.uniforms.mixAB.value = j === 0 ? 0 : clock - i;  // no blend from the last hour back to the first
+      }
     },
-    dispose() { gone = true; world.remove(clouds); clouds.geometry.dispose(); if (mat.map) mat.map.dispose(); mat.dispose(); },
+    dispose() {
+      gone = true; world.remove(clouds); clouds.geometry.dispose();
+      new Set([blank, stillTex, ...(frames || [])]).forEach((t) => t && t.dispose()); mat.dispose();
+    },
   };
 }
