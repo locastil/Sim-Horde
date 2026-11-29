@@ -3,7 +3,7 @@
 // seconds later the weather satellites' latest hour (GOES-East, GOES-West, Himawari) fades in over the Americas, the
 // Pacific, Asia and Australia. From there the clouds travel on the real winds about 3 km up (the forecast for this
 // hour, from Open-Meteo, fetched by the coordinator a few times a day): each cloud follows the wind's path, curving
-// round lows and highs, so storms turn the way they really are turning. Twenty minutes of weather pass each second.
+// round lows and highs, so storms turn the way they really are turning. Three hours of weather pass each second.
 // After that first real picture the sky is made up as it goes: clouds keep travelling on the winds, slowly thin
 // away, and new ones form, more where that region's real sky was cloudy, so it stays believable without ever
 // jumping back. It isn't a forecast, and it isn't the simulated world's weather.
@@ -97,8 +97,8 @@ export function texture(cloud) {
 // sky this place would make up on its own: new cloud forming and old cloud thinning, in patterns that drift on the
 // same winds, with more cloud where the real picture was cloudy. Nothing ever resets.
 const MAXW = 45;                                         // m/s the wind texture can hold
-const SIM = 1200;                                        // seconds of weather a second (twenty minutes)
-const LIFE = 18 * 3600;                                  // weather-seconds for the made-up sky to replace a cloud (about 18 hours)
+const SIM = 10800;                                       // seconds of weather a second (three hours: fast enough to see clouds travel)
+const LIFE = 60 * 3600;                                  // weather-seconds for the made-up sky to replace a cloud (two and a half days, about 20 s)
 
 // typical winds when the real ones aren't there: easterly trades, westerlies, polar easterlies (m/s)
 function usualWind(lat) {
@@ -209,7 +209,7 @@ export function addWeather(world, cheap, renderer) {
   const stepMat = new THREE.ShaderMaterial({
     uniforms: { ...shared, cloud: { value: null }, climo: { value: climo0 }, real: { value: blank }, secs: { value: 0 }, nudge: { value: 1 }, time: { value: 0 } },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-    fragmentShader: "#define STEPS 2\n" + FLOW + STEP_FRAG, depthTest: false, depthWrite: false,
+    fragmentShader: "#define STEPS 3\n" + FLOW + STEP_FRAG, depthTest: false, depthWrite: false,
   });
   const step = (secs, nudge, time) => {
     const u = stepMat.uniforms; u.cloud.value = pair[0].texture; u.secs.value = secs; u.nudge.value = nudge; u.time.value = time;
