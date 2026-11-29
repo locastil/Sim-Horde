@@ -194,10 +194,11 @@ async function paintBase(tier, W, H, world) {
     const feats = await loadLayer(T.layers[0]);
     for (const [id, rings] of feats) {
       const nv = world.nations[id];
-      if (!nv || !(nv.conflict || nv.protests)) continue;
+      // armed conflict isn't outlined on the map (the country's popup says who it's fighting): the globe reads as
+      // the real planet, with the simulation's people and traffic on it
+      if (!nv || !nv.protests || nv.conflict) continue;
       ctx.beginPath(); for (const r of rings) drawRing(ctx, r, W, H);
-      ctx.strokeStyle = nv.conflict ? "rgba(255,60,60,.95)" : "rgba(255,200,80,.9)";
-      ctx.lineWidth = Math.max(1.5, (nv.conflict ? 3.2 : 2.2) * lw); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,200,80,.9)"; ctx.lineWidth = Math.max(1.5, 2.2 * lw); ctx.stroke();
     }
   }
   return { cv, spec };
