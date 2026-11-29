@@ -1,12 +1,12 @@
 // The moon, for the globe (being tried out: only with ?moon=1 in the address).
-// It sits where the real moon would be over the simulation's calendar, glides through each simulated month in
-// the time that month takes to run, and shows the right phase, lit from the real direction of the sun.
-// Its surface is drawn here (plains and craters), so there's no picture to license. It's closer and bigger than
-// the real thing (that's 60 Earth-widths away) so it can be seen at all.
+// A backdrop that follows the planet: it sits just behind the globe's edge on the side where the real moon is over
+// the simulation's calendar, so it slides round the rim as you turn the globe and circles it once each simulated
+// month (gliding through the month in the time the month takes to run). Its phase comes from the real angle
+// between the sun and the moon. Its surface is drawn here (plains and craters), so there's no picture to license.
 import * as THREE from "/vendor/three.min.js";
 
 const D = Math.PI / 180;
-const DIST = 7.5, SIZE = 0.27;                    // in Earth radii: the real size, much closer than real
+const RIM = 1.55, BEHIND = 2.2, SIZE = 0.2;       // in Earth radii: how far out from the globe's centre, how far behind it, how big
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 
 function vec(lon, lat, r) {                       // same mapping as the globe's texture
@@ -26,10 +26,13 @@ function overhead(d) {
     return [((((ra - gmst) % 360) + 540) % 360) - 180, dec];
   };
   const g = (357.528 + 0.9856003 * d) * D, L = 280.46 + 0.9856474 * d;
-  const sun = sub((L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * D, 0);
+  const ls = L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g);
+  const sun = sub(ls * D, 0);
   const Lm = 218.316 + 13.176396 * d, Mm = (134.963 + 13.064993 * d) * D, F = (93.272 + 13.22935 * d) * D;
-  const moon = sub((Lm + 6.289 * Math.sin(Mm)) * D, 5.128 * Math.sin(F) * D);
-  return { sun, moon };
+  const lm = Lm + 6.289 * Math.sin(Mm);
+  const moon = sub(lm * D, 5.128 * Math.sin(F) * D);
+  const ahead = ((((lm - ls) % 360) + 360) % 360);   // how far the moon is ahead of the sun: 0 new, 180 full
+  return { sun, moon, ahead };
 }
 
 function surface() {                              // grey highlands, darker "seas", and craters
@@ -57,18 +60,19 @@ function surface() {                              // grey highlands, darker "sea
   return t;
 }
 
-export function addMoon(world) {
-  const sunDir = new THREE.Vector3(1, 0, 0);
+export function addMoon(scene, world, camera) {
+  const sunDir = new THREE.Vector3(0, 0, 1);         // in the camera's frame: where the light comes from, for the phase
   const mat = new THREE.ShaderMaterial({
     uniforms: { map: { value: surface() }, sun: { value: sunDir } },
-    vertexShader: "varying vec2 vUv; varying vec3 vN; void main(){ vUv = uv; vN = normal; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
+    vertexShader: "varying vec2 vUv; varying vec3 vN; void main(){ vUv = uv; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
     // lit by the sun on one side, with faint earthshine on the dark side
     fragmentShader: "uniform sampler2D map; uniform vec3 sun; varying vec2 vUv; varying vec3 vN; void main(){ float l = smoothstep(-0.06, 0.12, dot(normalize(vN), sun)); vec3 c = texture2D(map, vUv).rgb; gl_FragColor = vec4(c * (0.045 + 0.955 * l), 1.0); }",
   });
   const moon = new THREE.Mesh(new THREE.SphereGeometry(SIZE, 48, 24), mat);
   moon.visible = false;
-  world.add(moon);
+  scene.add(moon);
   let base = null, secs = 300, t0 = 0;
+  const dir = new THREE.Vector3(), view = new THREE.Vector3(), side = new THREE.Vector3(), q = new THREE.Quaternion();
   return {
     setWorld(g) {                                 // a new simulated month has begun
       const m = /^([A-Za-z]+)\s+(\d{4})$/.exec((g && g.date) || "");
@@ -81,8 +85,17 @@ export function addMoon(world) {
       if (base == null) return;
       const day = Math.min(30, ((now - t0) / 1000 / secs) * 30);
       const p = overhead(base + day);
-      moon.position.copy(vec(p.moon[0], p.moon[1], DIST));
-      sunDir.copy(vec(p.sun[0], p.sun[1], 1)).normalize();
+      // the real moon's direction, turned with the globe, then moved out to just behind the globe's edge on that side
+      world.getWorldQuaternion(q);
+      dir.copy(vec(p.moon[0], p.moon[1], 1)).applyQuaternion(q).normalize();
+      view.copy(camera.position).normalize();
+      side.copy(dir).addScaledVector(view, -dir.dot(view));
+      if (side.lengthSq() < 0.04) side.set(1, 0.35, 0).addScaledVector(view, -view.x);   // straight in front or behind: put it to one side
+      side.normalize();
+      moon.position.copy(side).multiplyScalar(RIM).addScaledVector(view, -BEHIND);
+      // the phase: lit from behind when new, from the front when full; from the right while waxing, the left while waning
+      const a = p.ahead * D;
+      sunDir.set(Math.sin(a) >= 0 ? Math.abs(Math.sin(a)) : -Math.abs(Math.sin(a)), 0, -Math.cos(a)).normalize();
     },
   };
 }
