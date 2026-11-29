@@ -9,7 +9,7 @@ const D = Math.PI / 180;
 const STORMS = [[-15, 65, 7, -1], [-17, 118, 6, -1], [-19, 172, 5, -1], [14, 133, 5, 1]];
 
 function cloudMap() {
-  const W = 1024, H = 512, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const W = 2048, H = 1024, c = document.createElement("canvas"); c.width = W; c.height = H;
   let s = 29; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const G = 128, grid = Float32Array.from({ length: G * G }, rnd);
   const noise = (u, v, f) => {
@@ -25,14 +25,14 @@ function cloudMap() {
   for (let j = 0; j < H; j++) {
     const lat = (0.5 - (j + 0.5) / H) * Math.PI, la = lat / D, cl = Math.cos(lat), v = j / H;
     // how cloudy each latitude tends to be: the equator's storm band, dry subtropics, the westerlies, the poles
-    const band = 0.42 * Math.exp(-((la - 5) ** 2) / 60) + 0.12 * Math.exp(-((la + 3) ** 2) / 40)
+    const band = 0.30 * Math.exp(-((la - 5) ** 2) / 60) + 0.12 * Math.exp(-((la + 3) ** 2) / 40)
       - 0.28 * Math.exp(-((Math.abs(la) - 24) ** 2) / 70)
       + 0.30 * Math.exp(-((Math.abs(la) - 52) ** 2) / 120) + 0.08;
     for (let i = 0; i < W; i++) {
       const u = i / W, lon = (u - 0.5) * 2 * Math.PI;
       // the westerlies stretch clouds east-west into long bands; the tropics break them into puffy clusters
       const stretch = Math.abs(la) > 30 ? 2.6 : 1;
-      let d = fbm(u * stretch, v * 1.0 + 0.3 * fbm(u, v, 3, 3), 6) + band - 0.5;
+      let d = fbm(u * stretch, v + 0.25 * fbm(u, v, 3, 3), 12, 6) + band - 0.5;
       // fronts: a few long curving bands sweeping across the mid-latitudes
       if (Math.abs(la) > 28 && Math.abs(la) < 66) {
         const wave = Math.sin(lon * 5 + Math.sign(la) * 1.7 + 4 * fbm(u, v, 2, 3)) * 0.5 + 0.5;
@@ -47,7 +47,8 @@ function cloudMap() {
           d += (0.55 * core + 0.35 * arm * Math.max(0, 1 - rr / 2.2)) * eye - (1 - eye) * 0.6;
         }
       }
-      const a = Math.max(0, Math.min(1, (d - 0.12) / 0.32));
+      const fine = fbm(u + 0.5, v + 0.5, 96, 3);                // small-scale billows and breaks
+      const a = Math.max(0, Math.min(1, (d - 0.1 + 0.18 * (fine - 0.5)) / 0.2)) * (0.55 + 0.45 * fine);
       const k = (j * W + i) * 4, g = 236 + 19 * a;
       px[k] = g; px[k + 1] = g; px[k + 2] = 255; px[k + 3] = 255 * Math.pow(a, 1.15) * 0.9;
     }
