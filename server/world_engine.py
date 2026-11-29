@@ -37,8 +37,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Stability and event risk measured against each country's own usual stress rather than the world's average (being
 # tested by drift_test.py, Nov 2026; off until it passes). STAB_OWN: stability falls when stress rises above the
 # country's own normal (a three-year memory). EVENT_OWN: the share of event risk that does the same (0 = world average).
-STAB_OWN = False
-EVENT_OWN = 0.0
+STAB_OWN = True        # version B passed the drift test (Nov 2026): 2% at the stability floor after ten years, against 22%
+EVENT_OWN = 0.5
 NORM_KEEP = 0.5 ** (1 / 36)
 WARMUP = 3                           # hidden months before day one, so the simulated people settle in first
 REGION_CAP = 480_000                 # people in one region of a job: under the worker's limit of 500,000

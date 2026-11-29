@@ -431,6 +431,17 @@
    "quick": null,
    "status": "next",
    "why": "Not tested yet: the data file couldn't be found at the address tried. To find the right source."
+  },
+  {
+   "id": "ownnormal",
+   "name": "Stability against a country's own normal",
+   "status": "kept",
+   "what": "A country's stability falls when its people's stress rises above their own usual level (a three-year memory), not whenever they're more stressed than the world's average; half of the risk of protests, coups and conflict is judged the same way.",
+   "source": "The simulation's own stress; checked by running the world ten years from today's real figures",
+   "quick": {
+    "note": "Drift test: three versions, ten simulated years each"
+   },
+   "why": "Before, unequal and crime-heavy countries were always more stressed than average, so their stability only fell: 22% of countries were stuck at the floor after ten years, among them Brazil and South Africa, with conflict, crackdowns and recession feeding more stress. With the change: 2% at the floor, protests 24 a year (the real rate), no region drifting more than 0.24 from its surveys, and countries in conflict 36 (35 today). One run per version, so small differences may be chance."
   }
  ],
  "migration_baseline": {
@@ -546,6 +557,11 @@
      "Growth reaching people",
      "The simulation's own economy; World Bank growth",
      "Each month, income per person grows with the country's simulated growth less its population growth, and poverty falls with the income most people feel: in unequal countries the gains reach most people less (in proportion to 1 - Gini). Internet, cities and ageing move on too; unemployment rises when growth falls below the usual pace."
+    ],
+    [
+     "Stability",
+     "The simulation's own stress",
+     "Falls when stress rises above the country's own usual level (three-year memory), recovers toward the middle otherwise; half of event risk is judged against the country's own normal too (drift test, Nov 2026)."
     ]
    ]
   },
