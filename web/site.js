@@ -46,8 +46,12 @@
   }
 
   function leaders(b) {
-    const tb = $("leaders").tBodies[0];
-    if (!b.workers.length) return;
+    const tb = $("leaders").tBodies[0], sn = $("season");
+    if (sn && b.season && b.since) {
+      sn.textContent = `Counted since the model was last updated (update ${b.season}, ${new Date(b.since * 1000).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}). The list starts over with each update.`;
+      sn.hidden = false;
+    }
+    if (!b.workers.length) { tb.innerHTML = '<tr><td colspan="4" class="empty">Nobody has given time since the last model update yet.</td></tr>'; return; }
     const list = b.workers.slice().sort((x, y) => y.hours - x.hours);
     tb.innerHTML = list.map((w) => `<tr>
       <td class="who">${esc(w.name)}${w.online ? '<span class="badge on">Online</span>' : ""}${w.verified ? '<span class="badge chk">Checked</span>' : ""}</td>
