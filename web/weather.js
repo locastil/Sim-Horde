@@ -161,7 +161,9 @@ export function addWeather(world, cheap, renderer) {
   const shared = { wind: { value: usual }, grid: { value: new THREE.Vector4(-75, 75, 72, 31) } };
   // the offset maps: two ping-pong pairs (the sky now, and a fresh one fading in)
   const OW = cheap ? 256 : 512, OH = OW / 2;
-  const rt = () => new THREE.WebGLRenderTarget(OW, OH, { type: THREE.HalfFloatType, format: THREE.RGBAFormat,
+  // full floats where the card can draw and smooth them (small steps add up exactly); half floats otherwise
+  const ext = renderer.extensions, full = ext.has("EXT_color_buffer_float") && ext.has("OES_texture_float_linear");
+  const rt = () => new THREE.WebGLRenderTarget(OW, OH, { type: full ? THREE.FloatType : THREE.HalfFloatType, format: THREE.RGBAFormat,
     wrapS: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
   const sky = [[rt(), rt()], [rt(), rt()]];
   const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -190,7 +192,7 @@ void main(){
   vec4 a = pic(vUv + texture2D(offA, vUv).rg), b = pic(vUv + texture2D(offB, vUv).rg);
   vec4 c = mix(a, b, fresh);
   // clouds slowly build and thin as they travel
-  float grow = 0.88 + 0.24 * fbm(vec2(vUv.x*40.0, vUv.y*20.0) + vec2(time*0.03, -time*0.02));
+  float grow = 0.88 + 0.24 * vnoise(vec2(vUv.x*40.0, vUv.y*20.0) + vec2(time*0.03, -time*0.02));
   float edge = 0.75 + 0.25 * clamp(normalize(vV).z, 0.0, 1.0);
   gl_FragColor = vec4(c.rgb * edge, clamp(c.a * grow, 0.0, 1.0) * opacity);
 }`,
