@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-28",
+ "updated": "2026-11-29",
  "baseline": {
   "happiness": 0.78,
   "happiness_note": "the simulation's match with real happiness surveys in its own 2015-2023 run",
@@ -53,6 +53,10 @@
   {
    "date": "2026-11-28",
    "text": "The United States runs county by county at the finer levels of detail, and US towns on the globe take their county's colour."
+  },
+  {
+   "date": "2026-11-29",
+   "text": "People are born and die. Until now a country's population only changed when people moved, so after fourteen simulated years the world still had 8.2 billion people (the UN expects about 9 billion by 2041) and migration had emptied Nigeria, Ethiopia and DR Congo into their small neighbours. Now each country grows or shrinks every month by its real births minus deaths: measured figures up to today, then the UN's medium projection (UN World Population Prospects 2024, via Our World in Data), so growth slows the way the UN expects. Income per person uses the same rate."
   }
  ],
  "items": [
@@ -472,6 +476,15 @@
    "what": "The top 10%'s share of wealth (who captures gains from rising asset prices) and typical household wealth (a cushion in recessions and price spikes).",
    "source": "World Inequality Database; UBS Global Wealth Report",
    "why": "Proposed, not yet tested. Outside rich countries the figures are largely estimates, and wealth inequality tracks income inequality closely, so it may add nothing new."
+  },
+  {
+   "id": "climate",
+   "name": "Weather and climate: droughts, floods and storms",
+   "status": "next",
+   "quick": null,
+   "what": "Disasters hitting crops and homes, then food insecurity, then people moving: mostly within their own country, short-distance and temporary, and rarely across a border. Later, the warming and rainfall changes projected for each country.",
+   "source": "Disaster displacement: IDMC. Food insecurity: FAO. Disasters by country and year: EM-DAT. Projections: World Bank Climate Change Knowledge Portal (CMIP6)",
+   "why": "Proposed, not yet tested. Real weather is already on the globe as a picture: tick Real clouds to see NASA's satellite clouds (GIBS: VIIRS on NOAA-20; GOES-East, GOES-West, Himawari) carried on this hour's real winds (Open-Meteo), then made up as they go. Nothing in the simulation reacts to it yet. The test comes first: if knowing a country's disasters doesn't improve our past-year predictions of migration and happiness, the weather stays a picture."
   }
  ],
  "migration_baseline": {
