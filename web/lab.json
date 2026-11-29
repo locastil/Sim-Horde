@@ -8,6 +8,30 @@
  "fixes": [
   {
    "date": "2026-11-28",
+   "text": "The happiness scale is set once, when a world starts, and kept: before, it was refitted to the surveys every simulated year, which hid any real drift and squeezed every country toward the middle (49 of the 52 happiest countries showed below their surveys). Now it keeps the surveys' real spread, and any rise or fall on the map is the simulation's own."
+  },
+  {
+   "date": "2026-11-28",
+   "text": "Growth reaches people's lives: each country's income per person grows with its simulated economy, less its population growth, and poverty falls as it does. In unequal countries most people feel only part of the gains (in proportion to 1 - Gini). Each country's usual growth now comes from its own real figures (India about 6%, not a flat 4%)."
+  },
+  {
+   "date": "2026-11-28",
+   "text": "Stability is judged against each country's own normal: before, unequal, crime-heavy countries were always more stressed than the world's average, so their stability only fell, and over ten simulated years 22% of countries got stuck at the floor in a spiral of conflict, crackdowns and recession (Brazil, South Africa). Now 2%."
+  },
+  {
+   "date": "2026-11-28",
+   "text": "Isolation and hardship added: where work and money are scarce, people have fewer chances to connect. The US county check against loneliness went from 0.06 to 0.37."
+  },
+  {
+   "date": "2026-11-28",
+   "text": "Working hours added: long hours add a little day-to-day stress (passed the variables test and the fair hours test)."
+  },
+  {
+   "date": "2026-11-28",
+   "text": "A new rule for every happiness test: no world region may drift further from its surveys, however much the overall fit improves."
+  },
+  {
+   "date": "2026-11-28",
    "text": "Who actually leaves a country now follows money sent home from abroad and the share of immigrants living there, as well as how many simulated people want to leave. The world's yearly total of migrants still matches the real figure; only which countries they come from shifts. Each variable's push is capped so it can't swamp the simulation."
   },
   {
@@ -442,6 +466,24 @@
     "note": "Drift test: three versions, ten simulated years each"
    },
    "why": "Before, unequal and crime-heavy countries were always more stressed than average, so their stability only fell: 22% of countries were stuck at the floor after ten years, among them Brazil and South Africa, with conflict, crackdowns and recession feeding more stress. With the change: 2% at the floor, protests 24 a year (the real rate), no region drifting more than 0.24 from its surveys, and countries in conflict 36 (35 today). One run per version, so small differences may be chance."
+  },
+  {
+   "id": "redistribution",
+   "name": "Redistribution: who gets the gains",
+   "status": "next",
+   "quick": null,
+   "what": "How much a country's taxes and benefits narrow inequality (inequality before taxes and transfers minus after), so growth reaches people according to what's left after them; and a lever for scenarios that raise or lower taxes.",
+   "source": "Standardized World Income Inequality Database (SWIID), about 190 countries",
+   "why": "Next in line: the growth rule uses one inequality figure, held fixed, and can't tell a country made equal by redistribution from one that's equal before taxes."
+  },
+  {
+   "id": "wealth",
+   "name": "Wealth: concentration and a cushion against shocks",
+   "status": "next",
+   "quick": null,
+   "what": "The top 10%'s share of wealth (who captures gains from rising asset prices) and typical household wealth (a cushion in recessions and price spikes).",
+   "source": "World Inequality Database; UBS Global Wealth Report",
+   "why": "Proposed, not yet tested. Outside rich countries the figures are largely estimates, and wealth inequality tracks income inequality closely, so it may add nothing new."
   }
  ],
  "migration_baseline": {
@@ -516,7 +558,7 @@
     [
      "Political stability",
      "World Bank Worldwide Governance Indicators (PV.EST)",
-     "Each country's starting stability, which moves with what happens in the simulation."
+     "Each country's starting stability, which moves with what happens in the simulation: it falls when stress rises above the country's own usual level (a three-year memory) and recovers toward the middle otherwise; half of the risk of protests, coups and conflict is judged against the country's own normal too (drift test, Nov 2026)."
     ],
     [
      "Armed conflicts today",
@@ -557,11 +599,6 @@
      "Growth reaching people",
      "The simulation's own economy; World Bank growth",
      "Each month, income per person grows with the country's simulated growth less its population growth, and poverty falls with the income most people feel: in unequal countries the gains reach most people less (in proportion to 1 - Gini). Internet, cities and ageing move on too; unemployment rises when growth falls below the usual pace."
-    ],
-    [
-     "Stability",
-     "The simulation's own stress",
-     "Falls when stress rises above the country's own usual level (three-year memory), recovers toward the middle otherwise; half of event risk is judged against the country's own normal too (drift test, Nov 2026)."
     ]
    ]
   },
@@ -609,7 +646,7 @@
     [
      "Happiness",
      "World Happiness Report survey results, via Our World in Data",
-     "Simulated happiness by country, year by year."
+     "Simulated happiness by country, year by year (World Happiness Report). The scale from the simulation to the 0-10 survey scale is set once, at a world's start, keeping the surveys' spread, and never refitted."
     ],
     [
      "Migration",
@@ -619,12 +656,22 @@
     [
      "US counties",
      "CDC PLACES County Data 2025 (BRFSS surveys)",
-     "Simulated stress against the share of adults in frequent mental distress, and simulated connection against loneliness, county by county."
+     "Simulated stress against the share of adults in frequent mental distress (rank match 0.61 across 557 county groups), and simulated connection against loneliness (0.08 before isolation and hardship was added; 0.37 in its test). CDC PLACES."
     ],
     [
      "No region gets worse (since Nov 2026)",
      "test_rules.py",
      "Every happiness test also measures each of eight world regions' average gap from its surveys; a change fails if any region's gap widens by more than 0.15 points, however much the overall fit improves."
+    ],
+    [
+     "Regions within countries",
+     "OECD Regional Well-Being (life satisfaction); Global Data Lab for each region's conditions",
+     "Within each of 14 countries, regions ranked by simulated happiness against their real life satisfaction: 0.28 on average; strong in Colombia (0.80), Italy (0.66), Mexico and Japan (about 0.5), near zero or below in Switzerland, the Netherlands, Australia, the UK and US states."
+    ],
+    [
+     "Ten years ahead (drift test)",
+     "drift_test.py",
+     "The world run ten simulated years from today's real figures: no region may drift more than 0.3 points from its surveys, no more than 5% of countries may sit at the stability floor, conflicts must stay between 20 and 55, protests and coups within half to double their real rates."
     ]
    ]
   },
