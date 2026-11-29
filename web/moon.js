@@ -1,8 +1,8 @@
 // The moon, for the globe (being tried out: only with ?moon=1 in the address).
-// A backdrop that follows the planet: it sits just behind the globe's edge on the side where the real moon is over
-// the simulation's calendar, so it slides round the rim as you turn the globe and circles it once each simulated
-// month (gliding through the month in the time the month takes to run). Its phase comes from the real angle
-// between the sun and the moon. Its surface is drawn here (plains and craters), so there's no picture to license.
+// A backdrop anchored to the sky, like the stars: it sits just behind the globe's edge on the side where the real
+// moon is among the stars over the simulation's calendar, stays put when you spin the planet (the Earth turns under
+// it, as it really does), and drifts once round each simulated month (gliding through the month in the time the
+// month takes to run). Its phase comes from the real angle between the sun and the moon. Its surface is drawn here (plains and craters), so there's no picture to license.
 import * as THREE from "/vendor/three.min.js";
 
 const D = Math.PI / 180;
@@ -16,12 +16,13 @@ function vec(lon, lat, r) {                       // same mapping as the globe's
 
 // where the sun and the moon are straight overhead, at a moment given as days since 1 January 2000, 12:00 UTC
 // (low-precision formulas from the Astronomical Almanac: within a degree or so for the sun, a few for the moon)
-function overhead(d) {
+function overhead(d, sky) {
   const eps = (23.439 - 0.0000004 * d) * D;
   const sub = (lam, beta) => {
     const x = Math.cos(beta) * Math.cos(lam), y = Math.cos(beta) * Math.sin(lam), z = Math.sin(beta);
     const ye = y * Math.cos(eps) - z * Math.sin(eps), ze = y * Math.sin(eps) + z * Math.cos(eps);
     const ra = Math.atan2(ye, x) / D, dec = Math.asin(ze) / D;
+    if (sky) return [ra, dec];
     const gmst = 280.46061837 + 0.98564736629 * d;  // always noon UTC: the globe has no time of day, so the moon laps the planet once a month, not daily
     return [((((ra - gmst) % 360) + 540) % 360) - 180, dec];
   };
@@ -72,7 +73,7 @@ export function addMoon(scene, world, camera) {
   moon.visible = false;
   scene.add(moon);
   let base = null, secs = 300, t0 = 0;
-  const dir = new THREE.Vector3(), view = new THREE.Vector3(), side = new THREE.Vector3(), q = new THREE.Quaternion();
+  const dir = new THREE.Vector3(), view = new THREE.Vector3(), side = new THREE.Vector3();
   return {
     setWorld(g) {                                 // a new simulated month has begun
       const m = /^([A-Za-z]+)\s+(\d{4})$/.exec((g && g.date) || "");
@@ -84,10 +85,9 @@ export function addMoon(scene, world, camera) {
     tick(now) {                                   // glide through the month: one simulated day per secs/30 seconds
       if (base == null) return;
       const day = Math.min(30, ((now - t0) / 1000 / secs) * 30);
-      const p = overhead(base + day);
-      // the real moon's direction, turned with the globe, then moved out to just behind the globe's edge on that side
-      world.getWorldQuaternion(q);
-      dir.copy(vec(p.moon[0], p.moon[1], 1)).applyQuaternion(q).normalize();
+      const p = overhead(base + day, true);
+      // the real moon's direction among the stars (not turned with the globe), moved out to just behind its edge
+      dir.copy(vec(p.moon[0], p.moon[1], 1)).normalize();
       view.copy(camera.position).normalize();
       side.copy(dir).addScaledVector(view, -dir.dot(view));
       if (side.lengthSq() < 0.04) side.set(1, 0.35, 0).addScaledVector(view, -view.x);   // straight in front or behind: put it to one side
