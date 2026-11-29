@@ -1,12 +1,11 @@
 // The moon, for the globe (being tried out: only with ?moon=1 in the address).
-// A backdrop that follows the planet: it sits just behind the globe's edge on the side where the real moon is over
-// the simulation's calendar, so it slides round the rim as you turn the globe and circles it once each simulated
-// month (gliding through the month in the time the month takes to run). Its phase comes from the real angle
-// between the sun and the moon. Its surface is drawn here (plains and craters), so there's no picture to license.
+// It orbits the planet in its real direction over the simulation's calendar, turning with the globe when you spin it,
+// passing behind the planet and in front of it, once round each simulated month (gliding through the month in the
+// time the month takes to run). It's lit from the real direction of the sun, so its phase is right from any view. Its surface is drawn here (plains and craters), so there's no picture to license.
 import * as THREE from "/vendor/three.min.js";
 
 const D = Math.PI / 180;
-const RIM = 1.55, BEHIND = 2.2, SIZE = 0.2;       // in Earth radii: how far out from the globe's centre, how far behind it, how big
+const DIST = 2.2, SIZE = 0.2;                     // in Earth radii: much closer than the real moon (60), so it stays in view
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 
 function vec(lon, lat, r) {                       // same mapping as the globe's texture
@@ -63,10 +62,10 @@ function surface() {                              // grey highlands, darker "sea
 }
 
 export function addMoon(scene, world, camera) {
-  const sunDir = new THREE.Vector3(0, 0, 1);         // in the camera's frame: where the light comes from, for the phase
+  const sunDir = new THREE.Vector3(1, 0, 0);         // where the sunlight comes from, turned with the globe
   const mat = new THREE.ShaderMaterial({
     uniforms: { map: { value: surface() }, sun: { value: sunDir } },
-    vertexShader: "varying vec2 vUv; varying vec3 vN; void main(){ vUv = uv; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
+    vertexShader: "varying vec2 vUv; varying vec3 vN; void main(){ vUv = uv; vN = normalize(normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
     // lit by the sun on one side, with faint earthshine on the dark side
     fragmentShader: "uniform sampler2D map; uniform vec3 sun; varying vec2 vUv; varying vec3 vN; void main(){ vec3 n = normalize(vN); float l = smoothstep(-0.02, 0.06, dot(n, sun)); float limb = 0.82 + 0.18 * clamp(n.z, 0.0, 1.0); vec3 c = texture2D(map, vUv).rgb; gl_FragColor = vec4(c * (0.025 + 1.05 * l) * limb, 1.0); }",
   });
@@ -74,7 +73,7 @@ export function addMoon(scene, world, camera) {
   moon.visible = false;
   scene.add(moon);
   let base = null, secs = 300, t0 = 0;
-  const dir = new THREE.Vector3(), view = new THREE.Vector3(), side = new THREE.Vector3(), q = new THREE.Quaternion();
+  const dir = new THREE.Vector3(), q = new THREE.Quaternion();
   return {
     setWorld(g) {                                 // a new simulated month has begun
       const m = /^([A-Za-z]+)\s+(\d{4})$/.exec((g && g.date) || "");
@@ -91,13 +90,8 @@ export function addMoon(scene, world, camera) {
       world.getWorldQuaternion(q);
       dir.copy(vec(p.moon[0], p.moon[1], 1)).applyQuaternion(q).normalize();
       view.copy(camera.position).normalize();
-      side.copy(dir).addScaledVector(view, -dir.dot(view));
-      if (side.lengthSq() < 0.04) side.set(1, 0.35, 0).addScaledVector(view, -view.x);   // straight in front or behind: put it to one side
-      side.normalize();
-      moon.position.copy(side).multiplyScalar(RIM).addScaledVector(view, -BEHIND);
-      // the phase: lit from behind when new, from the front when full; from the right while waxing, the left while waning
-      const a = p.ahead * D;
-      sunDir.set(Math.sin(a) >= 0 ? Math.abs(Math.sin(a)) : -Math.abs(Math.sin(a)), 0, -Math.cos(a)).normalize();
+      moon.position.copy(dir).multiplyScalar(DIST);     // a real orbit: it passes behind the planet and in front of it
+      sunDir.copy(vec(p.sun[0], p.sun[1], 1)).applyQuaternion(q).normalize();   // lit by the real sun, turned with the globe
     },
   };
 }
