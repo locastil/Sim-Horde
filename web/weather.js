@@ -155,6 +155,8 @@ void main(){
   gl_FragColor = vec4(o, 0.0, 1.0);
 }`;
 
+let memo = null;
+
 export function addWeather(world, cheap, renderer) {
   const blank = texture(new Float32Array(W * H));
   const usual = windTexture(72, 31, (i, j) => usualWind(-75 + j * 5));
@@ -212,9 +214,12 @@ void main(){
     made.push(w.tex); shared.wind.value = w.tex; shared.grid.value.set(w.lat0, w.lat1, w.nlon, w.nlat);
   }).catch(() => {});
   loadWind(); const windTimer = setInterval(loadWind, 30 * 60e3);   // a new hour's winds every half hour
-  build(
-    (still) => { if (gone) return; show(texture(still), true); ready = true; },
-    (fr) => { if (gone) return; show(texture(fr[fr.length - 1]), false); },
+  // the pictures are kept for half an hour, so changing the graphics quality doesn't download them again
+  const fresh = memo && Date.now() - memo.at < 30 * 60e3;
+  if (fresh && memo.still) { show(texture(memo.still), true); ready = true; if (memo.latest && !cheap) show(texture(memo.latest), false); mat.uniforms.swap.value = 1; }
+  else build(
+    (still) => { memo = { at: Date.now(), still }; if (gone) return; show(texture(still), true); ready = true; },
+    (fr) => { if (memo) memo.latest = fr[fr.length - 1]; if (gone) return; show(texture(fr[fr.length - 1]), false); },
     cheap,
   ).catch(() => console.warn("The satellite clouds didn't load (NASA GIBS)."));
   return {
