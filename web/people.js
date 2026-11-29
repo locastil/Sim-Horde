@@ -10,9 +10,9 @@ const BUDGET = { low: 20000, medium: 60000, high: 160000, epic: 320000 };   // l
 const DETAIL = { Low: 0.6, Medium: 0.75, High: 0.9, Ultra: 1 };
 
 // the same colours as the happiness meter under the globe. The scale reads the 0-10 life rating as it is: red
-// at 3 or below, amber around 4.5, yellow at 6 turning steadily greener through the 6s, green at 7, teal at 9
+// in five equal fifths of the 0-10 scale, each colour at the middle of its fifth: red 1, orange 3, yellow 5, green 7, teal 9
 // (a little more saturated than the meter, since small lights on a dark globe read paler)
-const STOPS = [[3.0, [1.0, 0.24, 0.18]], [4.5, [1.0, 0.5, 0.12]], [6.0, [1.0, 0.8, 0.15]], [7.0, [0.25, 0.9, 0.5]], [9.0, [0.1, 0.78, 1.0]]];
+const STOPS = [[1.0, [1.0, 0.24, 0.18]], [3.0, [1.0, 0.5, 0.12]], [5.0, [1.0, 0.8, 0.15]], [7.0, [0.25, 0.9, 0.5]], [9.0, [0.1, 0.78, 1.0]]];
 function moodColor(h) {
   if (h == null) return [0.85, 0.85, 0.8];
   if (h <= STOPS[0][0]) return STOPS[0][1];
