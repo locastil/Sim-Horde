@@ -10,10 +10,10 @@ import { townPlaces, loadTowns as loadTownPlaces, gridDensity } from "/people.js
 const D = Math.PI / 180, KX = 111.32, KY = 110.57, R = 1.00003;
 const BUDGET = { low: [6000, 900], medium: [14000, 2000], high: [30000, 4000], epic: [50000, 7000] };   // [people, cars] per level
 const DMAX = 4000;                              // people per km² that the densest dots are planned for
-const STOPS = [[1.0, [1.0, 0.24, 0.18]], [3.0, [1.0, 0.5, 0.12]], [5.0, [1.0, 0.8, 0.15]], [7.0, [0.25, 0.9, 0.5]], [9.0, [0.1, 0.78, 1.0]]];
+const STOPS = [[5.0, [1.0, 0.24, 0.18]], [6.0, [1.0, 0.5, 0.12]], [7.0, [1.0, 0.8, 0.15]], [8.0, [0.25, 0.9, 0.5]], [9.0, [0.25, 0.9, 0.5]], [10.0, [0.1, 0.78, 1.0]]];
 function moodColor(h) {
   if (h == null) return [0.85, 0.85, 0.8];
-  h = h >= 10 ? 9 : h >= 8 ? 7 : h >= 7 ? 5 : h >= 6 ? 3 : 1;   // solid bands: red below 6, orange 6s, yellow 7s, green 8-9, teal 10
+  // blended: red up to 5, orange at 6, yellow at 7, green 8 to 9, teal at 10, mixing in between
   if (h <= STOPS[0][0]) return STOPS[0][1];
   for (let i = 1; i < STOPS.length; i++) if (h <= STOPS[i][0]) {
     const [a, ca] = STOPS[i - 1], [b, cb] = STOPS[i], f = (h - a) / (b - a);

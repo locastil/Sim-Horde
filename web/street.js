@@ -29,8 +29,8 @@
     return { h, busy, protests: !!(nv && nv.protests), conflict: !!(nv && nv.conflict), stag: mk && mk.flags && mk.flags.includes("stagflation") };
   }
   function happyColor(h) {
-    h = h >= 10 ? 9 : h >= 8 ? 7 : h >= 7 ? 5 : h >= 6 ? 3 : 1;   // solid bands: red below 6, orange 6s, yellow 7s, green 8-9, teal 10
-    const stops = [[1.0, [232, 76, 61]], [3.0, [240, 140, 64]], [5.0, [242, 200, 92]], [7.0, [96, 200, 150]], [9.0, [30, 170, 190]]];   // same as the globe
+    // blended: red up to 5, orange at 6, yellow at 7, green 8 to 9, teal at 10, mixing in between
+    const stops = [[5.0, [232, 76, 61]], [6.0, [240, 140, 64]], [7.0, [242, 200, 92]], [8.0, [96, 200, 150]], [9.0, [96, 200, 150]], [10.0, [30, 170, 190]]];   // same as the globe
     if (h <= stops[0][0]) return `rgb(${stops[0][1]})`;
     for (let i = 1; i < stops.length; i++) {
       if (h <= stops[i][0]) {
