@@ -168,7 +168,8 @@ float made(vec2 uv){                                     // the cloud this place
   float n = mix(n0, n1, abs(1.0 - 2.0 * p0)) / 0.75;
   n += 0.22 * (fbm3(sph(uv) + vec3(0.0, 0.0, t * 2e-7), 50.0) - 0.5);    // small billows and gaps, not smooth sheets
   float base = texture2D(climo, uv).r;                   // how cloudy this region's real sky was
-  return smoothstep(0.46, 0.86, n * 0.8 + base * 0.55);
+  // tuned so the made-up sky keeps the real one's amount of cloud (about a quarter of the globe, more toward the poles)
+  return smoothstep(0.56, 0.96, n * 0.8 + base * 0.55);
 }
 void main(){
   vec2 p = back(vUv, secs);
