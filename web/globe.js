@@ -145,7 +145,7 @@ async function shadeRelief(ctx, W, H, tier) {
   const base = t.getImageData(0, 0, w, h), o = base.data;
   for (let p = 0; p < o.length; p += 4) {
     const land = el[p] >= 128, f = sh[p] / 195 - 1;                    // -1 (deep shadow) .. +0.3 (sunlit slope)
-    const k = land ? 1.25 : 0.35;
+    const k = land ? 1.25 : 0.12;                                       // the sea floor barely shows: its ridges read as pale haze
     const high = land ? Math.max(0, Math.min(1, (el[p] - 178) / 60)) * 0.22 : 0;   // above ~2,500 m: a little paler
     for (let c = 0; c < 3; c++) {
       let v = o[p + c] * (1 + f * k);
@@ -339,7 +339,7 @@ export function mountGlobe(root, opts = {}) {
       //  can't wash over it; without that, the haze from the back of the globe showed through as a bright veil)
       const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.07, T.seg / 2, T.seg / 4), atmoMat = new THREE.ShaderMaterial({
         side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-        uniforms: { k: { value: tier === "epic" ? 0.85 : 0.65 } },
+        uniforms: { k: { value: tier === "epic" ? 0.3 : 0.24 } },
         vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec3 n; varying vec3 p; void main(){ n = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.0); p = mv.xyz; gl_Position = projectionMatrix*mv;\n#include <logdepthbuf_vertex>\n}",
         fragmentShader: "#include <logdepthbuf_pars_fragment>\nuniform float k; varying vec3 n; varying vec3 p; void main(){\n#include <logdepthbuf_fragment>\nfloat f = pow(clamp(0.62 - dot(n, vec3(0.0, 0.0, 1.0)), 0.0, 1.0), 2.4); gl_FragColor = vec4(0.32, 0.56, 1.0, 1.0) * f * k; }",
       }));
@@ -347,7 +347,7 @@ export function mountGlobe(root, opts = {}) {
       const rim = new THREE.Mesh(new THREE.SphereGeometry(1.003, T.seg, T.seg / 2), new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
         vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec3 n; varying vec3 p; void main(){ n = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.0); p = mv.xyz; gl_Position = projectionMatrix*mv;\n#include <logdepthbuf_vertex>\n}",
-        fragmentShader: "#include <logdepthbuf_pars_fragment>\nvarying vec3 n; varying vec3 p; void main(){\n#include <logdepthbuf_fragment>\nfloat f = pow(1.0 - abs(dot(n, normalize(-p))), 2.6); gl_FragColor = vec4(0.45, 0.68, 1.0, 1.0) * f * 0.55; }",
+        fragmentShader: "#include <logdepthbuf_pars_fragment>\nvarying vec3 n; varying vec3 p; void main(){\n#include <logdepthbuf_fragment>\nfloat f = pow(1.0 - abs(dot(n, normalize(-p))), 2.6); gl_FragColor = vec4(0.45, 0.68, 1.0, 1.0) * f * 0.2; }",
       }));
       scene.add(rim);
     }
@@ -407,7 +407,7 @@ export function mountGlobe(root, opts = {}) {
     } else { camera.up.set(0, 1, 0); camera.position.set(0, 0, zoom); camera.lookAt(0, 0, 0); }
     const near = Math.max(1e-5, Math.min(0.1, alt() * 0.3));
     if (Math.abs(camera.near - near) > near * 0.05) { camera.near = near; camera.updateProjectionMatrix(); }
-    if (atmoMat) atmoMat.uniforms.k.value = (tier === "epic" ? 0.85 : 0.65) * Math.min(1, alt() / 0.4);
+    if (atmoMat) atmoMat.uniforms.k.value = (tier === "epic" ? 0.3 : 0.24) * Math.min(1, alt() / 0.4);   // a thin haze at the edge, not a glow
     if (traffic) traffic.update(dt);
     if (people) people.update(dt);
     if (local) { world.updateMatrixWorld(); camera.updateMatrixWorld(); const keep = local.update(dt, lon, lat, alt(), camera.aspect, scaleTag, camera, streetNames); if (people) people.setFade(keep, alt()); world.updateMatrixWorld(); camera.updateMatrixWorld(); local.labels(camera, cityNames, lon, lat, alt(), camera.aspect); }
