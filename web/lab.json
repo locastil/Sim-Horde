@@ -1,11 +1,19 @@
 {
- "updated": "2026-11-29",
+ "updated": "2026-11-30",
  "baseline": {
   "happiness": 0.78,
   "happiness_note": "the simulation's match with real happiness surveys in its own 2015-2023 run",
   "migration": "see the live figure on the home page"
  },
  "fixes": [
+  {
+   "date": "2026-11-30",
+   "text": "US towns take their county's colour again after a fresh start: the county colours were loaded once per page, so the US kept the old world's colours while its number was the new one."
+  },
+  {
+   "date": "2026-11-30",
+   "text": "California tuning on the horde had stalled at 46 of 3,100 runs for days: the shared world always took this PC's turn first, and spot-check runs waiting for a second computer filled the queue so no new runs were made. Both fixed; the 3,100 runs finished in about three hours."
+  },
   {
    "date": "2026-11-28",
    "text": "The happiness scale is set once, when a world starts, and kept: before, it was refitted to the surveys every simulated year, which hid any real drift and squeezed every country toward the middle (49 of the 52 happiest countries showed below their surveys). Now it keeps the surveys' real spread, and any rise or fall on the map is the simulation's own."
@@ -518,6 +526,17 @@
    "what": "By 2040 in the live world, happiness had slid from 5.53 to 5.48 and stress had risen. Two causes were our own mistakes. A local conflict weighed on a whole country: India and China, a third of humanity, carried wartime stress for every person. Now a minor conflict touches about 3 million people's daily lives and a major one about 25 million, so in a small country that is everyone, in India a sliver. And prices settled by kind of government (7% for autocracies), so China drifted to 10% inflation and most countries sat above 4%, where rising prices add stress. Now each country starts from its own typical inflation (the median of 2014-2024: real data once, at the start), and from then on the level its prices settle at is the world's own, following its simulated inflation with about an eight-year memory. Nothing pulls it back to real figures. War also keeps prices up only as far as it reaches. Third, we added slow steady gains: healthy life expectancy rises every year, fastest where it's lowest, as it did before 2020. Then we went further: after the first month nothing is tied to real figures. Births start at each country's real rate and fall as its simulated income rises; how many people migrate, and where, comes from the simulation (the real total only set the scale once, and the diasporas build up from the world's own arrivals); a country's usual growth follows its own simulated growth. And a little more good news: more reforms, health campaigns and technology spreading. The world is no longer judged against real surveys after the start: it may get happier or sadder on its own.",
    "source": "Inflation: World Bank WDI (FP.CPI.TOTL.ZG), median 2014-2024. Health trend: WHO Global Health Estimates (world life expectancy +0.33 years a year, 2000-2019). Conflict sizes: UCDP; how many people each reaches is a rough first setting.",
    "why": "A flat world average is realistic (life ratings have barely moved worldwide in 15 years, the Easterlin paradox), but a slow slide caused by our own shortcuts isn't. Next: real conflict locations (UCDP GED) instead of a fixed reach."
+  },
+  {
+   "id": "ca_horde_tuning",
+   "name": "California tuning on the horde: a fresh search for the behaviour weights",
+   "what": "The horde ran the California simulation 3,100 times (600 broad tries, then 2,500 narrowing in on the best), each with about 400,000 simulated Californians, to see if a fresh search finds weights that match the counties better.",
+   "source": "Checked against county figures for mental distress and loneliness (CDC PLACES), aggravated assaults (California DOJ OpenJustice) and people moving out (Census). Weights chosen on half the counties, scored on the other half.",
+   "quick": {
+    "note": "Best candidates re-checked on fresh runs, two each, next to the current weights"
+   },
+   "status": "rejected",
+   "why": "The current weights held. On fresh runs they scored 0.71 on the counties used for choosing and 0.53 on counties never used; the fresh search's best reached 0.39 and 0.38. The search started from scratch rather than from the current weights, so it couldn't catch up with a tuning that was already refined. The current weights stay, now checked a second time. Next time the search starts from them. (The California weights themselves stay private.)"
   }
  ],
  "migration_baseline": {
@@ -760,7 +779,7 @@
  "weights": [
   {
    "title": "How a day goes: the behaviour weights",
-   "note": "Tuned in the California simulation (3,191 runs against county figures for distress, disconnection, people leaving and assaults; correlation 0.71 on the counties it was tuned on, 0.54 on counties it never saw), then used unchanged for every country. Each simulated person meets 2-5 people a day (more in crowded countries); each meeting goes kindly or rudely, with the chance of rudeness = logistic(sum of the terms below). Weights marked default weren't in the California tuning.",
+   "note": "Tuned in the California simulation (3,191 runs against county figures for distress, disconnection, people leaving and assaults; correlation 0.71 on the counties it was tuned on, 0.54 on counties it never saw; checked again on Nov 30, 2026 against a fresh 3,100-run search on the horde, and held at 0.71 and 0.53), then used unchanged for every country. Each simulated person meets 2-5 people a day (more in crowded countries); each meeting goes kindly or rudely, with the chance of rudeness = logistic(sum of the terms below). Weights marked default weren't in the California tuning.",
    "cols": [
     "Weight",
     "Value",
