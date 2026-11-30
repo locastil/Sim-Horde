@@ -111,8 +111,9 @@ export function texture(cloud) {
 // same winds, with more cloud where the real picture was cloudy. Nothing ever resets.
 const MAXW = 45;                                         // m/s the wind texture can hold
 const SIM = 5400;                                        // seconds of weather a second (an hour and a half: clouds visibly travel without being dragged into streaks)
-const LIFE = 4 * 24 * 3600;                              // weather-seconds for the made-up sky to replace a cloud (four days, about a minute):
-                                                         // the real clouds you load stay the real ones for a good while, travelling on the winds
+const LIFE = 20 * 24 * 3600;                             // weather-seconds for the made-up sky to replace a cloud (20 days, about five minutes):
+                                                         // the real clouds stay the real ones, travelling on the winds, instead of thinning
+                                                         // within a minute into the sparser made-up sky (which made a reload look better)
 const STEP_HZ = 8;                                       // the sky is carried forward 8 times a second, not every frame: each carry blurs a
                                                          // little, so fewer, bigger carries keep clouds crisp instead of dragging them into streaks
 
@@ -275,8 +276,8 @@ void main(){
   world.add(clouds);
   let gone = false, fade = 0, ready = false, time = 0, pull = 0, acc = 0;
   const made = [blank, usual, climo0];
-  const real = (cloudArr, first) => {                   // a real picture: the sky is pulled to it for a few seconds
-    const t = texture(cloudArr); made.push(t); stepMat.uniforms.real.value = t; pull = first ? 1 : 2.5;
+  const real = (cloudArr, first, soft = 2.5) => {        // a real picture: the sky is pulled to it (at once, or softly over a few seconds)
+    const t = texture(cloudArr); made.push(t); stepMat.uniforms.real.value = t; pull = first ? 1 : soft;
     if (first) { const c = climoTexture(cloudArr); made.push(c); stepMat.uniforms.climo.value = c; }
   };
   const loadWind = () => realWind().then((w) => {
@@ -284,6 +285,9 @@ void main(){
     made.push(w.tex); shared.wind.value = w.tex; shared.grid.value.set(w.lat0, w.lat1, w.nlon, w.nlat);
   }).catch(() => {});
   loadWind(); const windTimer = setInterval(loadWind, 30 * 60e3);   // a new hour's winds every half hour
+  // every hour, the newest satellite picture is blended in gently over about 20 seconds (nothing snaps), so the
+  // sky stays the real one however long the page is open
+  const skyTimer = cheap ? 0 : setInterval(() => build(() => {}, (fr) => { if (!gone && ready) real(fr[fr.length - 1], false, 20); }, false).catch(() => {}), 60 * 60e3);
   // the pictures are kept for half an hour, so changing the graphics quality doesn't download them again
   const fresh = memo && Date.now() - memo.at < 30 * 60e3;
   if (fresh && memo.still) { real(memo.still, true); if (memo.latest && !cheap) real(memo.latest, true); ready = true; }
@@ -323,7 +327,7 @@ void main(){
       clouds.visible = mat.uniforms.opacity.value > 0.01;
     },
     dispose() {
-      gone = true; clearInterval(windTimer); world.remove(clouds); clouds.geometry.dispose(); made.forEach((t) => t.dispose()); mat.dispose();
+      gone = true; clearInterval(windTimer); clearInterval(skyTimer); world.remove(clouds); clouds.geometry.dispose(); made.forEach((t) => t.dispose()); mat.dispose();
       pair.forEach((r) => r.dispose()); stepMat.dispose(); quad.geometry.dispose();
     },
   };
