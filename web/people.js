@@ -253,9 +253,12 @@ export function addPeople(world, tier, data) {
     // a few scattered cells, so the glow's strength depended on the texture's size: the smaller Low texture (used
     // while this device helps) glowed three to four times as bright as Epic's
     tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
-    glow = new THREE.Mesh(new THREE.SphereGeometry(1.0003, 256, 128),
+    // (1.0012: above the flat faces of every tier's globe, which are a little inside the true sphere. At 1.0003 the
+    //  finer globes' surface poked through the glow's own flat faces and hid much of it, so the same glow showed
+    //  three to four times as strong on Low, which is what helping switches to)
+    glow = new THREE.Mesh(new THREE.SphereGeometry(1.0012, 256, 128),
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
-    glow.userData.stamp = gridStamp;
+    glow.userData.stamp = gridStamp; glow.userData.glow = true;
     world.add(glow);
   }
 
