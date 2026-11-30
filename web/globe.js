@@ -392,7 +392,7 @@ export function mountGlobe(root, opts = {}) {
       const f = Math.max(0, Math.min(1, (alt() - 0.08) / 0.25));
       lineGroup.visible = f > 0.01; lineGroup.children.forEach((l) => (l.material.opacity = l.userData.op * f));
     }
-    if (spotGroup) spotGroup.children.forEach((m) => (m.material.opacity = 0.65 + 0.3 * Math.sin(now / 900 + m.userData.phase)));
+    if (spotGroup) spotGroup.children.forEach((m) => (m.material.opacity = 0.4 + 0.15 * Math.sin(now / 900 + m.userData.phase)));
     if (pieceGroup) { pulse += dt; pieceGroup.children.forEach((l) => (l.material.opacity = piece && piece.state === "done" ? Math.max(0, 1 - (pulse - piece.doneAt) * 0.8) : 0.55 + 0.4 * Math.sin(pulse * 3))); }
     lat = Math.max(-70, Math.min(75, lat));
     lon = ((((lon + 180) % 360) + 360) % 360) - 180;              // keep it in -180..180 as the globe spins
@@ -749,7 +749,7 @@ export function mountGlobe(root, opts = {}) {
       gr.addColorStop(0.58, "rgba(255,255,255,0.55)"); gr.addColorStop(1, "rgba(255,255,255,0)");
       g.fillStyle = gr; g.fillRect(0, 0, 64, 4); spotTex = new THREE.CanvasTexture(c);
     }
-    const group = new THREE.Group(), D = Math.PI / 180, R = 1.0008, Wd = 0.0045;
+    const group = new THREE.Group(), D = Math.PI / 180, R = 1.0008, Wd = 0.0022;
     const p3 = (lo, la) => { const phi = (lo + 180) * D, a = la * D, c = Math.cos(a); return new THREE.Vector3(-Math.cos(phi) * c * R, Math.sin(a) * R, Math.sin(phi) * c * R); };
     for (const k of lit) {
       const rings = (feats.find(([id]) => id === k) || [])[1]; if (!rings) continue;
@@ -773,7 +773,7 @@ export function mountGlobe(root, opts = {}) {
       g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
       const h = ns[k].happiness;
       const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: spotTex, color: new THREE.Color(h == null ? "rgb(240,240,240)" : happyColor(h)),
-        transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, opacity: 0.9 }));
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.5 }));   // normal blending: its own colour, never washing out to white
       m.renderOrder = 2; m.userData.phase = Math.random() * 6.28;
       group.add(m);
     }
