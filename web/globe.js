@@ -322,7 +322,7 @@ export function mountGlobe(root, opts = {}) {
     }
     earth = new THREE.Mesh(new THREE.SphereGeometry(1, T.seg, T.seg / 2), mat);
     world.add(earth);
-    addLines(T, myBuild);
+    addLines(T, myBuild); spotGroup = null; drawSpots();
     people = addPeople(world, tier, null); document.querySelectorAll(".city-names, .street-names").forEach((b) => (b.textContent = "")); local = addLocal(world, tier); refreshPeople(true);
     traffic = addTraffic(world, tier, tdata.globe && tdata.cities ? tdata : null);
     moon = MOON ? addMoon(scene, world, camera) : null; if (moon && tdata.globe) moon.setWorld(tdata.globe);
@@ -384,7 +384,7 @@ export function mountGlobe(root, opts = {}) {
       const f = Math.max(0, Math.min(1, (alt() - 0.08) / 0.25));
       lineGroup.visible = f > 0.01; lineGroup.children.forEach((l) => (l.material.opacity = l.userData.op * f));
     }
-    if (spotGroup) spotGroup.children.forEach((m) => (m.material.opacity = 0.55 + 0.3 * Math.sin(now / 900 + m.userData.phase)));
+    if (spotGroup) spotGroup.children.forEach((m) => (m.material.opacity = 0.65 + 0.3 * Math.sin(now / 900 + m.userData.phase)));
     if (pieceGroup) { pulse += dt; pieceGroup.children.forEach((l) => (l.material.opacity = piece && piece.state === "done" ? Math.max(0, 1 - (pulse - piece.doneAt) * 0.8) : 0.55 + 0.4 * Math.sin(pulse * 3))); }
     lat = Math.max(-70, Math.min(75, lat));
     lon = ((((lon + 180) % 360) + 360) % 360) - 180;              // keep it in -180..180 as the globe spins
@@ -598,7 +598,7 @@ export function mountGlobe(root, opts = {}) {
       }
       if (hit) {
         const flags = [hit.conflict ? conflictText(hit) : "", hit.protests ? "protests" : ""].filter(Boolean);
-        tip.innerHTML = `<b>${esc(hit.name)}</b> <i style="opacity:.6">simulated</i><br>${esc(hit.gov)}: ${esc(hit.ruling)} hold${/^the ruling|^the armed|^the opposition/.test(hit.ruling) ? "s" : ""} power<br>Happiness ${hit.happiness.toFixed(1)} / 10` + (hit.survey != null ? ` <span style="opacity:.6">(surveys: ${hit.survey.toFixed(1)})</span>` : "") + (flags.length ? `<br>${flags.join(", ")}` : "") + (hit.netmig != null ? `<br>Migration ${hit.netmig > 0 ? "+" : ""}${hit.netmig.toFixed(1)} per 1,000 a year` + (hit.netmig_real != null ? ` <span style="opacity:.6">(real: ${hit.netmig_real > 0 ? "+" : ""}${hit.netmig_real.toFixed(1)})</span>` : "") : "") + (hit.detail && hit.detail !== "Low" ? `<br><span style="opacity:.6">Simulated at ${esc(hit.detail)} detail</span>` : "") + (hit.spotlight ? `<br>In the spotlight: volunteers' devices are watching this country` : "") + (hit.mediation ? `<br>Mediators in talks, aid arriving` : hit.aid ? `<br>International aid arriving` : "") + (hit.debt != null && hit.debt > 0 ? `<br>Public debt ${hit.debt}% of GDP` + (hit.deficit > 0 ? `, deficit ${hit.deficit.toFixed(1)}%` : hit.deficit < 0 ? `, surplus ${(-hit.deficit).toFixed(1)}%` : "") + (hit.austerity ? " (spending cuts after a debt crisis)" : "") : "") + `<br><span style="opacity:.6">Zoom in, or double-click, to see its people and traffic</span>`;
+        tip.innerHTML = `<b>${esc(hit.name)}</b> <i style="opacity:.6">simulated</i><br>${esc(hit.gov)}: ${esc(hit.ruling)} hold${/^the ruling|^the armed|^the opposition/.test(hit.ruling) ? "s" : ""} power<br>Happiness ${hit.happiness.toFixed(1)} / 10` + (hit.survey != null ? ` <span style="opacity:.6">(surveys: ${hit.survey.toFixed(1)})</span>` : "") + (flags.length ? `<br>${flags.join(", ")}` : "") + (hit.netmig != null ? `<br>Migration ${hit.netmig > 0 ? "+" : ""}${hit.netmig.toFixed(1)} per 1,000 a year` + (hit.netmig_real != null ? ` <span style="opacity:.6">(real: ${hit.netmig_real > 0 ? "+" : ""}${hit.netmig_real.toFixed(1)})</span>` : "") : "") + (hit.detail && hit.detail !== "Low" ? `<br><span style="opacity:.6">Simulated at ${esc(hit.detail)} detail</span>` : "") + (hit.spotlight ? `<br>In the spotlight: volunteers' computing power is on this country this month` : "") + (hit.mediation ? `<br>Mediators in talks, aid arriving` : hit.aid ? `<br>International aid arriving` : "") + (hit.debt != null && hit.debt > 0 ? `<br>Public debt ${hit.debt}% of GDP` + (hit.deficit > 0 ? `, deficit ${hit.deficit.toFixed(1)}%` : hit.deficit < 0 ? `, surplus ${(-hit.deficit).toFixed(1)}%` : "") + (hit.austerity ? " (spending cuts after a debt crisis)" : "") : "") + `<br><span style="opacity:.6">Zoom in, or double-click, to see its people and traffic</span>`;
       } else if (Math.abs(la) < 80) { tip.hidden = true; return; }
       tip.style.left = e.clientX - r.left + "px"; tip.style.top = e.clientY - r.top + "px"; tip.hidden = false;
       return;
@@ -720,31 +720,55 @@ export function mountGlobe(root, opts = {}) {
 
   // ---- the spotlight: a soft beam over each country (rated 7.5 or below) that volunteers' devices are watching this month
   let spotGroup = null, spotTex = null;
-  function drawSpots() {
-    if (spotGroup) { world.remove(spotGroup); spotGroup.traverse((o) => o.geometry && o.geometry.dispose()); spotGroup = null; }
-    const ns = worldData && worldData.nations; if (!ns || !hoverFeats || !world) return;
+  // A country whose regions got volunteers' computing power this month glows along its border, in its own
+  // happiness colour (the same colours as the meter), pulsing slowly.
+  let spotBuild = 0;
+  async function drawSpots() {
+    const my = ++spotBuild;
+    if (spotGroup) { world && world.remove(spotGroup); spotGroup.traverse((o) => { o.geometry && o.geometry.dispose(); o.material && o.material.dispose(); }); spotGroup = null; }
+    const ns = worldData && worldData.nations; if (!ns || !world) return;
     const lit = Object.keys(ns).filter((k) => ns[k] && ns[k].spotlight);
     if (!lit.length) return;
-    if (!spotTex) {
-      const c = document.createElement("canvas"); c.width = 4; c.height = 128;
-      const g = c.getContext("2d"), gr = g.createLinearGradient(0, 128, 0, 0);
-      gr.addColorStop(0, "rgba(255,244,214,0.85)"); gr.addColorStop(0.35, "rgba(255,240,205,0.28)"); gr.addColorStop(1, "rgba(255,240,205,0)");
-      g.fillStyle = gr; g.fillRect(0, 0, 4, 128); spotTex = new THREE.CanvasTexture(c);
+    let feats = null;
+    try { feats = await loadLayer(tier === "low" ? "countries_low" : "countries"); } catch (e) { feats = hoverFeats; }
+    if (my !== spotBuild || !feats || !world) return;
+    if (!spotTex) {                                                // across the band: clear, bright line in the middle, clear
+      const c = document.createElement("canvas"); c.width = 64; c.height = 4;
+      const g = c.getContext("2d"), gr = g.createLinearGradient(0, 0, 64, 0);
+      gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(0.42, "rgba(255,255,255,0.55)"); gr.addColorStop(0.5, "rgba(255,255,255,1)");
+      gr.addColorStop(0.58, "rgba(255,255,255,0.55)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 4); spotTex = new THREE.CanvasTexture(c);
     }
-    spotGroup = new THREE.Group();
-    const H = 0.32, up = new THREE.Vector3(0, 1, 0);
+    const group = new THREE.Group(), D = Math.PI / 180, R = 1.0008, Wd = 0.0045;
+    const p3 = (lo, la) => { const phi = (lo + 180) * D, a = la * D, c = Math.cos(a); return new THREE.Vector3(-Math.cos(phi) * c * R, Math.sin(a) * R, Math.sin(phi) * c * R); };
     for (const k of lit) {
-      const ctr = centreOf([k]); if (!ctr) continue;
-      const geo = new THREE.CylinderGeometry(0.003, 0.028, H, 32, 1, true);
-      geo.translate(0, H / 2, 0);                                  // base at the surface, narrowing upward like a beam from above
-      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: spotTex, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-                                                                   blending: THREE.AdditiveBlending, opacity: 0.8 }));
-      const at = v3(ctr.lon, ctr.lat, 1.0);
-      m.position.copy(at); m.quaternion.setFromUnitVectors(up, at.clone().normalize());
-      m.userData.phase = Math.random() * 6.28;
-      spotGroup.add(m);
+      const rings = (feats.find(([id]) => id === k) || [])[1]; if (!rings) continue;
+      const pos = [], uv = [], idx = [];
+      for (const r of rings) {
+        const n = r.length / 2; if (n < 4) continue;
+        const pts = []; for (let i = 0; i < n; i++) pts.push(p3(r[2 * i], r[2 * i + 1]));
+        const base = pos.length / 3;
+        for (let i = 0; i < n; i++) {
+          const a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n], p = pts[i];
+          const side = new THREE.Vector3().subVectors(b, a).cross(p).normalize().multiplyScalar(Wd);
+          if (!isFinite(side.x)) side.set(0, 0, 0);
+          pos.push(p.x + side.x, p.y + side.y, p.z + side.z, p.x - side.x, p.y - side.y, p.z - side.z);
+          uv.push(0, 0, 1, 0);
+          const j = (i + 1) % n, A = base + 2 * i, B = base + 2 * j;
+          idx.push(A, A + 1, B, B, A + 1, B + 1);
+        }
+      }
+      if (!pos.length) continue;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+      const h = ns[k].happiness;
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: spotTex, color: new THREE.Color(h == null ? "rgb(240,240,240)" : happyColor(h)),
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, opacity: 0.9 }));
+      m.renderOrder = 2; m.userData.phase = Math.random() * 6.28;
+      group.add(m);
     }
-    world.add(spotGroup);
+    if (my !== spotBuild) return;
+    world.add(group); spotGroup = group;
   }
   function insideFlat(x, y, ring) {
     let c = false;
