@@ -164,7 +164,7 @@ async function paintBase(tier, W, H, world) {
   const sea = ctx.createLinearGradient(0, 0, 0, H);
   sea.addColorStop(0, "#0d1a2e"); sea.addColorStop(0.5, "#10233d"); sea.addColorStop(1, "#0d1a2e");
   ctx.fillStyle = sea; ctx.fillRect(0, 0, W, H);
-  const spec = T.spec ? document.createElement("canvas") : null;
+  const spec = null;                                     // no shine map: nothing is reflective
   let sctx = null;
   if (spec) { spec.width = W / 2; spec.height = H / 2; sctx = spec.getContext("2d"); sctx.fillStyle = "#fff"; sctx.fillRect(0, 0, W / 2, H / 2); sctx.fillStyle = "#000"; }
   const lw = W / 4096;
@@ -311,25 +311,10 @@ export function mountGlobe(root, opts = {}) {
 
     tex = new THREE.CanvasTexture(live); tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = T.spec ? renderer.capabilities.getMaxAnisotropy() : 1;
-    let mat;
-    if (T.light) {
-      // the oceans' shine is a small, faint glint: a wide, strong one spread a pale sheen over open water, so turning
-      // to the mostly-ocean southern half of the globe looked like a bright glow
-      mat = new THREE.MeshPhongMaterial({ map: tex, shininess: 70, specular: new THREE.Color(T.spec ? 0x0e1a2c : 0x05080c) });
-      if (painted.spec) { specTex = new THREE.CanvasTexture(painted.spec); mat.specularMap = specTex; }
-      // light from almost straight behind the viewer: the globe is evenly lit wherever you turn it, a little darker
-      // toward its edge for shape. (A sun up and to the left lit the top of the view about three times brighter than
-      // the bottom, so whatever you turned into the top half seemed to glow.)
-      scene.add(new THREE.AmbientLight(0xffffff, 2.65));   // one even light everywhere: no bright or dark side, wherever you turn
-    } else {
-      // Low still gets the same sunlight (a plain matte surface, no shine), so dropping to Low when the view gets
-      // heavy doesn't flash the globe bright and unshaded, then snap back when it climbs again
-      mat = new THREE.MeshLambertMaterial({ map: tex });
-      // light from almost straight behind the viewer: the globe is evenly lit wherever you turn it, a little darker
-      // toward its edge for shape. (A sun up and to the left lit the top of the view about three times brighter than
-      // the bottom, so whatever you turned into the top half seemed to glow.)
-      scene.add(new THREE.AmbientLight(0xffffff, 2.65));   // one even light everywhere: no bright or dark side, wherever you turn
-    }
+    // every tier lit the same way: a plain matte surface (no shine or reflection anywhere) under one even light,
+    // so no tier, and no direction you turn the globe, is brighter than another
+    const mat = new THREE.MeshLambertMaterial({ map: tex });
+    scene.add(new THREE.AmbientLight(0xffffff, 2.65));
     earth = new THREE.Mesh(new THREE.SphereGeometry(1, T.seg, T.seg / 2), mat);
     world.add(earth);
     addLines(T, myBuild); spotGroup = null; drawSpots();
@@ -339,7 +324,7 @@ export function mountGlobe(root, opts = {}) {
     if (weather) weather.dispose();                    // the old globe's sky (its timers stop with it)
     weather = weatherOn ? addWeather(world, cheapSky(), renderer) : null;
     drawPiece();
-    if (T.atmo) {
+    if (false) {                                       // no haze or rim glow on any tier (the same lighting everywhere)
       // (both glows take part in the log depth buffer, so the far side of the haze is hidden behind the planet and
       //  can't wash over it; without that, the haze from the back of the globe showed through as a bright veil)
       const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.07, T.seg / 2, T.seg / 4), atmoMat = new THREE.ShaderMaterial({
