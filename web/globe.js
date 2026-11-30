@@ -332,6 +332,7 @@ export function mountGlobe(root, opts = {}) {
     people = addPeople(world, tier, null); dotScale(); document.querySelectorAll(".city-names, .street-names").forEach((b) => (b.textContent = "")); local = addLocal(world, tier); refreshPeople(true);
     traffic = addTraffic(world, tier, tdata.globe && tdata.cities ? tdata : null);
     moon = MOON ? addMoon(scene, world, camera) : null; if (moon && tdata.globe) moon.setWorld(tdata.globe);
+    if (weather) weather.dispose();                    // the old globe's sky (its timers stop with it)
     weather = weatherOn ? addWeather(world, cheapSky(), renderer) : null;
     drawPiece();
     if (T.atmo) {
@@ -710,7 +711,7 @@ export function mountGlobe(root, opts = {}) {
   function setWeather(on) {
     weatherOn = !!on;
     if (weatherOn && !weather && world) weather = addWeather(world, cheapSky(), renderer);
-    if (!weatherOn && weather) { weather.dispose(); weather = null; }
+    if (weather) weather.setShown(weatherOn);          // off only hides them; the same sky comes back
   }
   if (wxBox) wxBox.addEventListener("change", () => setWeather(wxBox.checked));
 

@@ -309,7 +309,11 @@ void main(){
       cheap,
     ).then(() => show(null)).catch(() => { show(null); console.warn("The satellite clouds didn't load (NASA GIBS)."); });
   }
+  let shown = true;
   return {
+    // turning the clouds off only hides them: the sky keeps moving underneath, so turning them back on shows the
+    // same weather, carried on by the winds, not a fresh start from the saved satellite pictures
+    setShown(on) { shown = !!on; if (!shown) clouds.visible = false; },
     update(dt, alt) {
       if (!ready) return;
       acc += dt;
@@ -322,7 +326,7 @@ void main(){
         step(sdt * SIM, nudge, time);
       }
       mat.uniforms.cloud.value = pair[0].texture; mat.uniforms.time.value += dt;
-      fade = Math.min(1, fade + dt * 1.5);
+      fade = shown ? Math.min(1, fade + dt * 1.5) : 0;
       mat.uniforms.opacity.value = fade * Math.max(0, Math.min(1, (alt - 0.04) / 0.35));   // clouds part as you zoom down to the streets
       clouds.visible = mat.uniforms.opacity.value > 0.01;
     },
