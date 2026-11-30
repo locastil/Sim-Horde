@@ -41,9 +41,16 @@ function polarCloud(p, k) {
 }
 
 export async function build(onStill, onFrames, cheap) {
-  // still: VIIRS night, then day where night has nothing
+  // every picture is asked for at once (the polar ones and the newest geostationary ones), so the full sky is ready
+  // as soon as the slowest arrives, not one after another
+  const t0 = performance.now();
   const day = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
-  const pol = await Promise.all(POLAR.map((l) => pixels(l, day).catch(() => null)));
+  const end = new Date(Date.now() - 3 * 3600e3); end.setUTCMinutes(0, 0, 0);
+  const times = Array.from({ length: HOURS }, (_, h) => new Date(end - (HOURS - 1 - h) * 3600e3).toISOString().replace(".000", ""));
+  const polP = Promise.all(POLAR.map((l) => pixels(l, day).catch(() => null)));
+  const geoP = cheap ? null : times.map((t) => Promise.all(GEO.map(([l]) => pixels(l, t).catch(() => null))));
+  // still: VIIRS night, then day where night has nothing
+  const pol = await polP;
   const still = new Float32Array(W * H).fill(-1);
   for (const p of pol) {
     if (!p) continue;
@@ -51,31 +58,37 @@ export async function build(onStill, onFrames, cheap) {
   }
   onStill(still);
   if (cheap) return;                                     // phones keep to the one picture
-  // moving: the geostationary satellites, hourly, ending a few hours ago (their pictures take a while to arrive)
-  const end = new Date(Date.now() - 3 * 3600e3); end.setUTCMinutes(0, 0, 0);
-  const times = Array.from({ length: HOURS }, (_, h) => new Date(end - (HOURS - 1 - h) * 3600e3).toISOString().replace(".000", ""));
+  // the geostationary satellites' newest hour (their pictures take a few hours to arrive), each weighted by how
+  // squarely it sees the place, blending into the polar picture toward the edges of its view
+  const wt = GEO.map(([, slon]) => {                     // weights, computed once
+    const a = new Float32Array(W * H);
+    for (let j = 0; j < H; j++) {
+      const cl = Math.cos((90 - (j + 0.5) / H * 180) * Math.PI / 180);
+      for (let i = 0; i < W; i++) {
+        const ang = Math.acos(cl * Math.cos(((i + 0.5) / W * 360 - 180 - slon) * Math.PI / 180)) * 180 / Math.PI;
+        a[j * W + i] = Math.max(0, Math.min(1, (72 - ang) / 17));
+      }
+    }
+    return a;
+  });
   const frames = [];
-  for (const t of times) {
-    const got = await Promise.all(GEO.map(([l]) => pixels(l, t).catch(() => null)));
+  for (const p of geoP) {
+    const got = await p;
     if (got.every((g) => !g)) continue;
     const f = Float32Array.from(still);
-    for (let j = 0; j < H; j++) {
-      const lat = (90 - (j + 0.5) / H * 180) * Math.PI / 180;
-      for (let i = 0; i < W; i++) {
-        const lon = ((i + 0.5) / W * 360 - 180) * Math.PI / 180, n = j * W + i;
-        let sum = 0, wsum = 0;
-        got.forEach((g, s) => {
-          if (!g) return;
-          const v = geoCloud(g, n * 4); if (v < 0) return;
-          // how far from the point beneath the satellite: full weight within 55°, none by 72°, blending into the still
-          const ang = Math.acos(Math.cos(lat) * Math.cos(lon - GEO[s][1] * Math.PI / 180)) * 180 / Math.PI;
-          const w = Math.max(0, Math.min(1, (72 - ang) / 17)); sum += v * w; wsum += w;
-        });
-        if (wsum > 0) { const w = Math.min(1, wsum), base = Math.max(0, still[n]); f[n] = base * (1 - w) + (sum / wsum) * w; }
+    for (let n = 0; n < W * H; n++) {
+      let sum = 0, wsum = 0;
+      for (let s = 0; s < got.length; s++) {
+        const g = got[s]; if (!g) continue;
+        const w = wt[s][n]; if (w <= 0) continue;
+        const v = geoCloud(g, n * 4); if (v < 0) continue;
+        sum += v * w; wsum += w;
       }
+      if (wsum > 0) { const w = Math.min(1, wsum), base = Math.max(0, still[n]); f[n] = base * (1 - w) + (sum / wsum) * w; }
     }
     frames.push(f);
   }
+  console.info(`Satellite clouds: ${frames.length ? "polar and geostationary pictures" : "polar picture only"} ready in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
   if (frames.length) onFrames(frames);
 }
 
@@ -286,7 +299,7 @@ void main(){
       ready = true;
     };
     build(
-      (s) => { still = s; memo = { at: Date.now(), still: s }; if (cheap) show(null); else waitT = setTimeout(() => show(null), 30e3); },
+      (s) => { still = s; memo = { at: Date.now(), still: s }; if (cheap) show(null); else waitT = setTimeout(() => show(null), 45e3); },
       (fr) => { const latest = fr[fr.length - 1]; if (memo) memo.latest = latest;
                 if (ready) { if (!gone) real(latest, true); } else show(latest); },
       cheap,
