@@ -14,9 +14,9 @@ const MOON = !new URLSearchParams(location.search).has("nomoon");  // the moon i
 
 const TIERS = {
   low:    { label: "Low",    tex: 1024, seg: 40,  dpr: 1,    light: false, atmo: false, stars: 0,    spec: false, aa: false, layers: ["countries_low"], fps: 30 },
-  medium: { label: "Medium", tex: 2048, seg: 72,  dpr: 1.25, light: true,  atmo: true,  stars: 0,    spec: false, aa: true,  layers: ["countries"], fps: 60 },
-  high:   { label: "High",   tex: 4096, seg: 128, dpr: 1.5,  light: true,  atmo: true,  stars: 1800, spec: true,  aa: true,  layers: ["countries", "admin1"], fps: 60 },
-  epic:   { label: "Epic",   tex: 8192, seg: 192, dpr: 2,    light: true,  atmo: true,  stars: 4500, spec: true,  aa: true,  layers: ["countries", "admin1", "us_counties"], fps: 60 },
+  medium: { label: "Medium", tex: 2048, seg: 72,  dpr: 1.25, light: true,  atmo: true,  stars: 0,    spec: false, aa: true,  layers: ["countries"], lines: ["borders_hi", "coast_hi"], fps: 60 },
+  high:   { label: "High",   tex: 4096, seg: 128, dpr: 1.5,  light: true,  atmo: true,  stars: 1800, spec: true,  aa: true,  layers: ["countries", "admin1"], lines: ["borders_hi", "coast_hi", "admin1_lines"], fps: 60 },
+  epic:   { label: "Epic",   tex: 8192, seg: 192, dpr: 2,    light: true,  atmo: true,  stars: 4500, spec: true,  aa: true,  layers: ["countries", "admin1", "us_counties"], lines: ["borders_hi", "coast_hi", "admin1_lines"], fps: 60 },
 };
 const ORDER = ["low", "medium", "high", "epic"];
 const CA = { lon: -119.4, lat: 37.2, box: [-125, 32, -113.8, 42.4] };
@@ -179,11 +179,11 @@ async function paintBase(tier, W, H, world) {
         ctx.fillStyle = `hsl(${212 + v * 14}, ${16 + v * 8}%, ${L + v * 6}%)`;
         ctx.fill("evenodd");
         if (sctx) { sctx.beginPath(); for (const r of rings) drawRing(sctx, r, W / 2, H / 2); sctx.fill("evenodd"); }
-        { ctx.strokeStyle = "rgba(150,175,205,.55)"; ctx.lineWidth = Math.max(0.6, 1.1 * lw); ctx.stroke(); }
+        if (!T.lines) { ctx.strokeStyle = "rgba(150,175,205,.55)"; ctx.lineWidth = Math.max(0.6, 1.1 * lw); ctx.stroke(); }   // finer tiers draw sharp vector borders instead
       } else if (layer === "admin1") {
         const v = hash(name);
         ctx.fillStyle = `hsla(${210 + v * 20}, 22%, ${24 + v * 7}%, .55)`; ctx.fill("evenodd");
-        ctx.strokeStyle = "rgba(140,165,195,.28)"; ctx.lineWidth = Math.max(0.4, 0.7 * lw); ctx.stroke();
+        if (!T.lines) { ctx.strokeStyle = "rgba(140,165,195,.28)"; ctx.lineWidth = Math.max(0.4, 0.7 * lw); ctx.stroke(); }
       } else {
         ctx.strokeStyle = "rgba(140,165,195,.22)"; ctx.lineWidth = Math.max(0.3, 0.45 * lw); ctx.stroke();
       }
@@ -262,6 +262,31 @@ export function mountGlobe(root, opts = {}) {
     hud.querySelectorAll("button[data-q]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.q === mode)));
   }
 
+  // Borders and coastlines as sharp lines on the globe (Natural Earth 1:10m), not painted into the picture, so they
+  // stay crisp however close you zoom: country borders, coastlines and, on High and Epic, states and provinces.
+  let lineGroup = null;
+  const LINE_LOOK = { borders_hi: [0x9fb6d2, 0.75], coast_hi: [0x8aa6c8, 0.6], admin1_lines: [0x8ca5c3, 0.32] };
+  async function addLines(T, myBuild) {
+    lineGroup = null;
+    if (!T.lines) return;
+    const group = new THREE.Group(), D = Math.PI / 180, R = 1.0004;
+    for (const name of T.lines) {
+      let feats; try { feats = await loadLayer(name); } catch (e) { continue; }
+      if (myBuild !== built) return;
+      let n = 0; for (const [, segs] of feats) for (const f of segs) n += Math.max(0, f.length / 2 - 1);
+      const pos = new Float32Array(n * 6); let k = 0;
+      const put = (lo, la) => { const phi = (lo + 180) * D, a = la * D, c = Math.cos(a);
+        pos[k++] = -Math.cos(phi) * c * R; pos[k++] = Math.sin(a) * R; pos[k++] = Math.sin(phi) * c * R; };
+      for (const [, segs] of feats) for (const f of segs) for (let i = 2; i < f.length; i += 2) { put(f[i - 2], f[i - 1]); put(f[i], f[i + 1]); }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      const [color, op] = LINE_LOOK[name] || [0x9fb6d2, 0.5];
+      const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false }));
+      l.userData.op = op; l.renderOrder = 1; group.add(l);
+    }
+    if (myBuild !== built) return;
+    world.add(group); lineGroup = group;
+  }
+
   async function build() {
     const myBuild = ++built;
     const T = TIERS[tier];
@@ -297,6 +322,7 @@ export function mountGlobe(root, opts = {}) {
     }
     earth = new THREE.Mesh(new THREE.SphereGeometry(1, T.seg, T.seg / 2), mat);
     world.add(earth);
+    addLines(T, myBuild);
     people = addPeople(world, tier, null); document.querySelectorAll(".city-names, .street-names").forEach((b) => (b.textContent = "")); local = addLocal(world, tier); refreshPeople(true);
     traffic = addTraffic(world, tier, tdata.globe && tdata.cities ? tdata : null);
     moon = MOON ? addMoon(scene, world, camera) : null; if (moon && tdata.globe) moon.setWorld(tdata.globe);
@@ -353,6 +379,10 @@ export function mountGlobe(root, opts = {}) {
     } else if (!dragging) {
       const spin = reduceMotion || alt() < 0.6 ? 0 : 0.035;                 // the slow turn stops once you're close
       lon += vLon * dt * 60 * 0.12; if (alt() > 1.2) lat += (15 - lat) * 0.004 * dt * 60; vLon += (spin - vLon) * 0.04;
+    }
+    if (lineGroup) {                                   // fade out as the street map's own borders take over up close
+      const f = Math.max(0, Math.min(1, (alt() - 0.08) / 0.25));
+      lineGroup.visible = f > 0.01; lineGroup.children.forEach((l) => (l.material.opacity = l.userData.op * f));
     }
     if (spotGroup) spotGroup.children.forEach((m) => (m.material.opacity = 0.55 + 0.3 * Math.sin(now / 900 + m.userData.phase)));
     if (pieceGroup) { pulse += dt; pieceGroup.children.forEach((l) => (l.material.opacity = piece && piece.state === "done" ? Math.max(0, 1 - (pulse - piece.doneAt) * 0.8) : 0.55 + 0.4 * Math.sin(pulse * 3))); }
