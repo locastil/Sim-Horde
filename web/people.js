@@ -339,7 +339,17 @@ export function addPeople(world, tier, data) {
       geo.setAttribute("position", new THREE.BufferAttribute(P, 3));
       geo.setAttribute("color", new THREE.BufferAttribute(Cc, 3));
       geo.userData.base = Cc.slice(); geo.userData.flick = f;
-      const pt = new THREE.Points(geo, new THREE.PointsMaterial({ size: size * pxScale, sizeAttenuation: false, map: glowTexture(), vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false }));
+      const mat = new THREE.PointsMaterial({ size: size * pxScale, sizeAttenuation: false, map: glowTexture(), vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false });
+      // toward the edge of the globe the ground is seen side-on, so the same lights crowd into a thin strip and pile up
+      // into a bright glow along the rim (most visible at the bottom, where the rim is in view). Lights there shrink
+      // and fade as the surface turns away, the way real city lights thin out toward the horizon.
+      mat.onBeforeCompile = (sh) => {
+        sh.vertexShader = "varying float vFace;\n" + sh.vertexShader.replace("gl_PointSize = size;",
+          "vec4 wp = modelMatrix * vec4(position, 1.0); vFace = clamp(dot(normalize(wp.xyz), normalize(cameraPosition - wp.xyz)), 0.0, 1.0);\n  gl_PointSize = size * mix(0.35, 1.0, smoothstep(0.0, 0.6, vFace));");
+        sh.fragmentShader = "varying float vFace;\n" + sh.fragmentShader.replace("#include <color_fragment>",
+          "#include <color_fragment>\n  diffuseColor.a *= smoothstep(0.03, 0.4, vFace);");
+      };
+      const pt = new THREE.Points(geo, mat);
       pt.userData.size = size; group.add(pt); return pt;
     };
     pts = [layer(tpos, tcol, tbase, big ? 2.0 : 1.7), layer(pos, col, base, big ? 2.8 : 2.3)];
