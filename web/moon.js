@@ -163,6 +163,10 @@ export function addMoon(scene, world, camera) {
       moon.up.copy(vec(0, 90, 1)).applyQuaternion(q);   // its north follows the planet's
       moon.lookAt(0, 0, 0);                              // the same face always toward the Earth, as the real moon keeps
       moon.scale.setScalar(moon.position.distanceTo(camera.position) / Math.max(camera.position.length(), 1e-3));
+      // behind the planet, it's simply not drawn: seen through the globe it showed as a pale veil over the oceans
+      const cam = camera.position, toM = moon.position.clone().sub(cam), L = toM.length(), u = toM.clone().divideScalar(L);
+      const along = -cam.dot(u), closest = Math.sqrt(Math.max(0, cam.lengthSq() - along * along));
+      moon.visible = !(along > 0 && along < L && closest < 1 + SIZE * moon.scale.x * 0.5);
       sunDir.copy(vec(p.sun[0], p.sun[1], 1)).applyQuaternion(q).normalize();   // lit by the real sun, turned with the globe
     },
   };
