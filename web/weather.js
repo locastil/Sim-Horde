@@ -183,7 +183,7 @@ float made(vec2 uv){                                     // the cloud this place
   float n0 = fbm3(sph(uv - v * p0 * T) + 0.37 * floor(t / T), 10.0);
   float n1 = fbm3(sph(uv - v * p1 * T) + 0.61 * floor(t / T + 0.5), 10.0);
   float n = mix(n0, n1, abs(1.0 - 2.0 * p0)) / 0.75;
-  n += 0.22 * (fbm3(sph(uv) + vec3(0.0, 0.0, t * 2e-7), 50.0) - 0.5);    // small billows and gaps, not smooth sheets
+  n += 0.08 * (fbm3(sph(uv) + vec3(0.0, 0.0, t * 2e-7), 30.0) - 0.5);    // a little billowing, without punching holes
   float base = texture2D(climo, uv).r;                   // how cloudy this region's real sky was
   // where the wind turns like a low (anticlockwise north of the equator, clockwise south of it) air rises and
   // clouds gather in swirls and fronts; where it turns like a high, skies clear
@@ -259,13 +259,13 @@ export function addWeather(world, cheap, renderer) {
 void main(){
 #include <logdepthbuf_fragment>
   float a = texture2D(cloud, vUv).r;
-  // blemishes: fine noise eats into thin cloud (ragged edges, holes) and makes thick cloud lumpy, with grey
-  // shadowed pockets between the brighter tops; it drifts slowly so it never looks printed on
+  // texture: broad, soft noise roughens only the thin edges of cloud; thick cloud stays a smooth, solid body with a
+  // faint shading (the old fine noise punched small holes and grey pockets everywhere and looked spotty)
   vec3 P = sph(vUv) + vec3(time * 0.0007, 0.0, time * 0.0003);
-  float f = fbm3(P, 70.0), g = fbm3(P, 150.0);
-  float eat = (1.0 - a) * 0.75 + 0.12;
-  float b = clamp((a - eat * (1.0 - f * 1.25)) / max(0.05, 1.0 - eat * 0.6), 0.0, 1.0) * (0.86 + 0.2 * g);
-  float v = (196.0 + 56.0 * clamp(b * (0.6 + 0.6 * g), 0.0, 1.0)) / 255.0;
+  float f = fbm3(P, 28.0), g = fbm3(P, 80.0);
+  float eat = (1.0 - a) * 0.5 + 0.04;
+  float b = clamp((a - eat * (1.0 - f * 1.2)) / max(0.05, 1.0 - eat * 0.5), 0.0, 1.0);
+  float v = (206.0 + 48.0 * clamp(b * (0.9 + 0.12 * g), 0.0, 1.0)) / 255.0;
   float edge = 0.75 + 0.25 * clamp(normalize(vV).z, 0.0, 1.0);
   gl_FragColor = vec4(vec3(v, v, min(1.0, v + 0.02)) * edge, 0.94 * clamp(b, 0.0, 1.0) * opacity);
 }`,
