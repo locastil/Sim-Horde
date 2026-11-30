@@ -86,6 +86,11 @@ function countyHappy(lon, lat) {
 // ~4.6 km cell (2.5 arc-minutes; 10 on phones), so the lights show suburbs, sprawl and scattered homes as they are.
 // The close-up layer (local.js, osm.js) takes its density from the same grid, so zooming in splits the same glow.
 let GRID = null, gridP = null, gridStamp = 0, gridSmall = null;
+// only phones take the coarse grid: a coarse cell averages 16 fine ones, which lights up whole stretches of farmland
+// the fine grid leaves dark, so a computer on Low (as while it helps) glowed several times brighter than on Epic
+const PHONE = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 1100;
+// and on a phone the coarse grid's glow is turned down to match (measured: about 3.5 times Epic's from space)
+const SMALL_GLOW = 0.3;
 // small: the coarser grid (10 arc-minutes, for phones and Low). Once a finer tier asks for the full grid, it is
 // loaded and replaces the coarse one (before, whichever came first stayed for good, so a globe that started on Low
 // while this device helped kept the coarse grid at every tier).
@@ -242,7 +247,7 @@ export function addPeople(world, tier, data) {
       for (let x = 0; x < TW; x++) {
         const c = Math.floor((x * w) / TW), b = v[r * w + c], o = (y * TW + x) * 4;
         if (!b) { data[o] = data[o + 1] = data[o + 2] = data[o + 3] = 0; continue; }
-        const fi = fr + ((c / f) | 0), k = LUM[b], m = fwar[fi] ? 0.5 : 1;
+        const fi = fr + ((c / f) | 0), k = LUM[b] * (gridSmall ? SMALL_GLOW : 1), m = fwar[fi] ? 0.5 : 1;
         data[o] = 255 * Math.min(1, fcol[fi * 3] * k * m); data[o + 1] = 255 * Math.min(1, fcol[fi * 3 + 1] * k * m);
         data[o + 2] = 255 * Math.min(1, fcol[fi * 3 + 2] * k * m); data[o + 3] = 255;
       }
@@ -267,7 +272,7 @@ export function addPeople(world, tier, data) {
     last = d;
     if (!TOWNS) loadTowns().then(() => { if (TOWNS && last === d) setData(d); });
     if (!COUNTY) loadCounties().then((c) => { if (c && last === d) { setData(d); window.dispatchEvent(new Event("simhorde:counties")); } });
-    if (!GRID || (gridSmall && !(tier === "low" || tier === "medium"))) loadGrid(tier === "low" || tier === "medium").then((g) => { if (g && g === GRID && last === d) { setData(d); window.dispatchEvent(new Event("simhorde:grid")); } });
+    if (!GRID || (gridSmall && !PHONE)) loadGrid(PHONE).then((g) => { if (g && g === GRID && last === d) { setData(d); window.dispatchEvent(new Event("simhorde:grid")); } });
     clear();
     const { places, total } = townPlaces(d);
     if (!places.length) return;
