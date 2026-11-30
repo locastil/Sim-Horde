@@ -722,7 +722,7 @@ export function mountGlobe(root, opts = {}) {
   let spotGroup = null, spotTex = null;
   function drawSpots() {
     if (spotGroup) { world.remove(spotGroup); spotGroup.traverse((o) => o.geometry && o.geometry.dispose()); spotGroup = null; }
-    const ns = worldData && worldData.nations; if (!ns || !hoverFeats) return;
+    const ns = worldData && worldData.nations; if (!ns || !hoverFeats || !world) return;
     const lit = Object.keys(ns).filter((k) => ns[k] && ns[k].spotlight);
     if (!lit.length) return;
     if (!spotTex) {
