@@ -110,7 +110,9 @@ const cellPeople = (b) => (b ? Math.pow(10, b * GRID.L) - 1 : 0);
 let LUM = null;
 function lum() {
   LUM = new Float32Array(256);
-  for (let b = 1; b < 256; b++) { const n = cellPeople(b), t = Math.max(0, Math.min(1, (Math.log10(n + 1) - 1.3) / 3.7)); LUM[b] = n < 10 ? 0 : 0.03 + 0.97 * t * t; }
+  // cities shine and the countryside stays dark: in crowded farmland (most of China, India, Africa's Sahel) every cell
+  // has people, and a floor of light for each one washed whole countries in a solid glow
+  for (let b = 1; b < 256; b++) { const n = cellPeople(b), t = Math.max(0, Math.min(1, (Math.log10(n + 1) - 2.3) / 2.7)); LUM[b] = n < 200 ? 0 : Math.pow(t, 2.2); }
 }
 // people per km² at a point, from the grid (null until it's loaded)
 export function gridDensity(lon, lat) {
