@@ -379,9 +379,9 @@ export function mountGlobe(root, opts = {}) {
     if (!visible) return;
     const minGap = 1000 / fpsOf(tier) - 2;
     if (now - lastFrame < minGap) return;
-    const dt = Math.min(0.05, (now - (lastFrame || now)) / 1000); lastFrame = now;
+    const frameGap = (now - (lastFrame || now)) / 1000, dt = Math.min(0.05, frameGap); lastFrame = now;
     if (moon) moon.tick(now);
-    if (weather) weather.update(dt, alt());
+    if (weather) weather.update(Math.min(0.25, frameGap), alt());   // the sky keeps its pace even when the frame rate drops (helping)
     if (!dragging && focus && now < focus.until) {
       const dLon = ((focus.lon - lon + 540) % 360) - 180;
       lon += dLon * Math.min(1, dt * 1.6); lat += (focus.lat - lat) * Math.min(1, dt * 1.6); vLon = 0;

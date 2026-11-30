@@ -110,8 +110,8 @@ export function texture(cloud) {
 // sky this place would make up on its own: new cloud forming and old cloud thinning, in patterns that drift on the
 // same winds, with more cloud where the real picture was cloudy. Nothing ever resets.
 const MAXW = 45;                                         // m/s the wind texture can hold
-const SIM = 5400;                                        // seconds of weather a second (an hour and a half: clouds visibly travel without being dragged into streaks)
-const LIFE = 90 * 24 * 3600;                             // weather-seconds for the made-up sky to replace a cloud (90 days, about 25 minutes):
+const SIM = 10800;                                       // seconds of weather a second (three hours: clouds plainly travel on the winds, as in the video)
+const LIFE = 180 * 24 * 3600;                            // weather-seconds for the made-up sky to replace a cloud (180 days, still about 25 minutes):
                                                          // the real clouds stay the real ones, travelling on the winds, instead of thinning
                                                          // within a minute into the sparser made-up sky (which made a reload look better)
 const STEP_HZ = 8;                                       // the sky is carried forward 8 times a second, not every frame: each carry blurs a
