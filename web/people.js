@@ -249,7 +249,10 @@ export function addPeople(world, tier, data) {
     }
     if (glow) { glow.material.map.needsUpdate = true; return; }
     const tex = new THREE.DataTexture(data, TW, TH, THREE.RGBAFormat);
-    tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
+    // mipmaps: seen from space, each screen pixel takes the average of all the cells under it. Without them it took
+    // a few scattered cells, so the glow's strength depended on the texture's size: the smaller Low texture (used
+    // while this device helps) glowed three to four times as bright as Epic's
+    tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
     glow = new THREE.Mesh(new THREE.SphereGeometry(1.0003, 256, 128),
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
     glow.userData.stamp = gridStamp;
