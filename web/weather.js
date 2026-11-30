@@ -274,11 +274,24 @@ void main(){
   // the pictures are kept for half an hour, so changing the graphics quality doesn't download them again
   const fresh = memo && Date.now() - memo.at < 30 * 60e3;
   if (fresh && memo.still) { real(memo.still, true); if (memo.latest && !cheap) real(memo.latest, true); ready = true; }
-  else build(
-    (still) => { memo = { at: Date.now(), still }; if (gone) return; real(still, true); ready = true; },
-    (fr) => { if (memo) memo.latest = fr[fr.length - 1]; if (gone) return; real(fr[fr.length - 1], true); },   // the newest real sky: taken as it is
-    cheap,
-  ).catch(() => console.warn("The satellite clouds didn't load (NASA GIBS)."));
+  else {
+    // a fresh load starts exactly the way a reload of saved pictures does: yesterday's polar picture and the newest
+    // geostationary one applied together, before anything is shown. (Showing yesterday's picture alone first let the
+    // made-up sky run for a minute or more before the newest picture came in, so a fresh page looked worse.)
+    let still = null, waitT = 0;
+    const show = (latest) => {
+      if (gone || ready || !still) return;
+      clearTimeout(waitT);
+      real(still, true); if (latest) real(latest, true);
+      ready = true;
+    };
+    build(
+      (s) => { still = s; memo = { at: Date.now(), still: s }; if (cheap) show(null); else waitT = setTimeout(() => show(null), 30e3); },
+      (fr) => { const latest = fr[fr.length - 1]; if (memo) memo.latest = latest;
+                if (ready) { if (!gone) real(latest, true); } else show(latest); },
+      cheap,
+    ).then(() => show(null)).catch(() => { show(null); console.warn("The satellite clouds didn't load (NASA GIBS)."); });
+  }
   return {
     update(dt, alt) {
       if (!ready) return;
