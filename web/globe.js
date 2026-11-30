@@ -329,7 +329,7 @@ export function mountGlobe(root, opts = {}) {
     earth = new THREE.Mesh(new THREE.SphereGeometry(1, T.seg, T.seg / 2), mat);
     world.add(earth);
     addLines(T, myBuild); spotGroup = null; drawSpots();
-    people = addPeople(world, tier, null); document.querySelectorAll(".city-names, .street-names").forEach((b) => (b.textContent = "")); local = addLocal(world, tier); refreshPeople(true);
+    people = addPeople(world, tier, null); dotScale(); document.querySelectorAll(".city-names, .street-names").forEach((b) => (b.textContent = "")); local = addLocal(world, tier); refreshPeople(true);
     traffic = addTraffic(world, tier, tdata.globe && tdata.cities ? tdata : null);
     moon = MOON ? addMoon(scene, world, camera) : null; if (moon && tdata.globe) moon.setWorld(tdata.globe);
     weather = weatherOn ? addWeather(world, cheapSky(), renderer) : null;
@@ -439,7 +439,9 @@ export function mountGlobe(root, opts = {}) {
     }
   }
 
-  function setPR() { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, TIERS[tier].dpr) * dprScale); resize(); }
+  // the city-light dots keep the same size on screen at any resolution (sized for 1.5 drawing pixels per screen pixel)
+  const dotScale = () => { if (people && people.setPixelScale && renderer) people.setPixelScale(renderer.getPixelRatio() / 1.5); };
+  function setPR() { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, TIERS[tier].dpr) * dprScale); resize(); dotScale(); }
   function stepDown(msg) {
     if (dprScale > 0.75) { dprScale = 0.75; setPR(); return; }
     if (tier === "low") return;

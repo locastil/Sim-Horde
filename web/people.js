@@ -200,6 +200,7 @@ export function townPlaces(d) {
 }
 
 export function addPeople(world, tier, data) {
+  let pxScale = 1;                                   // see setPixelScale
   const group = new THREE.Group();
   world.add(group);
   let pts = null, t = 0;
@@ -338,8 +339,8 @@ export function addPeople(world, tier, data) {
       geo.setAttribute("position", new THREE.BufferAttribute(P, 3));
       geo.setAttribute("color", new THREE.BufferAttribute(Cc, 3));
       geo.userData.base = Cc.slice(); geo.userData.flick = f;
-      const pt = new THREE.Points(geo, new THREE.PointsMaterial({ size, sizeAttenuation: false, map: glowTexture(), vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false }));
-      group.add(pt); return pt;
+      const pt = new THREE.Points(geo, new THREE.PointsMaterial({ size: size * pxScale, sizeAttenuation: false, map: glowTexture(), vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false }));
+      pt.userData.size = size; group.add(pt); return pt;
     };
     pts = [layer(tpos, tcol, tbase, big ? 2.0 : 1.7), layer(pos, col, base, big ? 2.8 : 2.3)];
   }
@@ -368,6 +369,13 @@ export function addPeople(world, tier, data) {
     setFade: (f, alt) => {
       group.visible = f > 0.01; for (const o of group.children) o.material.opacity = 0.95 * f;
       if (glow) { const g = Math.min(0.6, Math.max(f, 0.6 * Math.max(0, Math.min(1, ((alt == null ? 1 : alt) - 0.006) / 0.03)))); glow.visible = g > 0.01; glow.material.opacity = 0.95 * g; }
+    },
+    // a dot's size is in the drawing's own pixels: when the globe draws at a lower resolution (while this device
+    // helps simulate, or on a slow frame) the same dots would cover four times the screen and merge into one bright
+    // blanket. Scaling with the resolution keeps each dot the same size on screen.
+    setPixelScale(k) {
+      if (Math.abs(k - pxScale) < 0.01) return;
+      pxScale = k; for (const o of group.children) if (o.userData.size) o.material.size = o.userData.size * k;
     },
     setData, update,
     dispose: () => { clear(); world.remove(group); if (glow) { world.remove(glow); glow.geometry.dispose(); glow.material.map.dispose(); glow.material.dispose(); glow = null; } },
