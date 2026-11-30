@@ -174,7 +174,7 @@ async function paintBase(tier, W, H, world) {
       ctx.beginPath(); for (const r of rings) drawRing(ctx, r, W, H);
       if (layer.startsWith("countries")) {
         const v = hash(name);
-        const L = tier === "low" ? 30 : 21;
+        const L = 21;                     // the same land on every tier (Low's lighter land made the whole globe brighter while helping)
         // dark land, so the city lights (coloured by happiness) carry where people live and how they feel
         ctx.fillStyle = `hsl(${212 + v * 14}, ${16 + v * 8}%, ${L + v * 6}%)`;
         ctx.fill("evenodd");

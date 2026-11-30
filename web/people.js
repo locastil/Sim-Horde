@@ -91,6 +91,10 @@ let GRID = null, gridP = null, gridStamp = 0, gridSmall = null;
 const PHONE = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 1100;
 // and on a phone the coarse grid's glow is turned down to match (measured: about 3.5 times Epic's from space)
 const SMALL_GLOW = 0.3;
+// On Epic the many lights sit over the glow and cover most of it; Low and Medium draw far fewer lights, so the same
+// glow showed through two to three times as strong (measured), and Low (as while this device helps) looked lit up.
+// The glow is turned down on those tiers so every tier looks the same from space.
+const TIER_GLOW = { low: 0.38, medium: 0.55, high: 1, epic: 1 };
 // small: the coarser grid (10 arc-minutes, for phones and Low). Once a finer tier asks for the full grid, it is
 // loaded and replaces the coarse one (before, whichever came first stayed for good, so a globe that started on Low
 // while this device helped kept the coarse grid at every tier).
@@ -247,7 +251,7 @@ export function addPeople(world, tier, data) {
       for (let x = 0; x < TW; x++) {
         const c = Math.floor((x * w) / TW), b = v[r * w + c], o = (y * TW + x) * 4;
         if (!b) { data[o] = data[o + 1] = data[o + 2] = data[o + 3] = 0; continue; }
-        const fi = fr + ((c / f) | 0), k = LUM[b] * (gridSmall ? SMALL_GLOW : 1), m = fwar[fi] ? 0.5 : 1;
+        const fi = fr + ((c / f) | 0), k = LUM[b] * (gridSmall ? SMALL_GLOW : 1) * (TIER_GLOW[tier] || 1), m = fwar[fi] ? 0.5 : 1;
         data[o] = 255 * Math.min(1, fcol[fi * 3] * k * m); data[o + 1] = 255 * Math.min(1, fcol[fi * 3 + 1] * k * m);
         data[o + 2] = 255 * Math.min(1, fcol[fi * 3 + 2] * k * m); data[o + 3] = 255;
       }
