@@ -309,7 +309,9 @@ export function mountGlobe(root, opts = {}) {
     tex.anisotropy = T.spec ? renderer.capabilities.getMaxAnisotropy() : 1;
     let mat;
     if (T.light) {
-      mat = new THREE.MeshPhongMaterial({ map: tex, shininess: 22, specular: new THREE.Color(T.spec ? 0x1c3354 : 0x0c121b) });
+      // the oceans' shine is a small, faint glint: a wide, strong one spread a pale sheen over open water, so turning
+      // to the mostly-ocean southern half of the globe looked like a bright glow
+      mat = new THREE.MeshPhongMaterial({ map: tex, shininess: 70, specular: new THREE.Color(T.spec ? 0x0e1a2c : 0x05080c) });
       if (painted.spec) { specTex = new THREE.CanvasTexture(painted.spec); mat.specularMap = specTex; }
       // light from almost straight behind the viewer: the globe is evenly lit wherever you turn it, a little darker
       // toward its edge for shape. (A sun up and to the left lit the top of the view about three times brighter than
