@@ -316,8 +316,8 @@ export function mountGlobe(root, opts = {}) {
       // light from almost straight behind the viewer: the globe is evenly lit wherever you turn it, a little darker
       // toward its edge for shape. (A sun up and to the left lit the top of the view about three times brighter than
       // the bottom, so whatever you turned into the top half seemed to glow.)
-      scene.add(new THREE.AmbientLight(0xffffff, 1.9));
-      const sun = new THREE.DirectionalLight(0xffffff, 0.9); sun.position.set(-0.6, 0.6, 4); scene.add(sun);
+      scene.add(new THREE.AmbientLight(0xffffff, 2.35));
+      const sun = new THREE.DirectionalLight(0xffffff, 0.4); sun.position.set(-0.6, 0.6, 4); scene.add(sun);
     } else {
       // Low still gets the same sunlight (a plain matte surface, no shine), so dropping to Low when the view gets
       // heavy doesn't flash the globe bright and unshaded, then snap back when it climbs again
@@ -325,8 +325,8 @@ export function mountGlobe(root, opts = {}) {
       // light from almost straight behind the viewer: the globe is evenly lit wherever you turn it, a little darker
       // toward its edge for shape. (A sun up and to the left lit the top of the view about three times brighter than
       // the bottom, so whatever you turned into the top half seemed to glow.)
-      scene.add(new THREE.AmbientLight(0xffffff, 1.9));
-      const sun = new THREE.DirectionalLight(0xffffff, 0.9); sun.position.set(-0.6, 0.6, 4); scene.add(sun);
+      scene.add(new THREE.AmbientLight(0xffffff, 2.35));
+      const sun = new THREE.DirectionalLight(0xffffff, 0.4); sun.position.set(-0.6, 0.6, 4); scene.add(sun);
     }
     earth = new THREE.Mesh(new THREE.SphereGeometry(1, T.seg, T.seg / 2), mat);
     world.add(earth);
