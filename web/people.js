@@ -62,17 +62,22 @@ let TOWNS = null, townsP = null;
 // the United States county by county, when the finer levels have run it: each county's simulated happiness, and
 // its centre, so a US town takes the colour of its nearest county (/api/v1/us_counties)
 let COUNTY = null, countyP = null, countyStamp = 0;
-export function loadCounties() {
-  if (!countyP) countyP = fetch("/api/v1/us_counties").then((r) => r.json()).then((j) => {
-    if (!j || !j.pts || !j.pts.length) return null;
+// fetched again whenever the world moves to a new month (before, they were fetched once per page, so after a fresh
+// start the US kept the old world's county colours while its number was the new one)
+let countyFor = null;
+const monthOf = (s) => { const t = Date.parse("1 " + s); return isFinite(t) ? t : null; };
+export function loadCounties(force) {
+  if (force) countyP = null;
+  if (!countyP) countyP = fetch("/api/v1/us_counties", { cache: "no-store" }).then((r) => r.json()).then((j) => {
+    if (!j || !j.pts || !j.pts.length) { COUNTY = null; return null; }
     const grid = new Map();
     for (const [f, la, lo, h] of j.pts) { const k = Math.floor(lo) + ":" + Math.floor(la); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([lo, la, h]); }
-    COUNTY = { grid, level: j.level }; countyStamp++; return COUNTY;
+    COUNTY = { grid, level: j.level, date: j.date }; countyStamp++; return COUNTY;
   }).catch(() => null);
   return countyP;
 }
 function countyHappy(lon, lat) {
-  if (!COUNTY) return null;
+  if (!COUNTY || COUNTY.stale) return null;
   let best = null, bd = 1e9;
   for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++)
     for (const [lo, la, h] of COUNTY.grid.get((Math.floor(lon) + dx) + ":" + (Math.floor(lat) + dy)) || []) {
@@ -275,7 +280,13 @@ export function addPeople(world, tier, data) {
   function setData(d) {
     last = d;
     if (!TOWNS) loadTowns().then(() => { if (TOWNS && last === d) setData(d); });
-    if (!COUNTY) loadCounties().then((c) => { if (c && last === d) { setData(d); window.dispatchEvent(new Event("simhorde:counties")); } });
+    if (!COUNTY || (d.date && COUNTY.date !== d.date && countyFor !== d.date)) {
+      countyFor = d.date;
+      loadCounties(!!COUNTY).then((c) => { if (c && last === d) { setData(d); window.dispatchEvent(new Event("simhorde:counties")); } });
+    }
+    // counties from a later month than the world's are left over from an earlier world (before a fresh start):
+    // the US then takes its national colour until the counties have run in this one
+    if (COUNTY) { const cm = monthOf(COUNTY.date), wm = monthOf(d.date); COUNTY.stale = cm != null && wm != null && cm > wm; }
     if (!GRID || (gridSmall && !PHONE)) loadGrid(PHONE).then((g) => { if (g && g === GRID && last === d) { setData(d); window.dispatchEvent(new Event("simhorde:grid")); } });
     clear();
     const { places, total } = townPlaces(d);
