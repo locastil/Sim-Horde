@@ -344,10 +344,14 @@ export function addPeople(world, tier, data) {
       // into a bright glow along the rim (most visible at the bottom, where the rim is in view). Lights there shrink
       // and fade as the surface turns away, the way real city lights thin out toward the horizon.
       mat.onBeforeCompile = (sh) => {
-        sh.vertexShader = "varying float vFace;\n" + sh.vertexShader.replace("gl_PointSize = size;",
-          "vec4 wp = modelMatrix * vec4(position, 1.0); vFace = clamp(dot(normalize(wp.xyz), normalize(cameraPosition - wp.xyz)), 0.0, 1.0);\n  gl_PointSize = size * mix(0.35, 1.0, smoothstep(0.0, 0.6, vFace));");
-        sh.fragmentShader = "varying float vFace;\n" + sh.fragmentShader.replace("#include <color_fragment>",
-          "#include <color_fragment>\n  diffuseColor.a *= smoothstep(0.03, 0.4, vFace);");
+        // A light can't be drawn smaller than one pixel: at a low resolution (Low while helping, about 0.75 of a pixel
+        // per light) every light was rounded up to a whole, solid pixel at full brightness, so the globe lit up, most of
+        // all toward the edge where lights shrink. Below 2.5 pixels a light is drawn at 2.5 and dimmed by the area it
+        // was meant to cover, so the glow keeps the same brightness at any resolution.
+        sh.vertexShader = "varying float vFace; varying float vDim;\n" + sh.vertexShader.replace("gl_PointSize = size;",
+          "vec4 wp = modelMatrix * vec4(position, 1.0); vFace = clamp(dot(normalize(wp.xyz), normalize(cameraPosition - wp.xyz)), 0.0, 1.0);\n  float want = size * mix(0.35, 1.0, smoothstep(0.0, 0.6, vFace)), drawn = max(want, 2.5);\n  vDim = (want * want) / (drawn * drawn);\n  gl_PointSize = drawn;");
+        sh.fragmentShader = "varying float vFace; varying float vDim;\n" + sh.fragmentShader.replace("#include <color_fragment>",
+          "#include <color_fragment>\n  diffuseColor.a *= smoothstep(0.03, 0.4, vFace) * vDim;");
       };
       const pt = new THREE.Points(geo, mat);
       pt.userData.size = size; group.add(pt); return pt;
