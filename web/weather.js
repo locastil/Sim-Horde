@@ -314,6 +314,12 @@ void main(){
     // turning the clouds off only hides them: the sky keeps moving underneath, so turning them back on shows the
     // same weather, carried on by the winds, not a fresh start from the saved satellite pictures
     setShown(on) { shown = !!on; if (!shown) clouds.visible = false; },
+    // for checking that the sky moves: weather-seconds so far, and one row of cloud at a latitude
+    peek(lat = 40) {
+      const y = Math.round((lat + 90) / 180 * (CH - 1)), row = new Float32Array(CW * 4);
+      renderer.readRenderTargetPixels(pair[0], 0, y, CW, 1, row);
+      return { time, ready, pull, row: Array.from({ length: CW }, (_, i) => row[i * 4]) };
+    },
     update(dt, alt) {
       if (!ready) return;
       acc += dt;
