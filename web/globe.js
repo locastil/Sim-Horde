@@ -287,6 +287,10 @@ export function mountGlobe(root, opts = {}) {
     world.add(group); lineGroup = group;
   }
 
+  // the haze is never drawn where the planet stands in front of it: the line of sight is tested against the globe
+  // itself, not only the depth buffer. (While this device helped, the haze from the far side of the globe came
+  // through the planet on some cards as a pale blue veil over the whole Earth.)
+  const BEHIND = "{ vec3 rd = normalize(p); float b = dot(rd, C), h = b * b - dot(C, C) + 1.0; if (h > 0.0 && b - sqrt(h) > 0.0 && b - sqrt(h) < length(p) - 0.0005) discard; }\n";
   async function build() {
     const myBuild = ++built;
     const T = TIERS[tier];
@@ -341,14 +345,14 @@ export function mountGlobe(root, opts = {}) {
       const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.07, T.seg / 2, T.seg / 4), atmoMat = new THREE.ShaderMaterial({
         side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
         uniforms: { k: { value: tier === "epic" ? 0.3 : 0.24 } },
-        vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec3 n; varying vec3 p; void main(){ n = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.0); p = mv.xyz; gl_Position = projectionMatrix*mv;\n#include <logdepthbuf_vertex>\n}",
-        fragmentShader: "#include <logdepthbuf_pars_fragment>\nuniform float k; varying vec3 n; varying vec3 p; void main(){\n#include <logdepthbuf_fragment>\nfloat f = pow(clamp(0.62 - dot(n, vec3(0.0, 0.0, 1.0)), 0.0, 1.0), 2.4); gl_FragColor = vec4(0.32, 0.56, 1.0, 1.0) * f * k; }",
+        vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec3 n; varying vec3 p; varying vec3 C; void main(){ n = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.0); p = mv.xyz; C = (viewMatrix*vec4(0.0,0.0,0.0,1.0)).xyz; gl_Position = projectionMatrix*mv;\n#include <logdepthbuf_vertex>\n}",
+        fragmentShader: "#include <logdepthbuf_pars_fragment>\nuniform float k; varying vec3 n; varying vec3 p; varying vec3 C; void main(){\n#include <logdepthbuf_fragment>\n" + BEHIND + "float f = pow(clamp(0.62 - dot(n, vec3(0.0, 0.0, 1.0)), 0.0, 1.0), 2.4); gl_FragColor = vec4(0.32, 0.56, 1.0, 1.0) * f * k; }",
       }));
       scene.add(atmo);
       const rim = new THREE.Mesh(new THREE.SphereGeometry(1.003, T.seg, T.seg / 2), new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-        vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec3 n; varying vec3 p; void main(){ n = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.0); p = mv.xyz; gl_Position = projectionMatrix*mv;\n#include <logdepthbuf_vertex>\n}",
-        fragmentShader: "#include <logdepthbuf_pars_fragment>\nvarying vec3 n; varying vec3 p; void main(){\n#include <logdepthbuf_fragment>\nfloat f = pow(1.0 - abs(dot(n, normalize(-p))), 2.6); gl_FragColor = vec4(0.45, 0.68, 1.0, 1.0) * f * 0.2; }",
+        vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec3 n; varying vec3 p; varying vec3 C; void main(){ n = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.0); p = mv.xyz; C = (viewMatrix*vec4(0.0,0.0,0.0,1.0)).xyz; gl_Position = projectionMatrix*mv;\n#include <logdepthbuf_vertex>\n}",
+        fragmentShader: "#include <logdepthbuf_pars_fragment>\nvarying vec3 n; varying vec3 p; varying vec3 C; void main(){\n#include <logdepthbuf_fragment>\n" + BEHIND + "float f = pow(1.0 - abs(dot(n, normalize(-p))), 2.6); gl_FragColor = vec4(0.45, 0.68, 1.0, 1.0) * f * 0.2; }",
       }));
       scene.add(rim);
     }
