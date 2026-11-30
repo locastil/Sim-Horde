@@ -85,9 +85,19 @@ function countyHappy(lon, lat) {
 // where people actually live: the GHS-POP population grid (European Commission JRC, CC BY 4.0), people per
 // ~4.6 km cell (2.5 arc-minutes; 10 on phones), so the lights show suburbs, sprawl and scattered homes as they are.
 // The close-up layer (local.js, osm.js) takes its density from the same grid, so zooming in splits the same glow.
-let GRID = null, gridP = null, gridStamp = 0;
+let GRID = null, gridP = null, gridStamp = 0, gridSmall = null;
+// small: the coarser grid (10 arc-minutes, for phones and Low). Once a finer tier asks for the full grid, it is
+// loaded and replaces the coarse one (before, whichever came first stayed for good, so a globe that started on Low
+// while this device helped kept the coarse grid at every tier).
 export function loadGrid(small) {
-  if (!gridP) gridP = (async () => {
+  if (gridP && (small || gridSmall === false)) return gridP;
+  if (gridP && gridSmall === true && !small) { const prev = gridP; gridP = fetchGrid(false).then((g) => g || prev); return gridP; }
+  gridP = fetchGrid(small);
+  return gridP;
+}
+function fetchGrid(small) {
+  gridSmall = !!small;
+  return (async () => {
     try {
       const test = /[?&]popgrid=test\b/.test(location.search) ? "_test" : "";        // a stand-in grid, for checking the drawing only
       const meta = await fetch(`/geo/popgrid${test}.json`).then((r) => (r.ok ? r.json() : null));
@@ -98,11 +108,13 @@ export function loadGrid(small) {
       const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0);
       const rgba = x.getImageData(0, 0, m.w, m.h).data, v = new Uint8Array(m.w * m.h);
       for (let i = 0; i < v.length; i++) v[i] = rgba[i * 4];
-      GRID = { w: m.w, h: m.h, cd: m.cell_deg, v, L: Math.log10(1 + m.max_people) / 255 }; gridStamp++;
+      // area: how many fine (2.5 arc-minute) cells one cell of this grid covers, so brightness goes by how crowded a
+      // place is, not by how big the cell is (a coarse cell holds 16 times the people and lit whole regions up)
+      GRID = { w: m.w, h: m.h, cd: m.cell_deg, v, L: Math.log10(1 + m.max_people) / 255, area: Math.pow(m.cell_deg / (2.5 / 60), 2) }; gridStamp++;
+      LUM = null;
       return GRID;
     } catch (e) { return null; }
   })();
-  return gridP;
 }
 const cellPeople = (b) => (b ? Math.pow(10, b * GRID.L) - 1 : 0);
 // how bright a cell glows by how many live in it: a few scattered homes are a faint haze, a farm town a clear
@@ -112,7 +124,7 @@ function lum() {
   LUM = new Float32Array(256);
   // cities shine and the countryside stays dark: in crowded farmland (most of China, India, Africa's Sahel) every cell
   // has people, and a floor of light for each one washed whole countries in a solid glow
-  for (let b = 1; b < 256; b++) { const n = cellPeople(b), t = Math.max(0, Math.min(1, (Math.log10(n + 1) - 2.3) / 2.7)); LUM[b] = n < 200 ? 0 : Math.pow(t, 2.2); }
+  for (let b = 1; b < 256; b++) { const n = cellPeople(b) / (GRID.area || 1), t = Math.max(0, Math.min(1, (Math.log10(n + 1) - 2.3) / 2.7)); LUM[b] = n < 200 ? 0 : Math.pow(t, 2.2); }
 }
 // people per km² at a point, from the grid (null until it's loaded)
 export function gridDensity(lon, lat) {
@@ -217,6 +229,9 @@ export function addPeople(world, tier, data) {
   let glow = null, glowAt = 0;
   function paintGlow(fcol, fwar, f, fw) {
     const now = performance.now();
+    if (glow && glow.userData.stamp !== gridStamp) {         // a finer grid came in: start the glow afresh at its size
+      world.remove(glow); glow.geometry.dispose(); glow.material.map.dispose(); glow.material.dispose(); glow = null;
+    }
     if (glow && now - glowAt < 20000 && !(last && last.instant)) return;   // a scenario playing back repaints every month
     glowAt = now;
     if (!LUM) lum();
@@ -237,6 +252,7 @@ export function addPeople(world, tier, data) {
     tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
     glow = new THREE.Mesh(new THREE.SphereGeometry(1.0003, 256, 128),
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.userData.stamp = gridStamp;
     world.add(glow);
   }
 
@@ -245,7 +261,7 @@ export function addPeople(world, tier, data) {
     last = d;
     if (!TOWNS) loadTowns().then(() => { if (TOWNS && last === d) setData(d); });
     if (!COUNTY) loadCounties().then((c) => { if (c && last === d) { setData(d); window.dispatchEvent(new Event("simhorde:counties")); } });
-    if (!GRID) loadGrid(tier === "low" || tier === "medium").then((g) => { if (g && last === d) { setData(d); window.dispatchEvent(new Event("simhorde:grid")); } });
+    if (!GRID || (gridSmall && !(tier === "low" || tier === "medium"))) loadGrid(tier === "low" || tier === "medium").then((g) => { if (g && g === GRID && last === d) { setData(d); window.dispatchEvent(new Event("simhorde:grid")); } });
     clear();
     const { places, total } = townPlaces(d);
     if (!places.length) return;
