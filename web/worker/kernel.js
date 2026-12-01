@@ -7,7 +7,10 @@ const WORLD_DEFAULT = { base: -2.6, w_trait: 0.9, w_stress: 1.0, w_irr: 1.2, hit
   w_unemp: 0.6, w_ineq: 0.5, w_young: 0.2, w_net: 0.1 };
 const WORLD_RANGES = { base: [-3.6, -1.6], w_trait: [0.3, 1.6], w_stress: [0.2, 2.2], w_irr: [0.1, 2.6], hit: [0.1, 0.9],
   social: [0.0, 0.06], w_pov: [0.0, 2.5], w_dens: [-1.0, 1.5], w_unemp: [0.0, 2.0], w_ineq: [-1.0, 2.0], w_young: [-1.0, 1.5], w_net: [-1.0, 1.5] };
-const FEATURES = ["pov", "dens", "unemp", "ineq", "young", "net"];
+const FEATURES = ["pov", "dens", "unemp", "ineq", "young", "net", "emp", "hours"];
+const FEAT_DEFAULT = { emp: 0.45, hours: 0 };
+// where each day's encounters happen (world_kernel.PLACES): off until the places test passes
+const PLACES = { on: false, work: 0.45, soc_wd: 0.2, soc_we: 0.4, soc_non: 0.3, cw: 0, cs: 0, gs: 0 };
 const PRESSURE = ["stress", "irr", "leave", "kind"];
 const STATE_TAG = "f16v1:";
 const MAX_AGENTS = 4000000;
@@ -113,7 +116,7 @@ function runShard(job, onProgress) {
   const nat = new Int32Array(N), start = new Int32Array(K);
   for (let k = 0, o = 0; k < K; o += sizes[k], k++) { start[k] = o; nat.fill(k, o, o + sizes[k]); }
   const F = {}, P = {};
-  for (const f of FEATURES) F[f] = nations.map((n) => n.feat[f] || 0);
+  for (const f of FEATURES) F[f] = nations.map((n) => (n.feat[f] != null ? n.feat[f] : FEAT_DEFAULT[f] || 0));
   for (const p of PRESSURE) P[p] = nations.map((n) => Number(n.pressure[p] || 0));
   let trait, stress, irr, conn;
   if (job.state) [trait, stress, irr, conn] = unpackState(job.state, N);
@@ -130,18 +133,34 @@ function runShard(job, onProgress) {
     iso[k] = ISOLATION * (F.pov[k] + F.unemp[k]);
   }
   const kindN = new Float64Array(K), rudeN = new Float64Array(K), leaveN = new Float64Array(K);
-  const gotR = new Float32Array(N), gotK = new Float32Array(N), rudeA = new Uint8Array(N), kindA = new Uint8Array(N), part = new Int32Array(N);
-  const days = job.days;
+  const gotR = new Float32Array(N), gotK = new Float32Array(N), rudeA = new Uint8Array(N), kindA = new Float32Array(N), part = new Int32Array(N);
+  const days = job.days, PL = PLACES;
   for (let d = 0; d < days; d++) {
     gotR.fill(0); gotK.fill(0);
+    const wd = d % 7 < 5;
     for (let i = 0; i < N; i++) {
       const k = nat[i];
       const m = Math.min(12, R.poisson(meet[k]));
       part[i] = start[k] + Math.min(sizes[k] - 1, Math.floor(R.next() * sizes[k]));
-      const p = sig(th.base + th.w_trait * trait[i] * 0.5 + th.w_stress * (stress[i] - 0.5) + th.w_irr * irr[i] + cond[k]);
-      let r = 0;
-      for (let j = 0; j < m; j++) if (R.next() < p) r++;
-      rudeA[i] = r; kindA[i] = m - r;
+      const z = th.base + th.w_trait * trait[i] * 0.5 + th.w_stress * (stress[i] - 0.5) + th.w_irr * irr[i] + cond[k];
+      let r = 0, felt = 0;
+      if (PL.on) {
+        // the place of each encounter: work (weekdays, for people who work), out with friends, or home and around
+        const worker = i - start[k] < F.emp[k] * sizes[k], h = F.hours[k];
+        const sw = worker && wd ? clamp(PL.work * (1 + 0.15 * h), 0, 0.9) : 0;
+        const ss = clamp(worker ? (wd ? PL.soc_wd : PL.soc_we) * (1 - 0.15 * h) : PL.soc_non, 0, 0.9);
+        const pw = sig(z + PL.cw), ps = sig(z - PL.cs), ph = sig(z);
+        for (let j = 0; j < m; j++) {
+          if (R.next() < sw) { if (R.next() < pw) r++; else felt += 1; }
+          else if (R.next() < ss) { if (R.next() < ps) r++; else felt += 1 + PL.gs; }
+          else if (R.next() < ph) r++; else felt += 1;
+        }
+      } else {
+        const p = sig(z);
+        for (let j = 0; j < m; j++) if (R.next() < p) r++;
+        felt = m - r;
+      }
+      rudeA[i] = r; kindA[i] = felt;
       rudeN[k] += r; kindN[k] += m - r;
     }
     for (let i = 0; i < N; i++) { gotR[part[i]] += rudeA[i]; gotK[part[i]] += kindA[i]; }
