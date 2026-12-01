@@ -11,7 +11,6 @@ import { addLocal } from "/local.js";
 import { addMoon } from "/moon.js";
 import { addWeather } from "/weather.js";
 import { addTerrain, U as TERRAIN } from "/terrain.js";
-import { DAY, localHour } from "/osm.js";
 const MOON = !new URLSearchParams(location.search).has("nomoon");  // the moon is on for everyone (?nomoon hides it)
 
 const TIERS = {
@@ -720,20 +719,6 @@ export function mountGlobe(root, opts = {}) {
 
 
   // ---- full screen: the globe and its controls together
-  // ---- a day in the life, close up: the real local time, or a whole weekday played in a minute
-  const dayBtn = document.getElementById("dayBtn");
-  if (dayBtn) dayBtn.addEventListener("click", () => { DAY.playing = !DAY.playing; DAY.played = 0; dayBtn.setAttribute("aria-pressed", String(DAY.playing)); });
-  let dayShown = "";
-  setInterval(() => {
-    if (!dayBtn) return;
-    const close = alt() < 0.02;
-    if (dayBtn.hidden === close) dayBtn.hidden = !close;
-    if (!close && DAY.playing) { DAY.playing = false; DAY.played = 0; }
-    const h = localHour(lon), hh = Math.floor(h), mm = Math.floor((h - hh) * 60), ampm = hh < 12 ? "am" : "pm";
-    const t = `${((hh + 11) % 12) + 1}:${String(mm).padStart(2, "0")} ${ampm}`;
-    const label = DAY.playing ? `Playing a day: ${t} here` : `Play a day (${t} here now)`;
-    if (label !== dayShown) { dayBtn.textContent = label; dayShown = label; dayBtn.setAttribute("aria-pressed", String(DAY.playing)); }
-  }, 250);
   const room = document.getElementById("room"), fsBtn = document.getElementById("fsBtn");
   if (fsBtn && room && room.requestFullscreen) {
     fsBtn.addEventListener("click", () => (document.fullscreenElement ? document.exitFullscreen() : room.requestFullscreen()).catch(() => {}));
