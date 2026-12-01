@@ -4,7 +4,6 @@
 // swapping them. Where a dot stands for many people (zoomed out), the label says how many.
 // It's an illustration of the simulation: where its people live, how happy they are, how busy the roads are.
 import * as THREE from "/vendor/three.min.js";
-import { roundDots } from "/dots.js";
 import { surfaceR } from "/terrain.js";
 import { addOSM } from "/osm.js";
 import { townPlaces, loadTowns as loadTownPlaces, gridDensity } from "/people.js";
@@ -215,7 +214,7 @@ export function addLocal(world, tier) {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-    const p = new THREE.Points(g, roundDots(new THREE.PointsMaterial({ size, sizeAttenuation: false, map: tex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false })));
+    const p = new THREE.Points(g, new THREE.PointsMaterial({ size, sizeAttenuation: false, map: tex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false }));
     p.frustumCulled = false; group.add(p); return p;
   }
   // build one level's dots from the cells around the view
@@ -307,7 +306,9 @@ export function addLocal(world, tier) {
       if (txt !== lastScale) { tagEl.textContent = txt; lastScale = txt; }
       tagEl.hidden = fade < 0.3;
     }
-    return Math.min(1 - fade, 1 - real);                                         // how much of the far-off city lights to keep
+    // how much of the globe's own dots to keep: with the real map, exactly as much as its people haven't yet taken over
+    // (so the same people are never shown twice, and mid zoom never goes dark while they load)
+    return osm ? 1 - real : Math.min(1 - fade, 1 - real);
   }
 
   // city names, once you're close enough to see the streets: biggest places first, none overlapping

@@ -11,6 +11,7 @@ import { addLocal } from "/local.js";
 import { addMoon } from "/moon.js";
 import { addWeather } from "/weather.js";
 import { addTerrain, U as TERRAIN } from "/terrain.js";
+import { addLights } from "/lights.js";
 const MOON = !new URLSearchParams(location.search).has("nomoon");  // the moon is on for everyone (?nomoon hides it)
 
 const TIERS = {
@@ -229,7 +230,7 @@ export function mountGlobe(root, opts = {}) {
   let weather = null, weatherOn = false;
   const cheapSky = () => tier === "low" || handheld;        // phones and Low: one picture, shorter wind paths
   let traffic = null, people = null, local = null, moon = null, atmoMat = null, peopleKey = "";
-  let terrain = null, liftScan = 0;
+  let terrain = null, liftScan = 0, lights = null;
   // the city lights only need redrawing when which countries are at war changes
   const warKey = () => Object.entries((tdata.globe && tdata.globe.nations) || {}).filter(([, n]) => n.conflict).map(([k]) => k).join();
   const refreshPeople = (force) => {
@@ -322,6 +323,8 @@ export function mountGlobe(root, opts = {}) {
     if (terrain) terrain.dispose();
     terrain = addTerrain(world, earth, tier, renderer);            // mountains that rise as you zoom in (terrain.js)
     addLines(T, myBuild); spotGroup = null; drawSpots();
+    if (lights) lights.dispose();
+    lights = addLights(world, tier);                          // light pollution: the real night lights, faint (lights.js)
     people = addPeople(world, tier, null); dotScale(); document.querySelectorAll(".city-names, .street-names").forEach((b) => (b.textContent = "")); local = addLocal(world, tier); refreshPeople(true);
     traffic = addTraffic(world, tier, tdata.globe && tdata.cities ? tdata : null);
     moon = MOON ? addMoon(scene, world, camera) : null; if (moon && tdata.globe) moon.setWorld(tdata.globe);
@@ -413,6 +416,7 @@ export function mountGlobe(root, opts = {}) {
     if (atmoMat) atmoMat.uniforms.k.value = (tier === "epic" ? 0.3 : 0.24) * Math.min(1, alt() / 0.4);   // a thin haze at the edge, not a glow
     if (traffic) traffic.update(dt);
     if (people) people.update(dt);
+    if (lights) lights.update(alt());
     if (local) { world.updateMatrixWorld(); camera.updateMatrixWorld(); const keep = local.update(dt, lon, lat, alt(), camera.aspect, scaleTag, camera, streetNames); if (people) people.setFade(keep, alt()); world.updateMatrixWorld(); camera.updateMatrixWorld(); local.labels(camera, cityNames, lon, lat, alt(), camera.aspect); }
     renderer.render(scene, camera);
     // smoothness governor (Auto only). It counts late frames rather than averaging, because a

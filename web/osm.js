@@ -3,7 +3,6 @@
 // closest zoom the simulated people walk their pavements. How many there are comes from the simulation (where its
 // people live, how busy and how happy each country is).
 import * as THREE from "/vendor/three.min.js";
-import { roundDots } from "/dots.js";
 import { surfaceR, GLSL as TERRAIN_GLSL, U as TERRAIN } from "/terrain.js";
 
 const D = Math.PI / 180, R = 1.000035;
@@ -226,8 +225,8 @@ export function addOSM(world, tier, sim) {
   const matsFor = (z) => {
     if (!mats.has(z)) mats.set(z, { op: 0,
       line: new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false }),
-      people: roundDots(dayMaterial(new THREE.PointsMaterial({ size: z < 13 ? 4.4 : 4.8, sizeAttenuation: false, map: sim.tex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false }))),
-      car: roundDots(new THREE.PointsMaterial({ size: z >= 12 ? 5.2 : 4.4, sizeAttenuation: false, map: sim.tex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false })) });
+      people: dayMaterial(new THREE.PointsMaterial({ size: z < 13 ? 4.4 : 4.8, sizeAttenuation: false, map: sim.tex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false })),
+      car: new THREE.PointsMaterial({ size: z >= 12 ? 5.2 : 4.4, sizeAttenuation: false, map: sim.tex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false }) });
     return mats.get(z);
   };
   let template = null, t = 0, credit = null, shown = null;   // shown: the zoom level whose tiles are all in
@@ -332,9 +331,11 @@ export function addOSM(world, tier, sim) {
     if (z >= PEOPLE_Z) {
       // one ratio for every tile at this zoom (planned for 2,000 people per km², with room for three times that in the busiest places), so more
       // dots always means more people, and each dot stands for fewer people the closer you zoom
-      ppd = Math.max(1, Math.ceil((2000 * area) / PB));
+      // people per dot, planned so that up to about 6,000 people per km² (a dense city; 18,000 close up with 3x the
+      // budget) is drawn in proportion: before, anything over 2,000 hit the cap and every city looked equally full
+      ppd = Math.max(1, Math.ceil((6000 * area) / PB));
       const close = z >= WALK_Z, outShare = !close ? 0 : 0.12;   // out on the pavements at the busiest hour; the day clock shows the right share
-      const nP = Math.min(Math.round(PB * (z >= WALK_Z ? 3 : 1.5)), Math.round(people / ppd)), nOut = Math.round(nP * outShare);   // close up, enough people to fill the buildings and show their shapes
+      const nP = Math.min(Math.round(PB * 3), Math.round(people / ppd)), nOut = Math.round(nP * outShare);   // in proportion up to about 18,000 per km²
       const pick = () => { let r = rnd() * totalLen; for (const rd of roads) if ((r -= rd.len) <= 0) return rd; return roads[roads.length - 1]; };
       const inBuildings = (L.building || []).length > 20, maskShare = homes.length / 65536;
       // the towns whose people reach this tile, looked up once
