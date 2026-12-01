@@ -6,7 +6,7 @@
 import * as THREE from "/vendor/three.min.js";
 
 const D = Math.PI / 180, TILE = 256, SRC = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/";
-const EXAG = 2.0, R_EARTH = 6371000;
+const EXAG = 2.0, R_EARTH = 6371000, GROUND_R = 1.000012;   // the shaped ground's base radius (GROUND in the shaders)
 const START = 0.25, FULL = 0.12;                    // camera heights (earth radius = 1): starts rising, fully risen
 const SIZE = { low: 0, medium: 6, high: 8, epic: 8 }, GRIDN = { medium: 160, high: 256, epic: 320 };
 
@@ -17,6 +17,7 @@ export const U = { tH: { value: null }, tBox: { value: new THREE.Vector4(0, 1, 0
 // it was read (xy) and how far inside the field (z: fades to 0 at the edges so there's no step)
 const GLSL = `
 uniform sampler2D tH; uniform vec4 tBox; uniform float tLift;
+const float GROUND = 1.000012;
 vec3 terrainAt(vec3 p) {
   vec3 n = normalize(p);
   float lat = asin(clamp(n.y, -1.0, 1.0));
@@ -44,9 +45,16 @@ export function addLift(m) {
   m.onBeforeCompile = (sh, r) => {
     if (prev) prev.call(m, sh, r);
     Object.assign(sh.uniforms, U);
-    // just before the position is projected, so whatever else moved it first (people going to work) is lifted too
-    sh.vertexShader = GLSL + sh.vertexShader.replace("#include <project_vertex>",
-      "{ float th = terrainH(transformed); if (th > 0.0) transformed += normalize(transformed) * (th + 0.00003); }\n#include <project_vertex>");
+    // just before the position is projected, so whatever else moved it first (people going to work) is lifted too.
+    // Over the shaped ground, anything drawn on the surface (roads, people, cars, borders: a few hundred metres up, to
+    // clear the plain ball's flat faces) is set down onto the ground itself, a few metres up; what flies stays up.
+    sh.vertexShader = GLSL + sh.vertexShader.replace("#include <project_vertex>", `{
+    vec3 t = terrainAt(transformed); float w = tLift > 0.0 ? t.z : 0.0, r = length(transformed);
+    float th = w > 0.0 ? max(texture2D(tH, t.xy).r, 0.0) * tLift : 0.0;
+    if (w > 0.0 && r < 1.0002) transformed *= mix(r, GROUND + th + 0.000003, w) / r;
+    else if (w > 0.0) transformed *= (r + th * w) / r;
+  }
+#include <project_vertex>`);
   };
   m.customProgramCacheKey = () => (key ? key() : "") + "|lift";
   m.needsUpdate = true;
@@ -79,7 +87,12 @@ function tile(z, x, y) {
 
 // the lifted height (globe radii) under a point, for things drawn outside the shaders (place and street names)
 let CURRENT = null;
-export function groundAt(lon, lat) { return CURRENT ? CURRENT.heightAt(lon, lat) + (U.tLift.value > 0 ? 0.00003 : 0) : 0; }
+// the radius a thing drawn on the surface at radius r0 sits at (the same as the shaders do)
+export function surfaceR(lon, lat, r0) {
+  if (!CURRENT || U.tLift.value <= 0) return r0;
+  const [h, w] = CURRENT.at(lon, lat);
+  return w > 0 ? r0 + ((GROUND_R + h + 0.000003) - r0) * w : r0;
+}
 
 export function addTerrain(world, earth, tier, renderer) {
   const n = SIZE[tier] || 0;
@@ -119,7 +132,7 @@ export function addTerrain(world, earth, tier, renderer) {
     for (let j = 0; j <= N; j++) {
       const la = latOfY(b.y0 + b.h * j / N);
       for (let i = 0; i <= N; i++) {
-        const lo = (b.x0 + b.w * i / N) * 360 - 180, phi = (lo + 180) * D, k = j * (N + 1) + i, r = 1.000012;
+        const lo = (b.x0 + b.w * i / N) * 360 - 180, phi = (lo + 180) * D, k = j * (N + 1) + i, r = GROUND_R;
         pos[k * 3] = -Math.cos(phi) * Math.cos(la * D) * r; pos[k * 3 + 1] = Math.sin(la * D) * r; pos[k * 3 + 2] = Math.sin(phi) * Math.cos(la * D) * r;
         uv[k * 2] = (((lo + 180) / 360) % 1 + 1) % 1; uv[k * 2 + 1] = (la + 90) / 180;
         if (i < N && j < N) idx.push(k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2);
@@ -173,6 +186,17 @@ export function addTerrain(world, earth, tier, renderer) {
       const k = `${z}/${cx}/${cy}`;
       if (want !== k) { want = k; settle = now + 350; return; }    // wait until the view settles a moment
       if (now >= settle) { want = null; load(z, cx, cy); }
+    },
+    // the lifted height (globe radii) under a point and how far inside the shaped ground it is (0 at the edge, 1 inside)
+    at(lon, lat) {
+      if (!cpu || U.tLift.value <= 0) return [0, 0];
+      const b = cpu.box;
+      let dx = ((lon + 180) / 360 - b.x0); dx -= Math.floor(dx);
+      const u = dx / b.w, v = (mercY(lat) - b.y0) / b.h;
+      if (u < 0 || u > 1 || v < 0 || v > 1) return [0, 0];
+      const e = Math.min(u, 1 - u, v, 1 - v), x = Math.max(0, Math.min(1, e / 0.1)), w = x * x * (3 - 2 * x);
+      const h = cpu.field[Math.min(W - 1, Math.floor(v * W)) * W + Math.min(W - 1, Math.floor(u * W))];
+      return [Math.max(0, h) * U.tLift.value, w];
     },
     // the lifted height (globe radii) under a point, for keeping the camera above the hills
     heightAt(lon, lat) {

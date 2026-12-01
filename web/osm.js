@@ -3,7 +3,7 @@
 // closest zoom the simulated people walk their pavements. How many there are comes from the simulation (where its
 // people live, how busy and how happy each country is).
 import * as THREE from "/vendor/three.min.js";
-import { groundAt } from "/terrain.js";
+import { surfaceR } from "/terrain.js";
 
 const D = Math.PI / 180, R = 1.000035;
 const START = 0.5, NAMES = 0.0009, PEOPLE_Z = 5, WALK_Z = 13;           // camera heights (earth radius = 1)
@@ -512,7 +512,7 @@ export function addOSM(world, tier, sim) {
         const W = box.clientWidth, H = box.clientHeight, taken = [];
         let n = 0;
         const all = close.flatMap((T) => T.names).sort((a, b) => b.major - a.major || b.len - a.len), done = new Set();
-        const project = (lo, la, out) => { const a = new Float32Array(3); put(a, 0, lo, la); out.set(a[0], a[1], a[2]).multiplyScalar(1 + groundAt(lo, la) / R); world.localToWorld(out); out.project(camera); return [(out.x + 1) / 2 * W, (1 - out.y) / 2 * H]; };
+        const project = (lo, la, out) => { const a = new Float32Array(3); put(a, 0, lo, la); out.set(a[0], a[1], a[2]).multiplyScalar(surfaceR(lo, la, R) / R); world.localToWorld(out); out.project(camera); return [(out.x + 1) / 2 * W, (1 - out.y) / 2 * H]; };
         for (const s of all) {
           if (n >= 70) break; if (done.has(s.name)) continue;
           const m = Math.floor(s.pts.length / 4) * 2, j = Math.min(s.pts.length - 2, m + 2);
