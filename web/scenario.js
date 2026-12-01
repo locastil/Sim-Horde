@@ -173,7 +173,8 @@
     const b = Math.max(0.3, Math.min(3, sxx > 0 ? sxy / sxx : 1));
     return { a: my - b * mx, b };
   }
-  const H = (raw) => { const f = res.fit || { a: 0, b: 1 }; return Math.max(0, Math.min(10, f.a + f.b * raw)); };
+  // the simulation's own numbers, as in the shared world (no ruler from the surveys)
+  const H = (raw) => Math.max(0, Math.min(10, raw));
   function worldHappy(nat) {
     let s = 0, w = 0;
     for (const n of base.nations) { const r = nat[n.c]; if (r) { s += H(r.happy) * n.pop; w += n.pop; } }
@@ -253,8 +254,7 @@
       return a && b ? { n, hn: H(a.happy), hs: H(b.happy), d: H(b.happy) - H(a.happy), ln: a.leave, ls: b.leave } : null;
     }).filter(Boolean);
     const worse = rows.filter((r) => r.d < -0.05).length, better = rows.filter((r) => r.d > 0.05).length;
-    $("subline").textContent = (final ? "" : "Still running. ") + `Since the start, ${worse} countr${worse === 1 ? "y has" : "ies have"} grown noticeably less happy and ${better} happier.`
-      + (res.fit && res.fit.b !== 1 ? " Happiness is lined up with real survey results, as in the shared world." : "");
+    $("subline").textContent = (final ? "" : "Still running. ") + `Since the start, ${worse} countr${worse === 1 ? "y has" : "ies have"} grown noticeably less happy and ${better} happier.`;
     rows.sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
     $("table").querySelector("tbody").innerHTML = rows.slice(0, 15).map((r) => `<tr><th scope="row">${esc(r.n.name)}</th><td class="num">${nf.format(r.hn)}</td><td class="num">${nf.format(r.hs)}</td>`
       + `<td class="num ${r.d < 0 ? "down" : r.d > 0 ? "up" : ""}">${sgn(r.d)}</td><td class="num">${Math.round(r.ln)} → ${Math.round(r.ls)}</td></tr>`).join("");
@@ -344,7 +344,7 @@
     // what it can and can't tell you
     h("How to read this");
     P.push(`<p class="sc-note">This is one run of a simulated world, with a little chance in it: run it again and the numbers will shift a bit, so trust the big moves more than the small ones. `
-      + `The people are simulated from real conditions in each country (poverty, jobs, crowding, inequality, ties between people) and their happiness is lined up with real surveys, `
+      + `The people are simulated from real conditions in each country (poverty, jobs, crowding, inequality, ties between people) and their happiness is the simulation's own, as it computes it, `
       + `but the events act through rough settings, not forecasts. It shows how pressures could spread, not what will happen.</p>`);
     $("storyBody").innerHTML = P.join("");
     $("story").hidden = false;

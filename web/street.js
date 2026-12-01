@@ -21,7 +21,7 @@
 
   // ------------------------------------------------------------ what the simulation says about this place
   function mood(nv, mk) {
-    const rb = document.getElementById("rawBox"), h = nv && rb && rb.checked && nv.happy_raw != null ? nv.happy_raw : nv && nv.happiness != null ? nv.happiness : 5.5;
+    const h = nv && nv.happiness != null ? nv.happiness : 5.5;
     const growth = mk && mk.growth != null ? mk.growth : 2;
     let busy = Math.max(0.4, Math.min(1.15, 0.8 + 0.04 * growth + 0.03 * (h - 5.5)));
     if (nv && nv.conflict) busy *= 0.35;                   // people stay off the streets
