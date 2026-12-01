@@ -197,7 +197,7 @@ export function addOSM(world, tier, sim) {
   function dayMaterial(m) {
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uUTC = DAY.utc;
-      sh.vertexShader = DAY_GLSL + sh.vertexShader.replace("#include <color_vertex>", "#include <color_vertex>\n" + DAY_VERTEX);
+      sh.vertexShader = DAY_GLSL + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n" + DAY_VERTEX);   // (after the colour, which points set first)
       sh.fragmentShader = "varying float vAlpha;\n" + sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n  diffuseColor.a *= vAlpha;");
     };
     m.customProgramCacheKey = () => "osm-day";
