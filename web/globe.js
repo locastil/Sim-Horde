@@ -321,7 +321,7 @@ export function mountGlobe(root, opts = {}) {
     earth = new THREE.Mesh(new THREE.SphereGeometry(1, T.seg, T.seg / 2), mat);
     world.add(earth);
     if (terrain) terrain.dispose();
-    terrain = addTerrain(world, earth, tier);            // mountains that rise as you zoom in (terrain.js)
+    terrain = addTerrain(world, earth, tier, renderer);            // mountains that rise as you zoom in (terrain.js)
     addLines(T, myBuild); spotGroup = null; drawSpots();
     people = addPeople(world, tier, null); dotScale(); document.querySelectorAll(".city-names, .street-names").forEach((b) => (b.textContent = "")); local = addLocal(world, tier); refreshPeople(true);
     traffic = addTraffic(world, tier, tdata.globe && tdata.cities ? tdata : null);

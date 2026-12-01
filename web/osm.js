@@ -3,6 +3,7 @@
 // closest zoom the simulated people walk their pavements. How many there are comes from the simulation (where its
 // people live, how busy and how happy each country is).
 import * as THREE from "/vendor/three.min.js";
+import { groundAt } from "/terrain.js";
 
 const D = Math.PI / 180, R = 1.000035;
 const START = 0.5, NAMES = 0.0009, PEOPLE_Z = 5, WALK_Z = 13;           // camera heights (earth radius = 1)
@@ -98,7 +99,7 @@ function at(rd, s, i = 1) {
 // day" button). Weekday patterns, from the American Time Use Survey (BLS) and the European HETUS: most people leave
 // home between 6 and 9, work about eight and a half hours, and on a weekday evening about one in eight goes out to
 // eat, drink or see friends, mostly between 6 and 11 pm.
-export const DAY = { utc: { value: 0 }, playing: false, played: 0, SPEED: 24 / 60 };
+export const DAY = { utc: { value: 0 }, t: { value: 0 }, playing: false, played: 0, SPEED: 24 / 60 };
 const nowUTC = () => { const d = new Date(); return d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600; };
 export const localHour = (lon) => ((DAY.utc.value + lon / 15) % 24 + 24) % 24;
 const WORK = ["commercial", "retail", "industrial", "hospital", "school", "university", "college", "kindergarten"];
@@ -107,7 +108,7 @@ const STREET = (h) => (h < 5 ? 0.04 : h < 7 ? 0.17 : h < 9 ? 0.67 : h < 17 ? 1 :
 const DRIVE = (h) => (h < 5 ? 0.075 : h < 7 ? 0.3 : h < 9.5 ? 1 : h < 16 ? 0.5 : h < 19 ? 1 : h < 22 ? 0.3 : 0.125);       // on the roads, share of rush hour
 const gauss = (rnd) => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.2832 * rnd());
 const DAY_GLSL = `
-uniform float uUTC;
+uniform float uUTC; uniform float uT;
 attribute vec3 aWork; attribute vec3 aOut; attribute vec4 aSched; attribute vec4 aMeta;
 varying float vAlpha;
 float streetShare(float h) { return h < 5.0 ? 0.04 : h < 7.0 ? 0.17 : h < 9.0 ? 0.67 : h < 17.0 ? 1.0 : h < 20.0 ? 0.75 : h < 22.0 ? 0.33 : 0.1; }
@@ -130,7 +131,10 @@ const DAY_VERTEX = `
         else if (h >= aSched.w && h < aSched.w + tr) { float f = (h - aSched.w) / tr; P = mix(aOut, position, f); va = mix(1.0, aMeta.x, f); br = 1.7; }
       }
       transformed = normalize(P) * length(position);
-    } else if (aMeta.z > 1.5) va = step(aMeta.w, streetShare(hl));
+    } else if (aMeta.z > 1.5) {                       // out on the pavement: up and down the street (aWork: the step; aSched.xy: phase, pace)
+      va = step(aMeta.w, streetShare(hl));
+      transformed = position + aWork * sin(uT * 0.35 * aSched.y + aSched.x);
+    }
     vAlpha = va;
     #ifdef USE_COLOR
     vColor.rgb = min(vColor.rgb * br, vec3(1.0));
@@ -177,8 +181,8 @@ function plan(walkers, rnd, x, y, z, jobs, outs, nHomeCells, cap) {
   const like = () => residents[(rnd() * residents.length) | 0];
   // commuters coming in to this tile's work areas, and evening visitors to its bars and restaurants
   const jobShare = jobs.length / 65536, homeShare = nHomeCells / 65536;
-  const nIn = Math.min(cap, Math.round(residents.length * 0.38 * Math.min(4, jobShare / Math.max(0.05, homeShare))));
-  const nEve = Math.min(cap / 3, Math.round(Math.min(outs.length / 2 * 4, residents.length * 0.15)));
+  const nIn = Math.min(cap * 0.5, Math.round(residents.length * 0.38 * Math.min(4, jobShare / Math.max(0.05, homeShare))));
+  const nEve = Math.min(cap / 6, Math.round(Math.min(outs.length / 2 * 4, residents.length * 0.15)));
   for (let i = 0; i < nIn + nEve; i++) {
     const s = like(), [lo, la] = edge(), d = { leave: -1, back: -1, os: -1, oe: -1, vHome: 0, vWork: 1, work: null, out: null };
     if (i < nIn) { if (!jobs.length) break; d.leave = Math.max(5, Math.min(10.5, 7.75 + 0.8 * gauss(rnd))); d.back = Math.max(d.leave + 4, Math.min(20, d.leave + 8.5 + 0.8 * gauss(rnd))); d.work = jobPick(); }
@@ -196,7 +200,7 @@ export function addOSM(world, tier, sim) {
   const mats = new Map();                                    // zoom level -> its materials and how faded in it is
   function dayMaterial(m) {
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uUTC = DAY.utc;
+      sh.uniforms.uUTC = DAY.utc; sh.uniforms.uT = DAY.t;
       sh.vertexShader = DAY_GLSL + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n" + DAY_VERTEX);   // (after the colour, which points set first)
       sh.fragmentShader = "varying float vAlpha;\n" + sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n  diffuseColor.a *= vAlpha;");
     };
@@ -305,7 +309,7 @@ export function addOSM(world, tier, sim) {
       // dots always means more people, and each dot stands for fewer people the closer you zoom
       ppd = Math.max(1, Math.ceil((2000 * area) / PB));
       const close = z >= WALK_Z, outShare = !close ? 0 : 0.12;   // out on the pavements at the busiest hour; the day clock shows the right share
-      const nP = Math.min(PB * 3, Math.round(people / ppd)), nOut = Math.round(nP * outShare);
+      const nP = Math.min(Math.round(PB * 1.5), Math.round(people / ppd)), nOut = Math.round(nP * outShare);   // (was up to 3x the budget: most of the cost close up)
       const pick = () => { let r = rnd() * totalLen; for (const rd of roads) if ((r -= rd.len) <= 0) return rd; return roads[roads.length - 1]; };
       const inBuildings = (L.building || []).length > 20, maskShare = homes.length / 65536;
       // the towns whose people reach this tile, looked up once
@@ -375,10 +379,15 @@ export function addOSM(world, tier, sim) {
     const aW = new Float32Array(walkers.length * 3), aO = new Float32Array(walkers.length * 3), aS = new Float32Array(walkers.length * 4), aM = new Float32Array(walkers.length * 4);
     walkers.forEach((w, i) => {
       pc.set(w.c, i * 3); put(pp, i, w.lo, w.la);
-      const d = w.day;
-      if (d && d.work) put(aW, i, d.work[0], d.work[1]); else aW.set(pp.subarray(i * 3, i * 3 + 3), i * 3);
+      const d = w.day, walking = !d && !w.home;
+      if (d && d.work) put(aW, i, d.work[0], d.work[1]);
+      else if (walking) {                              // 6 m either way along the street, as a step on the globe
+        const phi = (w.lo + 180) * D, la = w.la * D, k = (0.006 / 6371) * R;
+        const ex = Math.sin(phi), ez = Math.cos(phi), nx = Math.cos(phi) * Math.sin(la), ny = Math.cos(la), nz = -Math.sin(phi) * Math.sin(la);
+        aW[i * 3] = (ex * w.dx + nx * w.dy) * k; aW[i * 3 + 1] = (ny * w.dy) * k; aW[i * 3 + 2] = (ez * w.dx + nz * w.dy) * k;
+      } else aW.set(pp.subarray(i * 3, i * 3 + 3), i * 3);
       if (d && d.out) put(aO, i, d.out[0], d.out[1]); else aO.set(pp.subarray(i * 3, i * 3 + 3), i * 3);
-      aS.set(d ? [d.leave, d.back, d.os, d.oe] : [-1, -1, -1, -1], i * 4);
+      aS.set(d ? [d.leave, d.back, d.os, d.oe] : walking ? [w.ph || 0, w.sp || 0, -1, -1] : [-1, -1, -1, -1], i * 4);
       aM.set([d ? d.vHome : 1, d ? d.vWork : 1, d ? 1 : w.home ? 0 : 2, w.r || 0], i * 4);
     });
     const movers = walkers.map((w, i) => (w.sp ? i : -1)).filter((i) => i >= 0);
@@ -439,7 +448,7 @@ export function addOSM(world, tier, sim) {
   const v = new THREE.Vector3(), v2 = new THREE.Vector3(), pool = [];
   // returns how far the real people have taken over from the simulated dots (0 to 1)
   function update(dt, lon, lat, alt, aspect, camera, box) {
-    t += dt;
+    t += dt; if (!still) DAY.t.value = t;
     if (DAY.playing) { DAY.utc.value += dt * DAY.SPEED; DAY.played += dt * DAY.SPEED; if (DAY.played >= 24) { DAY.playing = false; DAY.played = 0; } }
     else DAY.utc.value = nowUTC();
     const on = alt < START && template;
@@ -478,11 +487,7 @@ export function addOSM(world, tier, sim) {
       if (vis) live.push(T);
     }
     for (const T of live) {
-      if (T.movers.length && !still) {
-        const pa = T.objs[1].geometry.attributes.position.array;
-        T.movers.forEach((i) => { const w = T.walkers[i], r = 0.006 * Math.sin(t * 0.35 * w.sp + w.ph); put(pa, i, w.lo + (w.dx * r) / (111.32 * Math.cos(w.la * D)), w.la + (w.dy * r) / 110.57); });
-        T.objs[1].geometry.attributes.position.needsUpdate = true;
-      }
+      // (people on the pavements step up and down the street in the shader: DAY.t)
       const ca = T.objs[2].geometry.attributes.position.array, cc = T.objs[2].geometry.attributes.color.array, drive = DRIVE(localHour(T.lonC || 0));
       T.drivers.forEach((q, i) => {
         if (q.r > drive) { ca[i * 3] = ca[i * 3 + 1] = 0; ca[i * 3 + 2] = 0.5; return; }    // not on the road at this hour (hidden inside the globe)
@@ -507,7 +512,7 @@ export function addOSM(world, tier, sim) {
         const W = box.clientWidth, H = box.clientHeight, taken = [];
         let n = 0;
         const all = close.flatMap((T) => T.names).sort((a, b) => b.major - a.major || b.len - a.len), done = new Set();
-        const project = (lo, la, out) => { const a = new Float32Array(3); put(a, 0, lo, la); out.set(a[0], a[1], a[2]); world.localToWorld(out); out.project(camera); return [(out.x + 1) / 2 * W, (1 - out.y) / 2 * H]; };
+        const project = (lo, la, out) => { const a = new Float32Array(3); put(a, 0, lo, la); out.set(a[0], a[1], a[2]).multiplyScalar(1 + groundAt(lo, la) / R); world.localToWorld(out); out.project(camera); return [(out.x + 1) / 2 * W, (1 - out.y) / 2 * H]; };
         for (const s of all) {
           if (n >= 70) break; if (done.has(s.name)) continue;
           const m = Math.floor(s.pts.length / 4) * 2, j = Math.min(s.pts.length - 2, m + 2);

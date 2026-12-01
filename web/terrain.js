@@ -77,12 +77,19 @@ function tile(z, x, y) {
   return p;
 }
 
-export function addTerrain(world, earth, tier) {
+// the lifted height (globe radii) under a point, for things drawn outside the shaders (place and street names)
+let CURRENT = null;
+export function groundAt(lon, lat) { return CURRENT ? CURRENT.heightAt(lon, lat) + (U.tLift.value > 0 ? 0.00003 : 0) : 0; }
+
+export function addTerrain(world, earth, tier, renderer) {
   const n = SIZE[tier] || 0;
   const none = { update() {}, heightAt: () => 0, lift: () => 0, scan() {}, dispose() {} };
   if (!n) return none;
-  const W = n * TILE, field = new Float32Array(W * W), half = new Uint16Array(W * W);
-  const tex = new THREE.DataTexture(half, W, W, THREE.RedFormat, THREE.HalfFloatType);
+  // full-precision heights straight from the tiles where the graphics card can blend them (most computers): no
+  // conversion on every load, which stalled the page; otherwise half-precision, converted
+  const floats = !!(renderer && renderer.extensions && renderer.extensions.has("OES_texture_float_linear"));
+  const W = n * TILE, field = new Float32Array(W * W), half = floats ? null : new Uint16Array(W * W);
+  const tex = floats ? new THREE.DataTexture(field, W, W, THREE.RedFormat, THREE.FloatType) : new THREE.DataTexture(half, W, W, THREE.RedFormat, THREE.HalfFloatType);
   tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   U.tH.value = tex; U.tLift.value = 0;
   let box = null, want = null, busy = false, settle = 0, mesh = null, cpu = null;
@@ -139,7 +146,7 @@ export function addTerrain(world, earth, tier) {
         if (h) field.set(h.subarray(r * TILE, r * TILE + TILE), o); else field.fill(0, o, o + TILE);
       }
     }
-    for (let i = 0; i < field.length; i++) half[i] = THREE.DataUtils.toHalfFloat(field[i]);
+    if (half) for (let i = 0; i < field.length; i++) half[i] = THREE.DataUtils.toHalfFloat(field[i]);
     tex.needsUpdate = true;
     box = { z, cx, cy, x0: (((x0 / T) % 1) + 1) % 1, w: n / T, y0: y0 / T, h: n / T };
     U.tBox.value.set(box.x0, box.w, box.y0, box.h);
@@ -151,7 +158,7 @@ export function addTerrain(world, earth, tier) {
     busy = false;
   }
 
-  return {
+  const self = {
     // each frame: which tiles the view needs, and how far the ground has risen
     update(lon, lat, alt, now) {
       const rise = Math.max(0, Math.min(1, (START - alt) / (START - FULL)));
@@ -186,6 +193,8 @@ export function addTerrain(world, earth, tier) {
         (Array.isArray(o.material) ? o.material : [o.material]).forEach(addLift);
       });
     },
-    dispose() { if (mesh) { world.remove(mesh); mesh.geometry.dispose(); } mat.dispose(); tex.dispose(); U.tLift.value = 0; },
+    dispose() { if (mesh) { world.remove(mesh); mesh.geometry.dispose(); } mat.dispose(); tex.dispose(); U.tLift.value = 0; if (CURRENT === self) CURRENT = null; },
   };
+  CURRENT = self;
+  return self;
 }

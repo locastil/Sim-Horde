@@ -4,6 +4,7 @@
 // swapping them. Where a dot stands for many people (zoomed out), the label says how many.
 // It's an illustration of the simulation: where its people live, how happy they are, how busy the roads are.
 import * as THREE from "/vendor/three.min.js";
+import { groundAt } from "/terrain.js";
 import { addOSM } from "/osm.js";
 import { townPlaces, loadTowns as loadTownPlaces, gridDensity } from "/people.js";
 
@@ -345,7 +346,7 @@ export function addLocal(world, tier) {
     let n = 0;
     for (const c of list) {
       if (n >= 400) break;
-      const pa = new Float32Array(3); put(pa, 0, c.lon, c.lat); v.set(pa[0], pa[1], pa[2]);
+      const pa = new Float32Array(3); put(pa, 0, c.lon, c.lat); v.set(pa[0], pa[1], pa[2]).multiplyScalar(1 + groundAt(c.lon, c.lat) / R);   // on the lifted ground, with the hills
       world.localToWorld(v); if (v.z * z < 1.0005) continue;       // over the horizon
       v.project(camera); if (v.z > 1) continue;
       const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H;
