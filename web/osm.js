@@ -514,6 +514,7 @@ export function addOSM(world, tier, sim) {
   }
   const v = new THREE.Vector3(), v2 = new THREE.Vector3(), pool = [];
   // returns how far the real people have taken over from the simulated dots (0 to 1)
+  let near = 0;
   function update(dt, lon, lat, alt, aspect, camera, box) {
     t += dt; if (!still) DAY.t.value = t;
     if (DAY.playing) { DAY.utc.value += dt * DAY.SPEED; DAY.played += dt * DAY.SPEED; if (DAY.played >= 24) { DAY.playing = false; DAY.played = 0; } }
@@ -540,9 +541,11 @@ export function addOSM(world, tier, sim) {
     const keep = shown != null && shown !== z ? coverV(shown) : [];
     for (const [x, y] of keep) { const T = tiles.get(shown + ":" + x + ":" + y); if (T) T.used = t; }
     const fadeIn = Math.min(1, (START - alt) / (START * 0.3));
+    // street-level people only take over close in; further out the globe-wide dots carry the density
+    near = Math.max(0, Math.min(1, (0.008 - alt) / 0.004));
     for (const [zz, M] of mats) {
       M.op += ((zz === shown ? 1 : 0) - M.op) * Math.min(1, dt * 4);
-      const o = M.op * fadeIn; M.line.opacity = 0.85 * o; M.people.opacity = 0.95 * o; M.car.opacity = o;
+      const o = M.op * fadeIn; M.line.opacity = 0.85 * o; M.people.opacity = 0.95 * o * near; M.car.opacity = o * near;
     }
     // ---- buildings, from their own map tiles (the map carries them from zoom 13 in), around the middle of the view,
     // from as high as about 75 km up: from up high the tallest ones in a wide circle, closer in every building nearby
@@ -638,7 +641,7 @@ export function addOSM(world, tier, sim) {
       }
     }
     let take = 0; for (const [zz, M] of mats) if (zz >= PEOPLE_Z) take += M.op;
-    return Math.min(1, take) * fadeIn;
+    return Math.min(1, take) * fadeIn * near;
   }
   // the simulation's people changed (the towns arrived, a new month): place everyone again
   function reset() { for (const T of tiles.values()) drop(T); tiles.clear(); shown = null; }
