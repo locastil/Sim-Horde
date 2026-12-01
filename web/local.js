@@ -4,6 +4,7 @@
 // swapping them. Where a dot stands for many people (zoomed out), the label says how many.
 // It's an illustration of the simulation: where its people live, how happy they are, how busy the roads are.
 import * as THREE from "/vendor/three.min.js";
+import { roundDots } from "/dots.js";
 import { surfaceR } from "/terrain.js";
 import { addOSM } from "/osm.js";
 import { townPlaces, loadTowns as loadTownPlaces, gridDensity } from "/people.js";
@@ -214,7 +215,7 @@ export function addLocal(world, tier) {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-    const p = new THREE.Points(g, new THREE.PointsMaterial({ size, sizeAttenuation: false, map: tex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false }));
+    const p = new THREE.Points(g, roundDots(new THREE.PointsMaterial({ size, sizeAttenuation: false, map: tex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false })));
     p.frustumCulled = false; group.add(p); return p;
   }
   // build one level's dots from the cells around the view

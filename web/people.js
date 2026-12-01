@@ -3,6 +3,7 @@
 // close up; coloured like the happiness meter (red where people are unhappy, teal where they're
 // happy). Countries at war dim and flicker. It shows where the world's people are, not each simulated person.
 import * as THREE from "/vendor/three.min.js";
+import { roundDots } from "/dots.js";
 
 const D = Math.PI / 180;
 const BUDGET = { low: 20000, medium: 60000, high: 160000, epic: 320000 };   // lights on screen: a strong card draws far more
@@ -399,6 +400,7 @@ export function addPeople(world, tier, data) {
         sh.fragmentShader = "varying float vFace; varying float vDim;\n" + sh.fragmentShader.replace("#include <color_fragment>",
           "#include <color_fragment>\n  diffuseColor.a *= smoothstep(0.03, 0.4, vFace) * vDim;");
       };
+      roundDots(mat);                                  // round, raised dots (dots.js)
       const pt = new THREE.Points(geo, mat);
       pt.userData.size = size; group.add(pt); return pt;
     };
@@ -427,7 +429,10 @@ export function addPeople(world, tier, data) {
     // (where one 5 km cell would fill the screen as a flat tint) it fades away and the dots and map take over
     // (the glow is capped at its normal strength from space: it never flashes brighter when the close-up layer is on)
     setFade: (f, alt) => {
-      group.visible = f > 0.01; for (const o of group.children) o.material.opacity = 0.95 * f;
+      // with no glow under them now, the globe's own dots stay through the hand-over (until about 40 km up), so mid
+      // zoom never goes dark while the close-up people load and thin out
+      const g = Math.max(f, Math.max(0, Math.min(1, ((alt == null ? 1 : alt) - 0.006) / 0.03)));
+      group.visible = g > 0.01; for (const o of group.children) o.material.opacity = 0.95 * g;
       if (glow) { const g = Math.min(0.6, Math.max(f, 0.6 * Math.max(0, Math.min(1, ((alt == null ? 1 : alt) - 0.006) / 0.03)))); glow.visible = g > 0.01; glow.material.opacity = 0.95 * g; }
     },
     // a dot's size is in the drawing's own pixels: when the globe draws at a lower resolution (while this device
