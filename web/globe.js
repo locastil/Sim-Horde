@@ -6,7 +6,7 @@
 // while this device is helping simulate, so the simulation gets the graphics chip.
 import * as THREE from "/vendor/three.min.js";
 import { addTraffic } from "/traffic.js";
-import { addPeople } from "/people.js";
+import { addPeople, setRaw } from "/people.js";
 import { addLocal } from "/local.js";
 import { addMoon } from "/moon.js";
 import { addWeather } from "/weather.js";
@@ -598,7 +598,7 @@ export function mountGlobe(root, opts = {}) {
       }
       if (hit) {
         const flags = [hit.conflict ? conflictText(hit) : "", hit.protests ? "protests" : ""].filter(Boolean);
-        tip.innerHTML = `<b>${esc(hit.name)}</b> <i style="opacity:.6">simulated</i><br>${esc(hit.gov)}: ${esc(hit.ruling)} hold${/^the ruling|^the armed|^the opposition/.test(hit.ruling) ? "s" : ""} power<br>Happiness ${hit.happiness.toFixed(1)} / 10` + (hit.survey != null ? ` <span style="opacity:.6">(surveys: ${hit.survey.toFixed(1)})</span>` : "") + (flags.length ? `<br>${flags.join(", ")}` : "") + (hit.netmig != null ? `<br>Migration ${hit.netmig > 0 ? "+" : ""}${hit.netmig.toFixed(1)} per 1,000 a year` + (hit.netmig_real != null ? ` <span style="opacity:.6">(real: ${hit.netmig_real > 0 ? "+" : ""}${hit.netmig_real.toFixed(1)})</span>` : "") : "") + (hit.detail && hit.detail !== "Low" ? `<br><span style="opacity:.6">Simulated at ${esc(hit.detail)} detail</span>` : "") + (hit.spotlight ? `<br>In the spotlight: volunteers' computing power is on this country this month` : "") + (hit.mediation ? `<br>Mediators in talks, aid arriving` : hit.aid ? `<br>International aid arriving` : "") + (hit.debt != null && hit.debt > 0 ? `<br>Public debt ${hit.debt}% of GDP` + (hit.deficit > 0 ? `, deficit ${hit.deficit.toFixed(1)}%` : hit.deficit < 0 ? `, surplus ${(-hit.deficit).toFixed(1)}%` : "") + (hit.austerity ? " (spending cuts after a debt crisis)" : "") : "") + `<br><span style="opacity:.6">Zoom in, or double-click, to see its people and traffic</span>`;
+        tip.innerHTML = `<b>${esc(hit.name)}</b> <i style="opacity:.6">simulated</i><br>${esc(hit.gov)}: ${esc(hit.ruling)} hold${/^the ruling|^the armed|^the opposition/.test(hit.ruling) ? "s" : ""} power<br>Happiness ${hit.happiness.toFixed(1)} / 10` + (hit.survey != null ? ` <span style="opacity:.6">(surveys: ${hit.survey.toFixed(1)})</span>` : "") + (hit.happy_raw != null ? `<br>Raw simulated score ${hit.happy_raw.toFixed(1)} <span style="opacity:.6">(before the ruler)</span>` : "") + (flags.length ? `<br>${flags.join(", ")}` : "") + (hit.netmig != null ? `<br>Migration ${hit.netmig > 0 ? "+" : ""}${hit.netmig.toFixed(1)} per 1,000 a year` + (hit.netmig_real != null ? ` <span style="opacity:.6">(real: ${hit.netmig_real > 0 ? "+" : ""}${hit.netmig_real.toFixed(1)})</span>` : "") : "") + (hit.detail && hit.detail !== "Low" ? `<br><span style="opacity:.6">Simulated at ${esc(hit.detail)} detail</span>` : "") + (hit.spotlight ? `<br>In the spotlight: volunteers' computing power is on this country this month` : "") + (hit.mediation ? `<br>Mediators in talks, aid arriving` : hit.aid ? `<br>International aid arriving` : "") + (hit.debt != null && hit.debt > 0 ? `<br>Public debt ${hit.debt}% of GDP` + (hit.deficit > 0 ? `, deficit ${hit.deficit.toFixed(1)}%` : hit.deficit < 0 ? `, surplus ${(-hit.deficit).toFixed(1)}%` : "") + (hit.austerity ? " (spending cuts after a debt crisis)" : "") : "") + `<br><span style="opacity:.6">Zoom in, or double-click, to see its people and traffic</span>`;
       } else if (Math.abs(la) < 80) { tip.hidden = true; return; }
       tip.style.left = e.clientX - r.left + "px"; tip.style.top = e.clientY - r.top + "px"; tip.hidden = false;
       return;
@@ -704,6 +704,14 @@ export function mountGlobe(root, opts = {}) {
   }
   if (wxBox) wxBox.addEventListener("change", () => setWeather(wxBox.checked));
 
+  // ---- raw scores: the simulation's own happiness numbers, with no ruler
+  const rawBox = document.getElementById("rawBox"), legendName = document.getElementById("legendName");
+  if (rawBox) rawBox.addEventListener("change", () => {
+    setRaw(rawBox.checked);
+    if (legendName) legendName.textContent = rawBox.checked ? "Raw score 0" : "Life rating 0";
+    refreshPeople(true); drawSpots();
+  });
+
   // ---- full screen: the globe and its controls together
   const room = document.getElementById("room"), fsBtn = document.getElementById("fsBtn");
   if (fsBtn && room && room.requestFullscreen) {
@@ -761,7 +769,7 @@ export function mountGlobe(root, opts = {}) {
       if (!pos.length) continue;
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-      const h = ns[k].happiness;
+      const rb = document.getElementById("rawBox"), h = rb && rb.checked && ns[k].happy_raw != null ? ns[k].happy_raw : ns[k].happiness;
       const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: spotTex, color: new THREE.Color(h == null ? "rgb(240,240,240)" : happyColor(h)),
         transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.5 }));   // normal blending: its own colour, never washing out to white
       m.renderOrder = 2; m.userData.phase = Math.random() * 6.28;

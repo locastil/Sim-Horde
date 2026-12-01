@@ -13,6 +13,10 @@ const DETAIL = { Low: 0.6, Medium: 0.75, High: 0.9, Ultra: 1 };
 // red up to 5, orange at 6, yellow at 7, green 8 to 9, teal at 10, blended in between so decimals show
 // (a little more saturated than the meter, since small lights on a dark globe read paler)
 const STOPS = [[5.0, [1.0, 0.24, 0.18]], [6.0, [1.0, 0.5, 0.12]], [7.0, [1.0, 0.8, 0.15]], [8.0, [0.25, 0.9, 0.5]], [9.0, [0.25, 0.9, 0.5]], [10.0, [0.1, 0.78, 1.0]]];
+// raw scores: colour by the simulation's own numbers (the "Raw scores" switch under the globe), not the survey scale
+let RAW = false;
+export function setRaw(on) { RAW = !!on; }
+const nationH = (g) => (RAW && g.happy_raw != null ? g.happy_raw : g.happiness);
 function moodColor(h) {
   if (h == null) return [0.85, 0.85, 0.8];
   // blended: red up to 5, orange at 6, yellow at 7, green 8 to 9, teal at 10, mixing in between
@@ -71,7 +75,7 @@ export function loadCounties(force) {
   if (!countyP) countyP = fetch("/api/v1/us_counties", { cache: "no-store" }).then((r) => r.json()).then((j) => {
     if (!j || !j.pts || !j.pts.length) { COUNTY = null; return null; }
     const grid = new Map();
-    for (const [f, la, lo, h] of j.pts) { const k = Math.floor(lo) + ":" + Math.floor(la); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([lo, la, h]); }
+    for (const [f, la, lo, h, raw] of j.pts) { const k = Math.floor(lo) + ":" + Math.floor(la); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([lo, la, h, raw]); }
     COUNTY = { grid, level: j.level, date: j.date }; countyStamp++; return COUNTY;
   }).catch(() => null);
   return countyP;
@@ -80,9 +84,9 @@ function countyHappy(lon, lat) {
   if (!COUNTY || COUNTY.stale) return null;
   let best = null, bd = 1e9;
   for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++)
-    for (const [lo, la, h] of COUNTY.grid.get((Math.floor(lon) + dx) + ":" + (Math.floor(lat) + dy)) || []) {
+    for (const [lo, la, h, raw] of COUNTY.grid.get((Math.floor(lon) + dx) + ":" + (Math.floor(lat) + dy)) || []) {
       const d = (lo - lon) * (lo - lon) * Math.cos(lat * D) ** 2 + (la - lat) * (la - lat);
-      if (d < bd) { bd = d; best = h; }
+      if (d < bd) { bd = d; best = RAW && raw != null ? raw : h; }
     }
   return best;
 }
@@ -199,7 +203,7 @@ export function townPlaces(d) {
       for (const [lo, la, tp] of ts) {
         const people = g.pop * (tp / tsum);
         const ch = num === "840" ? countyHappy(lo, la) : null;          // a US town: its county's colour, when counties ran
-        places.push({ num, lon: lo, lat: la, people, cp: tp, town: true, war: !!g.conflict, mood: moodColor(ch != null ? ch : g.happiness), detail: DETAIL[g.detail] || 0.6, land: lands[num] || (() => true), outline: !!lands[num] });
+        places.push({ num, lon: lo, lat: la, people, cp: tp, town: true, war: !!g.conflict, mood: moodColor(ch != null ? ch : nationH(g)), detail: DETAIL[g.detail] || 0.6, land: lands[num] || (() => true), outline: !!lands[num] });
         total += people;
       }
     }
@@ -211,7 +215,7 @@ export function townPlaces(d) {
     const csum = list.reduce((a, c) => a + c[3], 0) || 1;
     for (const [, lat, lon, cp] of list) {
       const people = pop * (cp / csum);                    // includes the towns and countryside nearest each city
-      places.push({ num, lon, lat, people, cp, war: !!g.conflict, mood: moodColor(g.happiness), detail: DETAIL[g.detail] || 0.6, land: landTest(shapes && shapes.get(num)) || (() => true), outline: !!(shapes && shapes.get(num) && shapes.get(num).length) });
+      places.push({ num, lon, lat, people, cp, war: !!g.conflict, mood: moodColor(nationH(g)), detail: DETAIL[g.detail] || 0.6, land: landTest(shapes && shapes.get(num)) || (() => true), outline: !!(shapes && shapes.get(num) && shapes.get(num).length) });
       total += people;
     }
   }
@@ -246,8 +250,8 @@ export function addPeople(world, tier, data) {
     if (glow && glow.userData.stamp !== gridStamp) {         // a finer grid came in: start the glow afresh at its size
       world.remove(glow); glow.geometry.dispose(); glow.material.map.dispose(); glow.material.dispose(); glow = null;
     }
-    if (glow && now - glowAt < 20000 && !(last && last.instant)) return;   // a scenario playing back repaints every month
-    glowAt = now;
+    if (glow && now - glowAt < 20000 && !(last && last.instant) && glow.userData.raw === RAW) return;   // (the raw switch repaints at once)   // a scenario playing back repaints every month
+    glowAt = now; if (glow) glow.userData.raw = RAW;
     if (!LUM) lum();
     const { w, h, v } = GRID, TW = Math.min(w, tier === "epic" ? 8192 : 4096), TH = TW / 2;
     const data = glow ? glow.material.map.image.data : new Uint8Array(TW * TH * 4);
@@ -272,7 +276,7 @@ export function addPeople(world, tier, data) {
     //  three to four times as strong on Low, which is what helping switches to)
     glow = new THREE.Mesh(new THREE.SphereGeometry(1.0012, 256, 128),
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
-    glow.userData.stamp = gridStamp; glow.userData.glow = true;
+    glow.userData.stamp = gridStamp; glow.userData.glow = true; glow.userData.raw = RAW;
     world.add(glow);
   }
 
