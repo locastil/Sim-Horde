@@ -202,6 +202,7 @@ export function addOSM(world, tier, sim) {
   // the mountains are), see-through enough that the people inside still show
   // solid: drawn once per pixel with nothing behind them blended in (cheaper than see-through, and no flicker)
   const BLD_MAX = { low: 0, medium: 1500, high: 4000, epic: 8000 };    // buildings raised per tile, by quality
+  const btiles = new Map(); let bInflight = 0;                       // building tiles: "z:x:y" -> { state, feats, mesh, lod, used }
   const bldMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.4, depthWrite: false });   // see-through, one flat colour
   const bldRise = { value: 0 };                               // the buildings grow up out of the ground as you zoom in
   bldMat.onBeforeCompile = (sh) => {
@@ -435,7 +436,7 @@ export function addOSM(world, tier, sim) {
     }
     const objs = [lines, ppts, cpts];
     // buildings are raised later, only for the tiles near the middle of the view, a few milliseconds a frame
-    if (z >= WALK_Z && BLD_MAX[tier] && (L.building || []).length) { T.bld = { feats: L.building, LL }; T.latC = (latOf(y, z) + latOf(y + 1, z)) / 2; }   // (the map has buildings from this zoom in)
+    // (buildings come from their own tiles: see the building loader below)
     for (const o of objs) { o.visible = false; group.add(o); }
     Object.assign(T, { state: "ready", objs, walkers, movers, drivers, names: [...named.values()], ppd, cpd });
   }
@@ -443,12 +444,13 @@ export function addOSM(world, tier, sim) {
   // walls and a roof for each footprint (up to 3,000 a tile); heights from the map (render_height), or about two
   // storeys where it has none; one and a half times real height so they read from above. Walls are shaded by which
   // way they face (light from the north-west, like the hills), roofs a little lighter.
-  function buildings(feats, LL) {
+  function buildings(feats, LL, minH = 0, cap = BLD_MAX[tier]) {
     const pos = [], col = [], hh = [], H = 1.5 / 6371000, L0 = [-0.7071, 0.7071];
     let n = 0;
     const vtx = (lo, la, h, c) => { const phi = (lo + 180) * D, a = la * D, k = Math.cos(a); pos.push(-Math.cos(phi) * k, Math.sin(a), Math.sin(phi) * k); hh.push(h); col.push(c[0], c[1], c[2]); };
-    for (const f of feats) {
-      if (n++ > BLD_MAX[tier]) break;
+    const order = feats.map((f) => [f, Number(f.props.render_height) || 7]).filter(([, h]) => h >= minH).sort((a, b) => b[1] - a[1]);   // tallest first
+    for (const [f] of order) {
+      if (n++ > cap) break;
       const top = Math.max(3, Math.min(400, Number(f.props.render_height) || 7)) * H, bot = Math.max(0, Math.min(390, Number(f.props.render_min_height) || 0)) * H;
       for (const ring of f.lines) {
         if (ring.length < 6) continue;
@@ -538,20 +540,44 @@ export function addOSM(world, tier, sim) {
       M.op += ((zz === shown ? 1 : 0) - M.op) * Math.min(1, dt * 4);
       const o = M.op * fadeIn; M.line.opacity = 0.85 * o; M.people.opacity = 0.95 * o; M.car.opacity = o;
     }
-    // raise the buildings of the nearby tiles (within about 7 km of the middle of the view, under ~25 km up), a few at a time
-    // as high up as the map has buildings (its tiles carry them from zoom 13 in: about 75 km up)
-    const zb = [...mats.keys()].filter((zz) => zz >= WALK_Z && mats.get(zz).op > 0.3), bldOn = alt < 0.012 && zb.length > 0;
+    // ---- buildings, from their own map tiles (the map carries them from zoom 13 in), around the middle of the view,
+    // from as high as about 75 km up: from up high the tallest ones in a wide circle, closer in every building nearby
+    const bldOn = alt < 0.012 && template && BLD_MAX[tier] > 0;
     // they rise as you come in; seen from high up they stand up to three times as tall, so they still read
     bldRise.value += ((bldOn ? Math.min(1, (0.012 - alt) / 0.004) * (1 + 2 * Math.max(0, Math.min(1, (alt - 0.0015) / 0.008))) : 0) - bldRise.value) * Math.min(1, dt * 4);
     if (bldOn) {
-      const t0 = performance.now(), kx = 111.32 * Math.cos(lat * D), reach = Math.max(7, Math.min(40, alt * 6371 * 0.9));   // about as far as the view reaches
-      const near = [...tiles.values()].filter((T) => T.bld && !T.bldMesh && T.used === t && T.objs)
-        .map((T) => [T, Math.hypot((T.lonC - lon) * kx, (T.latC - lat) * 110.57)]).filter(([, d]) => d < reach).sort((a, b) => a[1] - b[1]);
-      for (const [T] of near) {
-        T.bldMesh = buildings(T.bld.feats, T.bld.LL) || "none";
-        if (T.bldMesh !== "none") { T.objs.push(T.bldMesh); group.add(T.bldMesh); }
-        if (performance.now() - t0 > 6) break;                    // the rest next frame
+      const bz = alt < 0.002 ? 14 : 13, minH = alt < 0.002 ? 0 : Math.min(60, Math.max(0, (alt - 0.002) * 6000)), lod = `${bz}:${Math.round(minH / 10)}`;
+      const reach = Math.max(4, Math.min(14, alt * 6371 * 0.5)), kx = 111.32 * Math.cos(lat * D);
+      const n2 = 1 << bz, cx = tileX(lon, bz), cy = tileY(lat, bz), span = Math.ceil(reach / ((40075 * Math.cos(lat * D)) / n2));
+      const want = [];
+      for (let x = Math.floor(cx) - span; x <= Math.floor(cx) + span; x++) for (let y = Math.floor(cy) - span; y <= Math.floor(cy) + span; y++) {
+        if (y < 0 || y >= n2) continue;
+        const d = Math.hypot((lonOf(x + 0.5, bz) - lon) * kx, (latOf(y + 0.5, bz) - lat) * 110.57);
+        if (d < reach * 1.2) want.push([x, y, d]);
       }
+      want.sort((a, b) => a[2] - b[2]);
+      const t0 = performance.now();
+      for (const [x, y] of want.slice(0, 49)) {
+        const k = bz + ":" + x + ":" + y; let B = btiles.get(k);
+        if (!B) { B = { state: "new" }; btiles.set(k, B); }
+        B.used = t;
+        if (B.state === "new" && bInflight < 4) {
+          B.state = "loading"; bInflight++;
+          const xx = ((x % n2) + n2) % n2;
+          fetch(template.replace("{z}", bz).replace("{x}", xx).replace("{y}", y)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+            .then((ab) => { B.feats = decode(new Uint8Array(ab), ["building"]).building || []; B.LL = (u, v) => [lonOf(x + u, bz), latOf(y + v, bz)]; B.state = "ready"; })
+            .catch(() => { B.state = "new"; }).finally(() => { bInflight--; });
+        }
+        if (B.state === "ready" && B.lod !== lod && performance.now() - t0 < 6) {     // raise (or re-raise for this height) a few each frame
+          if (B.mesh) { group.remove(B.mesh); B.mesh.geometry.dispose(); B.mesh = null; }
+          B.mesh = buildings(B.feats, B.LL, minH, bz === 13 ? Math.round(BLD_MAX[tier] / 2) : BLD_MAX[tier]); B.lod = lod;
+          if (B.mesh) group.add(B.mesh);
+        }
+      }
+    }
+    for (const [k, B] of btiles) {
+      if (B.mesh) B.mesh.visible = bldOn && B.used === t && bldRise.value > 0.01;
+      if (B.used < t - 30 || btiles.size > 120 && B.used !== t) { if (B.mesh) { group.remove(B.mesh); B.mesh.geometry.dispose(); } btiles.delete(k); }
     }
     if (tiles.size > 150) for (const [k, T] of [...tiles].sort((a, b) => a[1].used - b[1].used).slice(0, tiles.size - 110)) { drop(T); tiles.delete(k); }
 
@@ -559,7 +585,7 @@ export function addOSM(world, tier, sim) {
     for (const T of tiles.values()) {
       if (!T.objs) continue;
       const op = matsFor(T.z).op, vis = T.used === t && op > 0.01;
-      for (const o of T.objs) o.visible = vis && (o !== T.bldMesh || bldRise.value > 0.01);
+      for (const o of T.objs) o.visible = vis;
       if (vis) live.push(T);
     }
     for (const T of live) {
