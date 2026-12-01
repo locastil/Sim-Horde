@@ -10,7 +10,7 @@ const WORLD_RANGES = { base: [-3.6, -1.6], w_trait: [0.3, 1.6], w_stress: [0.2, 
 const FEATURES = ["pov", "dens", "unemp", "ineq", "young", "net", "emp", "hours"];
 const FEAT_DEFAULT = { emp: 0.45, hours: 0 };
 // where each day's encounters happen (world_kernel.PLACES): off until the places test passes
-const PLACES = { on: false, work: 0.45, soc_wd: 0.2, soc_we: 0.4, soc_non: 0.3, cw: 0, cs: 0, gs: 0 };
+const PLACES = { on: true, work: 0.45, soc_wd: 0.2, soc_we: 0.4, soc_non: 0.3, cw: 0, cs: 0.3, gs: 0.5 };   // "friends only", adopted Nov 30, 2026
 const PRESSURE = ["stress", "irr", "leave", "kind"];
 const STATE_TAG = "f16v1:";
 const MAX_AGENTS = 4000000;

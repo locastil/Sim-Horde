@@ -34,7 +34,7 @@ FEAT_DEFAULT = dict(emp=0.45, hours=0.0)                       # emp: share of e
 # rest at home and around the neighbourhood. cw: run-ins at work turn rude a little more easily (strain); cs: out with
 # friends a little less; gs: kindness out with friends builds more connection. Longer working hours: more of a
 # worker's day at work, less out. With cw = cs = gs = 0 the places change nothing.
-PLACES = dict(on=False, work=0.45, soc_wd=0.2, soc_we=0.4, soc_non=0.3, cw=0.0, cs=0.0, gs=0.0)
+PLACES = dict(on=True, work=0.45, soc_wd=0.2, soc_we=0.4, soc_non=0.3, cw=0.0, cs=0.3, gs=0.5)   # "friends only": adopted Nov 30, 2026 (places test)
 PRESSURE = ("stress", "irr", "leave", "kind")                  # political pressure on a nation this month
 STATE_KEYS = ("trait", "stress", "irr", "conn")
 # isolation and hardship: where work and money are scarce, people have fewer chances to connect, so the connection

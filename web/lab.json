@@ -556,6 +556,17 @@
    },
    "status": "kept",
    "why": "Before, in the poorest countries almost everyone carried most hardships at once, each counted in full, so scores piled up near 0 (17 countries below 1.5; real surveys never go below about 1.4). With it, no country falls below 1.5 on either half (lowest 1.87 and 1.67), the 15 poorest average 4.0 instead of 2.8, the order of countries matches the surveys as before (0.81 and 0.82), and the richest barely move (US 9.03 either way). Ten simulated years stayed stable. A second idea, connection counting more under hardship, made things worse and was rejected."
+  },
+  {
+   "id": "places",
+   "name": "Places: work, friends, home",
+   "what": "Each simulated person's daily encounters now happen somewhere. On weekdays, people who work have part of theirs at work; everyone has some out with friends (more at weekends) and the rest at home and around the neighbourhood. Out with friends, run-ins turn rude a little less easily and kindness builds more connection. Longer working hours mean more of a worker's day at work and less with friends.",
+   "source": "How many people work in each country: World Bank, employment-to-population ratio (ILO modelled estimates). Working hours by country (as in the working-hours variable). Checked against real life-satisfaction surveys at the start only: half the countries to pick, the other half to check.",
+   "quick": {
+    "note": "Places test: four versions against the model as it was, then ten simulated years"
+   },
+   "status": "kept",
+   "why": "Of the versions, \"friends only\" (no extra strain at work, warmer time with friends) put countries in the closest order to the surveys: 0.815 and 0.823 on the two halves, against 0.81 and 0.82 before. That's a small gain, about the size of chance (splitting encounters into places with no differences moved it by 0.003), so we kept it for what it adds to the model, not for the score. Ten simulated years stayed stable. Adding strain at work made the order worse and was rejected."
   }
  ],
  "migration_baseline": {
