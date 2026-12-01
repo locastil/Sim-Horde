@@ -448,7 +448,9 @@ export function addOSM(world, tier, sim) {
     const pos = [], col = [], hh = [], H = 1.5 / 6371000, L0 = [-0.7071, 0.7071];
     let n = 0;
     const vtx = (lo, la, h, c) => { const phi = (lo + 180) * D, a = la * D, k = Math.cos(a); pos.push(-Math.cos(phi) * k, Math.sin(a), Math.sin(phi) * k); hh.push(h); col.push(c[0], c[1], c[2]); };
-    const order = feats.map((f) => [f, Number(f.props.render_height) || 7]).filter(([, h]) => h >= minH).sort((a, b) => b[1] - a[1]);   // tallest first
+    // the biggest first: by height where the map gives one (from zoom 14), otherwise by footprint (zoom 13 has no heights)
+    const size = (f) => { const h = Number(f.props.render_height); if (h) return h * 1e6; const r = f.lines[0] || []; let a = 0; for (let i = 2; i < r.length; i += 2) a += r[i - 2] * r[i + 1] - r[i] * r[i - 1]; return Math.abs(a) * 1e6; };
+    const order = feats.map((f) => [f, size(f)]).filter(([f]) => !minH || !Number(f.props.render_height) || Number(f.props.render_height) >= minH).sort((a, b) => b[1] - a[1]);
     for (const [f] of order) {
       if (n++ > cap) break;
       const top = Math.max(3, Math.min(400, Number(f.props.render_height) || 7)) * H, bot = Math.max(0, Math.min(390, Number(f.props.render_min_height) || 0)) * H;
