@@ -44,8 +44,9 @@ export function addLift(m) {
   m.onBeforeCompile = (sh, r) => {
     if (prev) prev.call(m, sh, r);
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = GLSL + sh.vertexShader.replace("#include <begin_vertex>",
-      "#include <begin_vertex>\n  { float th = terrainH(transformed); if (th > 0.0) transformed += normalize(transformed) * (th + 0.00003); }");
+    // just before the position is projected, so whatever else moved it first (people going to work) is lifted too
+    sh.vertexShader = GLSL + sh.vertexShader.replace("#include <project_vertex>",
+      "{ float th = terrainH(transformed); if (th > 0.0) transformed += normalize(transformed) * (th + 0.00003); }\n#include <project_vertex>");
   };
   m.customProgramCacheKey = () => (key ? key() : "") + "|lift";
   m.needsUpdate = true;

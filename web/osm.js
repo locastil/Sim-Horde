@@ -58,7 +58,7 @@ export function decode(buf, want) {
         else if (t === 4) { const [ga, gb] = r.bytes(), sp = r.pos; r.pos = ga; geom = []; while (r.pos < gb) geom.push(r.varint()); r.pos = sp; }
         else r.skip(w);
       }
-      if (!(type === 2 || (type === 3 && (L.name === "landuse" || L.name === "building"))) || !geom) continue;   // lines, and land-use areas
+      if (!(type === 2 || (type === 3 && (L.name === "landuse" || L.name === "building")) || (type === 1 && L.name === "poi")) || !geom) continue;   // lines, land-use areas, and places (bars, cafes...)
       const lines = []; let x = 0, y = 0, cur = null;
       for (let i = 0; i < geom.length;) {
         const c = geom[i++], id = c & 7, n = c >> 3;
@@ -93,16 +93,120 @@ function at(rd, s, i = 1) {
   return [p[a] + (p[b] - p[a]) * f, p[a + 1] + (p[b + 1] - p[a + 1]) * f, (p[b] - p[a]) * Math.cos(p[a + 1] * D), p[b + 1] - p[a + 1], i];
 }
 
+// ---- a day in the life: where people are hour by hour, from home to work and out in the evening
+// The clock is the real one (each place by its own local time), or a whole day played in a minute (the "Play a
+// day" button). Weekday patterns, from the American Time Use Survey (BLS) and the European HETUS: most people leave
+// home between 6 and 9, work about eight and a half hours, and on a weekday evening about one in eight goes out to
+// eat, drink or see friends, mostly between 6 and 11 pm.
+export const DAY = { utc: { value: 0 }, playing: false, played: 0, SPEED: 24 / 60 };
+const nowUTC = () => { const d = new Date(); return d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600; };
+export const localHour = (lon) => ((DAY.utc.value + lon / 15) % 24 + 24) % 24;
+const WORK = ["commercial", "retail", "industrial", "hospital", "school", "university", "college", "kindergarten"];
+const OUT_POI = ["bar", "beer", "restaurant", "fast_food", "cafe", "ice_cream", "pub", "nightclub", "cinema", "theatre"];
+const STREET = (h) => (h < 5 ? 0.04 : h < 7 ? 0.17 : h < 9 ? 0.67 : h < 17 ? 1 : h < 20 ? 0.75 : h < 22 ? 0.33 : 0.1);    // out on the pavements, share of the busiest hour
+const DRIVE = (h) => (h < 5 ? 0.075 : h < 7 ? 0.3 : h < 9.5 ? 1 : h < 16 ? 0.5 : h < 19 ? 1 : h < 22 ? 0.3 : 0.125);       // on the roads, share of rush hour
+const gauss = (rnd) => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.2832 * rnd());
+const DAY_GLSL = `
+uniform float uUTC;
+attribute vec3 aWork; attribute vec3 aOut; attribute vec4 aSched; attribute vec4 aMeta;
+varying float vAlpha;
+float streetShare(float h) { return h < 5.0 ? 0.04 : h < 7.0 ? 0.17 : h < 9.0 ? 0.67 : h < 17.0 ? 1.0 : h < 20.0 ? 0.75 : h < 22.0 ? 0.33 : 0.1; }
+`;
+const DAY_VERTEX = `
+  {
+    float hl = mod(uUTC + (degrees(atan(position.z, -position.x)) - 180.0) / 15.0, 24.0);
+    float va = aMeta.x, br = 1.0;
+    if (aMeta.z > 0.5 && aMeta.z < 1.5) {
+      float tr = 0.4, h = hl < 4.0 ? hl + 24.0 : hl;     // the day runs from 4 am, so a late night out counts as the same evening
+      vec3 P = position;
+      if (aSched.x >= 0.0) {
+        if (h >= aSched.x && h < aSched.x + tr) { float f = (h - aSched.x) / tr; P = mix(position, aWork, f); va = mix(aMeta.x, aMeta.y, f); br = 1.7; }
+        else if (h >= aSched.x + tr && h < aSched.y) { P = aWork; va = aMeta.y; br = 1.5; }
+        else if (h >= aSched.y && h < aSched.y + tr) { float f = (h - aSched.y) / tr; P = mix(aWork, position, f); va = mix(aMeta.y, aMeta.x, f); br = 1.7; }
+      }
+      if (aSched.z >= 0.0) {
+        if (h >= aSched.z && h < aSched.z + tr) { float f = (h - aSched.z) / tr; P = mix(position, aOut, f); va = mix(aMeta.x, 1.0, f); br = 1.7; }
+        else if (h >= aSched.z + tr && h < aSched.w) { P = aOut; va = 1.0; br = 1.8; }
+        else if (h >= aSched.w && h < aSched.w + tr) { float f = (h - aSched.w) / tr; P = mix(aOut, position, f); va = mix(1.0, aMeta.x, f); br = 1.7; }
+      }
+      transformed = normalize(P) * length(position);
+    } else if (aMeta.z > 1.5) va = step(aMeta.w, streetShare(hl));
+    vAlpha = va;
+    #ifdef USE_COLOR
+    vColor.rgb = min(vColor.rgb * br, vec3(1.0));
+    #endif
+  }
+`;
+
+// Each person's day in this tile: when they leave for work and where it is (a work area here, or out of the tile if
+// there's none, so they fade away down the road), and whether they go out tonight (or on an errand by day) and where.
+// People from elsewhere come in too: commuters to the tile's work areas, and evening visitors to its bars and
+// restaurants, arriving from the tile's edge and leaving the same way.
+function plan(walkers, rnd, x, y, z, jobs, outs, nHomeCells, cap) {
+  const pt = (u, v) => [lonOf(x + u, z), latOf(y + v, z)];
+  const cell = (c) => pt(((c & 255) + rnd()) / 256, ((c >> 8) + rnd()) / 256);
+  const edge = () => { const s = (rnd() * 4) | 0, f = rnd(); return pt(s === 0 ? f : s === 1 ? 1 : s === 2 ? f : 0, s === 0 ? 0 : s === 1 ? f : s === 2 ? 1 : f); };
+  const d2 = (a, lo, la) => (a[0] - lo) ** 2 + (a[1] - la) ** 2;
+  const nearest = (lo, la, make, tries = 3) => { let best = null; for (let i = 0; i < tries; i++) { const c = make(); if (!best || d2(c, lo, la) < d2(best, lo, la)) best = c; } return best; };
+  const outPick = () => outs.length ? (() => { const k = ((rnd() * outs.length / 2) | 0) * 2; return pt(outs[k] + (rnd() - 0.5) * 0.004, outs[k + 1] + (rnd() - 0.5) * 0.004); })()
+    : jobs.length ? cell(jobs[(rnd() * jobs.length) | 0]) : null;   // no bars on the map here: the shopping streets
+  const jobPick = () => cell(jobs[(rnd() * jobs.length) | 0]);
+  const workDay = (d, lo, la, from) => {
+    d.leave = Math.max(5, Math.min(10.5, 7.75 + 0.8 * gauss(rnd)));
+    d.back = Math.max(d.leave + 4, Math.min(20, d.leave + 8.5 + 0.8 * gauss(rnd)));
+    if (jobs.length) { d.work = nearest(lo, la, jobPick); d.vWork = 1; }
+    else { d.work = nearest(lo, la, edge, 4); d.vWork = 0; }                 // works somewhere else: off down the road
+  };
+  const evening = (d, lo, la) => {
+    const o = outPick(); if (!o) return;
+    d.os = Math.max(17.5, Math.min(23, 19.3 + gauss(rnd))); if (d.back >= 0 && d.os < d.back + 0.5) d.os = d.back + 0.5;
+    d.oe = Math.min(27.5, d.os + 1 + 2 * rnd()); d.out = o;
+  };
+  const residents = walkers.filter((w) => w.home);
+  for (const w of residents) {
+    const d = { leave: -1, back: -1, os: -1, oe: -1, vHome: 1, vWork: 1, work: null, out: null };
+    const worker = rnd() < 0.45 * 0.85 * (w.war ? 0.55 : 1);                 // about 45% of people work, 85% of them on a given weekday
+    if (worker) workDay(d, w.lo, w.la);
+    if (rnd() < 0.12 * (w.war ? 0.3 : 1)) evening(d, w.lo, w.la);            // a weekday evening out
+    else if (!worker && rnd() < 0.25) {                                       // or an errand by day
+      const o = outPick(); if (o) { d.os = 10 + 5 * rnd(); d.oe = d.os + 0.75 + rnd(); d.out = o; }
+    }
+    w.day = d.leave >= 0 || d.os >= 0 ? d : null;                            // (people inherited from the tile above get a day planned here)
+  }
+  if (!residents.length) return;
+  const like = () => residents[(rnd() * residents.length) | 0];
+  // commuters coming in to this tile's work areas, and evening visitors to its bars and restaurants
+  const jobShare = jobs.length / 65536, homeShare = nHomeCells / 65536;
+  const nIn = Math.min(cap, Math.round(residents.length * 0.38 * Math.min(4, jobShare / Math.max(0.05, homeShare))));
+  const nEve = Math.min(cap / 3, Math.round(Math.min(outs.length / 2 * 4, residents.length * 0.15)));
+  for (let i = 0; i < nIn + nEve; i++) {
+    const s = like(), [lo, la] = edge(), d = { leave: -1, back: -1, os: -1, oe: -1, vHome: 0, vWork: 1, work: null, out: null };
+    if (i < nIn) { if (!jobs.length) break; d.leave = Math.max(5, Math.min(10.5, 7.75 + 0.8 * gauss(rnd))); d.back = Math.max(d.leave + 4, Math.min(20, d.leave + 8.5 + 0.8 * gauss(rnd))); d.work = jobPick(); }
+    else evening(d, lo, la);
+    if (d.leave < 0 && d.os < 0) continue;
+    walkers.push({ lo, la, dx: 0, dy: 0, ph: 0, sp: 0, r: rnd(), m: s.m, war: s.war, home: false, visitor: true, c: s.m.map((v) => v * 0.85), day: d });
+  }
+}
+
 // sim: { density(lon, lat) -> [people per km², nearest city {mood, war, iso}], vehicles(city) -> per 1,000 people or null, tex }
 export function addOSM(world, tier, sim) {
   const group = new THREE.Group(); world.add(group);
   const [PB, CB] = BUDGET[tier] || BUDGET.medium;
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const mats = new Map();                                    // zoom level -> its materials and how faded in it is
+  function dayMaterial(m) {
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uUTC = DAY.utc;
+      sh.vertexShader = DAY_GLSL + sh.vertexShader.replace("#include <color_vertex>", "#include <color_vertex>\n" + DAY_VERTEX);
+      sh.fragmentShader = "varying float vAlpha;\n" + sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n  diffuseColor.a *= vAlpha;");
+    };
+    m.customProgramCacheKey = () => "osm-day";
+    return m;
+  }
   const matsFor = (z) => {
     if (!mats.has(z)) mats.set(z, { op: 0,
       line: new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false }),
-      people: new THREE.PointsMaterial({ size: z < 13 ? 2.8 : 3.0, sizeAttenuation: false, map: sim.tex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false }),
+      people: dayMaterial(new THREE.PointsMaterial({ size: z < 13 ? 2.8 : 3.0, sizeAttenuation: false, map: sim.tex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false })),
       car: new THREE.PointsMaterial({ size: z >= 12 ? 3.8 : 3.0, sizeAttenuation: false, map: sim.tex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false }) });
     return mats.get(z);
   };
@@ -128,7 +232,7 @@ export function addOSM(world, tier, sim) {
   function fetchTile(T, z, x, y) {
     const n = 1 << z, xx = ((x % n) + n) % n;
     fetch(template.replace("{z}", z).replace("{x}", xx).replace("{y}", y)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
-      .then((ab) => build(T, z, x, y, decode(new Uint8Array(ab), z >= 14 ? ["transportation", "transportation_name", "landuse", "building"] : z >= WALK_Z ? ["transportation", "landuse", "building"] : ["transportation", "landuse"])))
+      .then((ab) => build(T, z, x, y, decode(new Uint8Array(ab), z >= 14 ? ["transportation", "transportation_name", "landuse", "building", "poi"] : z >= WALK_Z ? ["transportation", "landuse", "building", "poi"] : ["transportation", "landuse"])))
       .catch(() => { T.state = "failed"; T.failedAt = t; })
       .finally(() => { inflight--; pump(); });
   }
@@ -167,20 +271,30 @@ export function addOSM(world, tier, sim) {
     let dsum = 0, dmax = 1;
     for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { const dd = sim.density(lon0 + (a + 0.5) * (lon1 - lon0) / 4, lat0 + (b + 0.5) * (lat1 - lat0) / 4)[0]; dsum += dd; dmax = Math.max(dmax, dd); }
     const people = (dsum / 16) * area;
-    const hour = ((new Date().getUTCHours() + new Date().getUTCMinutes() / 60 + (lon0 + lon1) / 30) % 24 + 24) % 24;
+    T.lonC = (lon0 + lon1) / 2;                                   // for the local time of day (the day clock)
     // where people live: the map's residential areas, drawn into a small mask for this tile
     const homes = [], mask = new Uint8Array(65536);                                        // mask cells (0..255 x 0..255) that are residential
+    const jobs = [], jobMask = new Uint8Array(65536);                                      // cells where people work: offices, shops, industry, schools, hospitals
     if (z >= PEOPLE_Z) {
-      const N = 256, cv = document.createElement("canvas"); cv.width = cv.height = N;
-      const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.beginPath();
-      // close up, people are inside the buildings themselves; further out, anywhere in a residential area
+      const N = 256;
+      const paint = (areas) => {
+        const cv = document.createElement("canvas"); cv.width = cv.height = N;
+        const g = cv.getContext("2d", { willReadFrequently: true }); g.fillStyle = "#fff"; g.beginPath();
+        for (const f of areas)
+          for (const ring of f.lines) { g.moveTo(ring[0] * N, ring[1] * N); for (let i = 2; i < ring.length; i += 2) g.lineTo(ring[i] * N, ring[i + 1] * N); g.closePath(); }
+        g.fill("evenodd");
+        return g.getImageData(0, 0, N, N).data;
+      };
+      const wk = paint((L.landuse || []).filter((f) => WORK.includes(f.props.class)));
+      for (let i = 0; i < N * N; i++) if (wk[i * 4 + 3] > 127) { jobs.push(i); jobMask[i] = 1; }
+      // close up, people are inside the buildings themselves (not the ones in work areas); further out, anywhere in a residential area
       const areas = (L.building || []).length > 20 ? L.building : (L.landuse || []).filter((f) => ["residential", "suburb", "quarter", "neighbourhood"].includes(f.props.class));
-      for (const f of areas)
-        for (const ring of f.lines) { g.moveTo(ring[0] * N, ring[1] * N); for (let i = 2; i < ring.length; i += 2) g.lineTo(ring[i] * N, ring[i + 1] * N); g.closePath(); }
-      g.fill("evenodd");
-      const px = g.getImageData(0, 0, N, N).data;
-      for (let i = 0; i < N * N; i++) if (px[i * 4 + 3] > 127) { homes.push(i); mask[i] = 1; }
+      const px = paint(areas), useB = (L.building || []).length > 20;
+      for (let i = 0; i < N * N; i++) if (px[i * 4 + 3] > 127 && !(useB && jobMask[i])) { homes.push(i); mask[i] = 1; }
     }
+    // places to go out: bars, pubs, restaurants, cafes, cinemas (close up, from the map); further out, the shopping streets
+    const outs = [];
+    for (const f of L.poi || []) if (OUT_POI.includes(f.props.class) || OUT_POI.includes(f.props.subclass)) for (const pt of f.lines) outs.push(pt[0], pt[1]);
     // the simulation's people: most at home in those areas, a share out on the pavements close up (more by day
     // than at night). Where the map has no residential areas, homes go just off the roads instead.
     // One set of people at every distance: a tile keeps the dots of the tile above it that fall inside it (and
@@ -190,7 +304,7 @@ export function addOSM(world, tier, sim) {
       // one ratio for every tile at this zoom (planned for 2,000 people per km², with room for three times that in the busiest places), so more
       // dots always means more people, and each dot stands for fewer people the closer you zoom
       ppd = Math.max(1, Math.ceil((2000 * area) / PB));
-      const close = z >= WALK_Z, outShare = !close ? 0 : hour < 5 ? 0.005 : hour < 7 ? 0.02 : hour < 9 ? 0.08 : hour < 17 ? 0.12 : hour < 20 ? 0.09 : hour < 22 ? 0.04 : 0.012;
+      const close = z >= WALK_Z, outShare = !close ? 0 : 0.12;   // out on the pavements at the busiest hour; the day clock shows the right share
       const nP = Math.min(PB * 3, Math.round(people / ppd)), nOut = Math.round(nP * outShare);
       const pick = () => { let r = rnd() * totalLen; for (const rd of roads) if ((r -= rd.len) <= 0) return rd; return roads[roads.length - 1]; };
       const inBuildings = (L.building || []).length > 20, maskShare = homes.length / 65536;
@@ -239,11 +353,12 @@ export function addOSM(world, tier, sim) {
         const b = (w.home ? (close ? 0.42 + 0.18 * w.r : 0.75 + 0.25 * w.r) : 0.8 + 0.2 * w.r) * (w.war ? 0.45 : 1);
         w.c = w.m.map((v) => v * b);
       }
+      if (z >= 9) plan(walkers, rnd, x, y, z, jobs, outs, homes.length, PB);
     }
     // cars: as many as are really on the road at this hour for this many people (a few in a hundred at rush hour,
     // almost none at night, about 1.3 people a car), on the same scale as the people dots when they show
     if (roads.length) {
-      const driving = hour < 5 ? 0.003 : hour < 7 ? 0.012 : hour < 9.5 ? 0.04 : hour < 16 ? 0.02 : hour < 19 ? 0.04 : hour < 22 ? 0.012 : 0.005;
+      const driving = 0.04;                                         // rush hour; the day clock shows the right share (DRIVE)
       const weight = roads.map((rd) => { if (!rd.cars) return 0; const m = at(rd, rd.len / 2), [d, ct] = sim.density(m[0], m[1]); rd.war = ct && ct.war; return rd.len * rd.cars * (0.3 + Math.min(1, Math.sqrt(d / 800))) * (rd.war ? 0.3 : 1); });
       const wsum = weight.reduce((a, b) => a + b, 0) || 1, spd = z >= 12 ? 1 : Math.pow(2, 12 - z) * 0.6;   // faster when far out, so you can see them move
       // scaled by how many vehicles people there own (the driving shares above are for about 600 per 1,000 people)
@@ -253,13 +368,23 @@ export function addOSM(world, tier, sim) {
       const total = cars / cpd;
       roads.forEach((rd, k) => {
         const m = Math.floor((total * weight[k]) / wsum + rnd());
-        for (let i = 0; i < m; i++) drivers.push({ rd, s: rnd() * rd.len, i: 1, v: (rd.cars > 4 ? 0.09 : 0.05) * spd * (0.7 + rnd() * 0.6) * (i % 2 ? -1 : 1), tail: i % 2 });
+        for (let i = 0; i < m; i++) drivers.push({ rd, s: rnd() * rd.len, i: 1, v: (rd.cars > 4 ? 0.09 : 0.05) * spd * (0.7 + rnd() * 0.6) * (i % 2 ? -1 : 1), tail: i % 2, r: rnd() });
       });
     }
     const pg = new THREE.BufferGeometry(), pc = new Float32Array(walkers.length * 3), pp = new Float32Array(walkers.length * 3);
-    walkers.forEach((w, i) => { pc.set(w.c, i * 3); put(pp, i, w.lo, w.la); });
+    const aW = new Float32Array(walkers.length * 3), aO = new Float32Array(walkers.length * 3), aS = new Float32Array(walkers.length * 4), aM = new Float32Array(walkers.length * 4);
+    walkers.forEach((w, i) => {
+      pc.set(w.c, i * 3); put(pp, i, w.lo, w.la);
+      const d = w.day;
+      if (d && d.work) put(aW, i, d.work[0], d.work[1]); else aW.set(pp.subarray(i * 3, i * 3 + 3), i * 3);
+      if (d && d.out) put(aO, i, d.out[0], d.out[1]); else aO.set(pp.subarray(i * 3, i * 3 + 3), i * 3);
+      aS.set(d ? [d.leave, d.back, d.os, d.oe] : [-1, -1, -1, -1], i * 4);
+      aM.set([d ? d.vHome : 1, d ? d.vWork : 1, d ? 1 : w.home ? 0 : 2, w.r || 0], i * 4);
+    });
     const movers = walkers.map((w, i) => (w.sp ? i : -1)).filter((i) => i >= 0);
     pg.setAttribute("position", new THREE.BufferAttribute(pp, 3)); pg.setAttribute("color", new THREE.BufferAttribute(pc, 3));
+    pg.setAttribute("aWork", new THREE.BufferAttribute(aW, 3)); pg.setAttribute("aOut", new THREE.BufferAttribute(aO, 3));
+    pg.setAttribute("aSched", new THREE.BufferAttribute(aS, 4)); pg.setAttribute("aMeta", new THREE.BufferAttribute(aM, 4));
     const ppts = new THREE.Points(pg, M.people); ppts.frustumCulled = false; ppts.renderOrder = 2;
     const cg = new THREE.BufferGeometry();
     cg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(drivers.length * 3), 3)); cg.setAttribute("color", new THREE.BufferAttribute(new Float32Array(drivers.length * 3), 3));
@@ -315,6 +440,8 @@ export function addOSM(world, tier, sim) {
   // returns how far the real people have taken over from the simulated dots (0 to 1)
   function update(dt, lon, lat, alt, aspect, camera, box) {
     t += dt;
+    if (DAY.playing) { DAY.utc.value += dt * DAY.SPEED; DAY.played += dt * DAY.SPEED; if (DAY.played >= 24) { DAY.playing = false; DAY.played = 0; } }
+    else DAY.utc.value = nowUTC();
     const on = alt < START && template;
     group.visible = !!on;
     if (!on) { if (box) box.hidden = true; return 0; }
@@ -356,8 +483,9 @@ export function addOSM(world, tier, sim) {
         T.movers.forEach((i) => { const w = T.walkers[i], r = 0.006 * Math.sin(t * 0.35 * w.sp + w.ph); put(pa, i, w.lo + (w.dx * r) / (111.32 * Math.cos(w.la * D)), w.la + (w.dy * r) / 110.57); });
         T.objs[1].geometry.attributes.position.needsUpdate = true;
       }
-      const ca = T.objs[2].geometry.attributes.position.array, cc = T.objs[2].geometry.attributes.color.array;
+      const ca = T.objs[2].geometry.attributes.position.array, cc = T.objs[2].geometry.attributes.color.array, drive = DRIVE(localHour(T.lonC || 0));
       T.drivers.forEach((q, i) => {
+        if (q.r > drive) { ca[i * 3] = ca[i * 3 + 1] = 0; ca[i * 3 + 2] = 0.5; return; }    // not on the road at this hour (hidden inside the globe)
         if (!still) { q.s += q.v * dt; if (q.s > q.rd.len) { q.s -= q.rd.len; q.i = 1; } else if (q.s < 0) { q.s += q.rd.len; q.i = q.rd.cum.length - 1; } }
         const p = at(q.rd, q.s, q.i); q.i = p[4];
         const g = Math.min(1, Math.sin((q.s / q.rd.len) * Math.PI) * 4);   // fade where the road ends
