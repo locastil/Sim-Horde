@@ -10,6 +10,7 @@ import { addPeople } from "/people.js";
 import { addLocal } from "/local.js";
 import { addMoon } from "/moon.js";
 import { addWeather } from "/weather.js";
+import { addTerrain, U as TERRAIN } from "/terrain.js";
 const MOON = !new URLSearchParams(location.search).has("nomoon");  // the moon is on for everyone (?nomoon hides it)
 
 const TIERS = {
@@ -228,6 +229,7 @@ export function mountGlobe(root, opts = {}) {
   let weather = null, weatherOn = false;
   const cheapSky = () => tier === "low" || handheld;        // phones and Low: one picture, shorter wind paths
   let traffic = null, people = null, local = null, moon = null, atmoMat = null, peopleKey = "";
+  let terrain = null, liftScan = 0;
   // the city lights only need redrawing when which countries are at war changes
   const warKey = () => Object.entries((tdata.globe && tdata.globe.nations) || {}).filter(([, n]) => n.conflict).map(([k]) => k).join();
   const refreshPeople = (force) => {
@@ -317,6 +319,8 @@ export function mountGlobe(root, opts = {}) {
     scene.add(new THREE.AmbientLight(0xffffff, 2.65));
     earth = new THREE.Mesh(new THREE.SphereGeometry(1, T.seg, T.seg / 2), mat);
     world.add(earth);
+    if (terrain) terrain.dispose();
+    terrain = addTerrain(world, earth, tier);            // mountains that rise as you zoom in (terrain.js)
     addLines(T, myBuild); spotGroup = null; drawSpots();
     people = addPeople(world, tier, null); dotScale(); document.querySelectorAll(".city-names, .street-names").forEach((b) => (b.textContent = "")); local = addLocal(world, tier); refreshPeople(true);
     traffic = addTraffic(world, tier, tdata.globe && tdata.cities ? tdata : null);
@@ -386,6 +390,15 @@ export function mountGlobe(root, opts = {}) {
     if (pieceGroup) { pulse += dt; pieceGroup.children.forEach((l) => (l.material.opacity = piece && piece.state === "done" ? Math.max(0, 1 - (pulse - piece.doneAt) * 0.8) : 0.55 + 0.4 * Math.sin(pulse * 3))); }
     lat = Math.max(-70, Math.min(75, lat));
     lon = ((((lon + 180) % 360) + 360) % 360) - 180;              // keep it in -180..180 as the globe spins
+    if (terrain) {
+      terrain.update(lon, lat, alt(), now);
+      const ground = terrain.heightAt(lon, lat);                  // never inside a mountain
+      if (alt() < ground + AMIN) zoom = 1 + ground + AMIN;
+      if (now - liftScan > 1000) {                                 // lift what's drawn on the ground (roads and so on come and go)
+        liftScan = now; terrain.scan(world);
+        world.children.forEach((o) => { if (o.userData.glow) o.material.depthTest = TERRAIN.tLift.value <= 0; });   // the city glow lies over the hills
+      }
+    }
     tilt.rotation.x = lat * Math.PI / 180;
     world.rotation.y = -(lon + 90) * Math.PI / 180;
     pitch = Math.min(pitch, pitchMax()); if (pitch < 1e-4) pitch = 0;
@@ -395,7 +408,7 @@ export function mountGlobe(root, opts = {}) {
       const a = alt(), sp = Math.sin(pitch), cp = Math.cos(pitch), fx = Math.sin(heading), fy = Math.cos(heading);
       camera.up.set(fx, fy, 0); camera.position.set(-fx * a * sp, -fy * a * sp, 1 + a * cp); camera.lookAt(0, 0, 1);
     } else { camera.up.set(0, 1, 0); camera.position.set(0, 0, zoom); camera.lookAt(0, 0, 0); }
-    const near = Math.max(1e-5, Math.min(0.1, alt() * 0.3));
+    const near = Math.max(1e-5, Math.min(0.1, (alt() - (terrain ? terrain.heightAt(lon, lat) : 0)) * 0.3));
     if (Math.abs(camera.near - near) > near * 0.05) { camera.near = near; camera.updateProjectionMatrix(); }
     if (atmoMat) atmoMat.uniforms.k.value = (tier === "epic" ? 0.3 : 0.24) * Math.min(1, alt() / 0.4);   // a thin haze at the edge, not a glow
     if (traffic) traffic.update(dt);

@@ -1,0 +1,190 @@
+// Mountains you can see rise as you zoom in: the ground near the middle of the view is lifted by its real height,
+// from the AWS Open Data terrain tiles (Mapzen Terrarium: SRTM, GMTED, ETOPO1), twice as tall as life so they read
+// at globe scale, and shaded by the slope of the land. Far out the globe stays a smooth ball. Everything drawn on
+// the ground (city lights, roads, cars, people, borders) is lifted by the same heights, so it stays on the land
+// instead of disappearing into the hills. The sea floor stays flat (the sea covers it).
+import * as THREE from "/vendor/three.min.js";
+
+const D = Math.PI / 180, TILE = 256, SRC = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/";
+const EXAG = 2.0, R_EARTH = 6371000;
+const START = 0.25, FULL = 0.12;                    // camera heights (earth radius = 1): starts rising, fully risen
+const SIZE = { low: 0, medium: 6, high: 8, epic: 8 }, GRIDN = { medium: 160, high: 256, epic: 320 };
+
+// shared by every lifted material: the height field, where it lies (in web-mercator units 0..1) and how much it lifts
+export const U = { tH: { value: null }, tBox: { value: new THREE.Vector4(0, 1, 0, 1) }, tLift: { value: 0 } };
+
+// the same lookup in every shader: height in globe radii at a point on the ground (0 outside the field), and where
+// it was read (xy) and how far inside the field (z: fades to 0 at the edges so there's no step)
+const GLSL = `
+uniform sampler2D tH; uniform vec4 tBox; uniform float tLift;
+vec3 terrainAt(vec3 p) {
+  vec3 n = normalize(p);
+  float lat = asin(clamp(n.y, -1.0, 1.0));
+  float mx = atan(n.z, -n.x) / 6.28318531;                       // the globe's longitude + 180, as 0..1
+  mx -= floor(mx);
+  float my = 0.5 - log(tan(0.78539816 + clamp(lat, -1.48, 1.48) * 0.5)) / 6.28318531;
+  float dx = mx - tBox.x; dx -= floor(dx);
+  vec2 uv = vec2(dx / tBox.y, (my - tBox.z) / tBox.w);
+  if (uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec3(0.0);
+  return vec3(uv, smoothstep(0.0, 0.1, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y))));
+}
+float terrainH(vec3 p) {
+  if (tLift <= 0.0) return 0.0;
+  vec3 t = terrainAt(p);
+  if (t.z <= 0.0) return 0.0;
+  return max(texture2D(tH, t.xy).r, 0.0) * tLift * t.z;
+}
+`;
+
+// lift anything drawn on the ground by the height under it (plus a hair, so it sits on the surface, not in it)
+export function addLift(m) {
+  if (!m || m.userData.lift) return;
+  m.userData.lift = true;
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey && m.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : null;
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(m, sh, r);
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = GLSL + sh.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\n  { float th = terrainH(transformed); if (th > 0.0) transformed += normalize(transformed) * (th + 0.00003); }");
+  };
+  m.customProgramCacheKey = () => (key ? key() : "") + "|lift";
+  m.needsUpdate = true;
+}
+
+// mercator <-> degrees
+const mercY = (lat) => 0.5 - Math.log(Math.tan(Math.PI / 4 + Math.max(-85, Math.min(85, lat)) * D / 2)) / (2 * Math.PI);
+const latOfY = (y) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) / D;
+
+const cache = new Map();                              // "z/x/y" -> Float32Array heights (or a promise)
+function tile(z, x, y) {
+  const k = `${z}/${x}/${y}`;
+  if (cache.has(k)) return cache.get(k);
+  const p = new Promise((ok) => {
+    const im = new Image(); im.crossOrigin = "anonymous";
+    im.onload = () => {
+      const c = document.createElement("canvas"); c.width = c.height = TILE;
+      const x2 = c.getContext("2d", { willReadFrequently: true }); x2.drawImage(im, 0, 0);
+      const d = x2.getImageData(0, 0, TILE, TILE).data, h = new Float32Array(TILE * TILE);
+      for (let i = 0; i < h.length; i++) h[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
+      cache.set(k, h); ok(h);
+    };
+    im.onerror = () => { cache.delete(k); ok(null); };
+    im.src = `${SRC}${z}/${x}/${y}.png`;
+  });
+  cache.set(k, p);
+  if (cache.size > 400) cache.delete(cache.keys().next().value);
+  return p;
+}
+
+export function addTerrain(world, earth, tier) {
+  const n = SIZE[tier] || 0;
+  const none = { update() {}, heightAt: () => 0, lift: () => 0, scan() {}, dispose() {} };
+  if (!n) return none;
+  const W = n * TILE, field = new Float32Array(W * W), half = new Uint16Array(W * W);
+  const tex = new THREE.DataTexture(half, W, W, THREE.RedFormat, THREE.HalfFloatType);
+  tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  U.tH.value = tex; U.tLift.value = 0;
+  let box = null, want = null, busy = false, settle = 0, mesh = null, cpu = null;
+
+  // the ground itself, over the field: the globe's own picture, lifted and shaded by the slope
+  const mat = new THREE.MeshLambertMaterial({ map: earth.material.map });
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U, { tMpt: { value: new THREE.Vector2(1, 1) } });
+    mat.userData.sh = sh;
+    sh.vertexShader = GLSL + "varying vec3 vT;\n" + sh.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\n  vT = terrainAt(transformed); if (tLift <= 0.0) vT.z = 0.0;\n  transformed += normalize(transformed) * terrainH(transformed);");
+    sh.fragmentShader = "uniform sampler2D tH; uniform vec2 tMpt; varying vec3 vT;\n" + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+  if (vT.z > 0.0) {
+    vec2 e = vec2(1.0) / vec2(textureSize(tH, 0));
+    float hl = max(texture2D(tH, vT.xy - vec2(e.x, 0.0)).r, 0.0), hr = max(texture2D(tH, vT.xy + vec2(e.x, 0.0)).r, 0.0);
+    float hn = max(texture2D(tH, vT.xy - vec2(0.0, e.y)).r, 0.0), hs = max(texture2D(tH, vT.xy + vec2(0.0, e.y)).r, 0.0);
+    vec3 nrm = normalize(vec3(-(hr - hl) / (2.0 * tMpt.x) * 3.0, -(hn - hs) / (2.0 * tMpt.y) * 3.0, 1.0));
+    vec3 L = normalize(vec3(-0.6, 0.6, 0.55));                       // sun from the north-west, like the relief from space
+    float s = dot(nrm, L) / L.z;
+    diffuseColor.rgb *= clamp(mix(1.0, s, 0.85 * vT.z), 0.3, 1.6);
+  }`);
+  };
+  mat.customProgramCacheKey = () => "terrain-ground";
+
+  function buildMesh(b) {
+    const N = GRIDN[tier] || 160, pos = new Float32Array((N + 1) * (N + 1) * 3), uv = new Float32Array((N + 1) * (N + 1) * 2), idx = [];
+    for (let j = 0; j <= N; j++) {
+      const la = latOfY(b.y0 + b.h * j / N);
+      for (let i = 0; i <= N; i++) {
+        const lo = (b.x0 + b.w * i / N) * 360 - 180, phi = (lo + 180) * D, k = j * (N + 1) + i, r = 1.000012;
+        pos[k * 3] = -Math.cos(phi) * Math.cos(la * D) * r; pos[k * 3 + 1] = Math.sin(la * D) * r; pos[k * 3 + 2] = Math.sin(phi) * Math.cos(la * D) * r;
+        uv[k * 2] = (((lo + 180) / 360) % 1 + 1) % 1; uv[k * 2 + 1] = (la + 90) / 180;
+        if (i < N && j < N) idx.push(k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeBoundingSphere();
+    if (mesh) { world.remove(mesh); mesh.geometry.dispose(); }
+    mesh = new THREE.Mesh(g, mat); mesh.userData.noLift = true; mesh.frustumCulled = false;
+    world.add(mesh);
+  }
+
+  async function load(z, cx, cy) {
+    busy = true;
+    const T = 2 ** z, x0 = cx - Math.floor(n / 2), y0 = Math.max(0, Math.min(T - n, cy - Math.floor(n / 2)));
+    const parts = [];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) parts.push(tile(z, ((x0 + i) % T + T) % T, y0 + j));
+    const got = await Promise.all(parts);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const h = got[j * n + i];
+      for (let r = 0; r < TILE; r++) {
+        const o = (j * TILE + r) * W + i * TILE;
+        if (h) field.set(h.subarray(r * TILE, r * TILE + TILE), o); else field.fill(0, o, o + TILE);
+      }
+    }
+    for (let i = 0; i < field.length; i++) half[i] = THREE.DataUtils.toHalfFloat(field[i]);
+    tex.needsUpdate = true;
+    box = { z, cx, cy, x0: (((x0 / T) % 1) + 1) % 1, w: n / T, y0: y0 / T, h: n / T };
+    U.tBox.value.set(box.x0, box.w, box.y0, box.h);
+    cpu = { box, field };
+    const sh = mat.userData.sh, latc = latOfY(box.y0 + box.h / 2);
+    const mpt = new THREE.Vector2(2 * Math.PI * R_EARTH * Math.cos(latc * D) * box.w / W, 2 * Math.PI * R_EARTH * Math.cos(latc * D) * box.h / W);
+    mat.userData.mpt = mpt; if (sh) sh.uniforms.tMpt.value.copy(mpt);
+    buildMesh(box);
+    busy = false;
+  }
+
+  return {
+    // each frame: which tiles the view needs, and how far the ground has risen
+    update(lon, lat, alt, now) {
+      const rise = Math.max(0, Math.min(1, (START - alt) / (START - FULL)));
+      U.tLift.value = rise * EXAG / R_EARTH * (box ? 1 : 0);
+      if (mesh) mesh.visible = rise > 0;
+      if (mat.userData.sh && mat.userData.mpt) mat.userData.sh.uniforms.tMpt.value.copy(mat.userData.mpt);
+      if (rise <= 0 || busy) return;
+      const z = Math.max(5, Math.min(12, Math.round(Math.log2(1 / Math.max(alt, 1e-4))) + 4));
+      const T = 2 ** z, cx = Math.floor((lon + 180) / 360 * T), cy = Math.floor(mercY(lat) * T);
+      const need = !box || box.z !== z || Math.min(Math.abs(cx - box.cx), T - Math.abs(cx - box.cx)) > 1 || Math.abs(cy - box.cy) > 1;
+      if (!need) { want = null; return; }
+      const k = `${z}/${cx}/${cy}`;
+      if (want !== k) { want = k; settle = now + 350; return; }    // wait until the view settles a moment
+      if (now >= settle) { want = null; load(z, cx, cy); }
+    },
+    // the lifted height (globe radii) under a point, for keeping the camera above the hills
+    heightAt(lon, lat) {
+      if (!cpu || U.tLift.value <= 0) return 0;
+      const b = cpu.box;
+      let dx = ((lon + 180) / 360 - b.x0); dx -= Math.floor(dx);
+      const u = dx / b.w, v = (mercY(lat) - b.y0) / b.h;
+      if (u < 0 || u > 1 || v < 0 || v > 1) return 0;
+      const h = cpu.field[Math.min(W - 1, Math.floor(v * W)) * W + Math.min(W - 1, Math.floor(u * W))];
+      return Math.max(0, h) * U.tLift.value;
+    },
+    // lift whatever else is drawn on the ground (new road tiles and so on appear all the time)
+    scan(root) {
+      root.traverse((o) => {
+        if (!o.material || o === earth || o.userData.noLift || o.userData.glow) return;
+        const r = o.geometry && o.geometry.parameters && o.geometry.parameters.radius;
+        if (r && r >= 1.005) return;                                 // clouds and anything else well above the ground
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(addLift);
+      });
+    },
+    dispose() { if (mesh) { world.remove(mesh); mesh.geometry.dispose(); } mat.dispose(); tex.dispose(); U.tLift.value = 0; },
+  };
+}
