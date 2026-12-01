@@ -15,7 +15,7 @@ export const U = { tH: { value: null }, tBox: { value: new THREE.Vector4(0, 1, 0
 
 // the same lookup in every shader: height in globe radii at a point on the ground (0 outside the field), and where
 // it was read (xy) and how far inside the field (z: fades to 0 at the edges so there's no step)
-const GLSL = `
+export const GLSL = `
 uniform sampler2D tH; uniform vec4 tBox; uniform float tLift;
 const float GROUND = 1.000012;
 vec3 terrainAt(vec3 p) {
