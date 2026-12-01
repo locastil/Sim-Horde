@@ -51,7 +51,7 @@ export function addLift(m) {
     sh.vertexShader = GLSL + sh.vertexShader.replace("#include <project_vertex>", `{
     vec3 t = terrainAt(transformed); float w = tLift > 0.0 ? t.z : 0.0, r = length(transformed);
     float th = w > 0.0 ? max(texture2D(tH, t.xy).r, 0.0) * tLift : 0.0;
-    if (w > 0.0 && r < 1.0002) transformed *= mix(r, GROUND + th + 0.000003, w) / r;
+    if (w > 0.0 && r < 1.0002) transformed *= mix(r, GROUND + th + 0.000005, w) / r;
     else if (w > 0.0) transformed *= (r + th * w) / r;
   }
 #include <project_vertex>`);
@@ -91,7 +91,7 @@ let CURRENT = null;
 export function surfaceR(lon, lat, r0) {
   if (!CURRENT || U.tLift.value <= 0) return r0;
   const [h, w] = CURRENT.at(lon, lat);
-  return w > 0 ? r0 + ((GROUND_R + h + 0.000003) - r0) * w : r0;
+  return w > 0 ? r0 + ((GROUND_R + h + 0.000005) - r0) * w : r0;
 }
 
 export function addTerrain(world, earth, tier, renderer) {

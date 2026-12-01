@@ -181,8 +181,8 @@ function plan(walkers, rnd, x, y, z, jobs, outs, nHomeCells, cap) {
   const like = () => residents[(rnd() * residents.length) | 0];
   // commuters coming in to this tile's work areas, and evening visitors to its bars and restaurants
   const jobShare = jobs.length / 65536, homeShare = nHomeCells / 65536;
-  const nIn = Math.min(cap * 0.5, Math.round(residents.length * 0.38 * Math.min(4, jobShare / Math.max(0.05, homeShare))));
-  const nEve = Math.min(cap / 6, Math.round(Math.min(outs.length / 2 * 4, residents.length * 0.15)));
+  const nIn = Math.min(cap, Math.round(residents.length * 0.38 * Math.min(4, jobShare / Math.max(0.05, homeShare))));
+  const nEve = Math.min(cap / 3, Math.round(Math.min(outs.length / 2 * 4, residents.length * 0.15)));
   for (let i = 0; i < nIn + nEve; i++) {
     const s = like(), [lo, la] = edge(), d = { leave: -1, back: -1, os: -1, oe: -1, vHome: 0, vWork: 1, work: null, out: null };
     if (i < nIn) { if (!jobs.length) break; d.leave = Math.max(5, Math.min(10.5, 7.75 + 0.8 * gauss(rnd))); d.back = Math.max(d.leave + 4, Math.min(20, d.leave + 8.5 + 0.8 * gauss(rnd))); d.work = jobPick(); }
@@ -259,6 +259,15 @@ export function addOSM(world, tier, sim) {
         roads.push({ pts, cum, len, cls, cars: C[1] }); totalLen += len;
       }
     }
+    // the buildings themselves, closest in: faint outlines of the map's real footprints, so the structures show
+    // whoever is in them (offices empty at night, homes by day)
+    if (z >= 14) for (const f of L.building || []) for (const ring of f.lines) {
+      for (let i = 2; i < ring.length; i += 2) {
+        const [a0, b0] = LL(ring[i - 2], ring[i - 1]), [a1, b1] = LL(ring[i], ring[i + 1]);
+        segs.push(a0, b0, a1, b1); rgb.push([0.34, 0.39, 0.5]);
+      }
+      if (ring.length > 4) { const [a0, b0] = LL(ring[ring.length - 2], ring[ring.length - 1]), [a1, b1] = LL(ring[0], ring[1]); segs.push(a0, b0, a1, b1); rgb.push([0.34, 0.39, 0.5]); }
+    }
     const P = new Float32Array(segs.length / 4 * 6), Cc = new Float32Array(segs.length / 4 * 6);
     for (let k = 0; k < segs.length / 4; k++) {
       put(P, k * 2, segs[k * 4], segs[k * 4 + 1]); put(P, k * 2 + 1, segs[k * 4 + 2], segs[k * 4 + 3]);
@@ -309,7 +318,7 @@ export function addOSM(world, tier, sim) {
       // dots always means more people, and each dot stands for fewer people the closer you zoom
       ppd = Math.max(1, Math.ceil((2000 * area) / PB));
       const close = z >= WALK_Z, outShare = !close ? 0 : 0.12;   // out on the pavements at the busiest hour; the day clock shows the right share
-      const nP = Math.min(Math.round(PB * 1.5), Math.round(people / ppd)), nOut = Math.round(nP * outShare);   // (was up to 3x the budget: most of the cost close up)
+      const nP = Math.min(Math.round(PB * (z >= WALK_Z ? 3 : 1.5)), Math.round(people / ppd)), nOut = Math.round(nP * outShare);   // close up, enough people to fill the buildings and show their shapes
       const pick = () => { let r = rnd() * totalLen; for (const rd of roads) if ((r -= rd.len) <= 0) return rd; return roads[roads.length - 1]; };
       const inBuildings = (L.building || []).length > 20, maskShare = homes.length / 65536;
       // the towns whose people reach this tile, looked up once
