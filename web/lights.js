@@ -32,7 +32,7 @@ export function addLights(world, tier) {
   return {
     // full strength from space, fading out between about 300 and 60 km up
     update(alt) {
-      const k = ready ? 0.6 * Math.max(0, Math.min(1, (alt - 0.01) / 0.04)) : 0;
+      const k = ready ? 0.42 * Math.max(0, Math.min(1, (alt - 0.01) / 0.04)) : 0;
       mat.opacity = k; mesh.visible = k > 0.005;
     },
     dispose() { world.remove(mesh); mesh.geometry.dispose(); if (mat.map) mat.map.dispose(); mat.dispose(); },
