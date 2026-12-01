@@ -221,8 +221,8 @@ export function addOSM(world, tier, sim) {
   const matsFor = (z) => {
     if (!mats.has(z)) mats.set(z, { op: 0,
       line: new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false }),
-      people: dayMaterial(new THREE.PointsMaterial({ size: z < 13 ? 2.8 : 3.0, sizeAttenuation: false, map: sim.tex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false })),
-      car: new THREE.PointsMaterial({ size: z >= 12 ? 3.8 : 3.0, sizeAttenuation: false, map: sim.tex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false }) });
+      people: dayMaterial(new THREE.PointsMaterial({ size: z < 13 ? 4.4 : 4.8, sizeAttenuation: false, map: sim.tex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false })),
+      car: new THREE.PointsMaterial({ size: z >= 12 ? 5.2 : 4.4, sizeAttenuation: false, map: sim.tex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false }) });
     return mats.get(z);
   };
   let template = null, t = 0, credit = null, shown = null;   // shown: the zoom level whose tiles are all in

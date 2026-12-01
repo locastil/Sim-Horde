@@ -231,7 +231,7 @@ export function addLocal(world, tier) {
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) list.push(cell(L, ((i % (1 << L)) + (1 << L)) % (1 << L), j, perP, perC));
     const np = list.reduce((a, c) => a + c.P.length / 7, 0), nc = list.reduce((a, c) => a + c.C.length / 9, 0);
     if (lv) drop(lv);
-    lv = { key, list, ppd: list.find((c) => c.P.length)?.ppd || list[0].ppd, pPts: points(np, 2.3), cPts: points(nc, 3.2), first: true };
+    lv = { key, list, ppd: list.find((c) => c.P.length)?.ppd || list[0].ppd, pPts: points(np, 3.8), cPts: points(nc, 4.6), first: true };
     // static colours and the walkers' starting places
     const pc = lv.pPts.geometry.attributes.color.array, pp = lv.pPts.geometry.attributes.position.array;
     let k = 0;

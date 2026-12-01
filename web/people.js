@@ -402,7 +402,7 @@ export function addPeople(world, tier, data) {
       const pt = new THREE.Points(geo, mat);
       pt.userData.size = size; group.add(pt); return pt;
     };
-    pts = [layer(tpos, tcol, tbase, big ? 2.0 : 1.7), layer(pos, col, base, big ? 2.8 : 2.3)];
+    pts = [layer(tpos, tcol, tbase, big ? 3.4 : 2.9), layer(pos, col, base, big ? 4.6 : 3.9)];   // big enough to show how many people there are (Nov 30, 2026: about 1.7x)
   }
 
   function update(dt) {
