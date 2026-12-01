@@ -202,7 +202,7 @@ export function addOSM(world, tier, sim) {
   // the mountains are), see-through enough that the people inside still show
   // solid: drawn once per pixel with nothing behind them blended in (cheaper than see-through, and no flicker)
   const BLD_MAX = { low: 0, medium: 1500, high: 4000, epic: 8000 };    // buildings raised per tile, by quality
-  const bldMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const bldMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.4, depthWrite: false });   // see-through, one flat colour
   const bldRise = { value: 0 };                               // the buildings grow up out of the ground as you zoom in
   bldMat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, TERRAIN); sh.uniforms.bRise = bldRise;
@@ -435,10 +435,11 @@ export function addOSM(world, tier, sim) {
     }
     const objs = [lines, ppts, cpts];
     // buildings are raised later, only for the tiles near the middle of the view, a few milliseconds a frame
-    if (z >= 14 && BLD_MAX[tier] && (L.building || []).length) { T.bld = { feats: L.building, LL }; T.latC = (latOf(y, z) + latOf(y + 1, z)) / 2; }
+    if (z >= WALK_Z && BLD_MAX[tier] && (L.building || []).length) { T.bld = { feats: L.building, LL }; T.latC = (latOf(y, z) + latOf(y + 1, z)) / 2; }   // (the map has buildings from this zoom in)
     for (const o of objs) { o.visible = false; group.add(o); }
     Object.assign(T, { state: "ready", objs, walkers, movers, drivers, names: [...named.values()], ppd, cpd });
   }
+  const FLAT = [0.72, 0.78, 0.9];
   // walls and a roof for each footprint (up to 3,000 a tile); heights from the map (render_height), or about two
   // storeys where it has none; one and a half times real height so they read from above. Walls are shaded by which
   // way they face (light from the north-west, like the hills), roofs a little lighter.
@@ -456,12 +457,12 @@ export function addOSM(world, tier, sim) {
         for (let i = 0; i < m; i++) {
           const [a0, b0] = pts[i], [a1, b1] = pts[(i + 1) % m];
           const ex = (a1 - a0) * Math.cos(b0 * D), ey = b1 - b0, el = Math.hypot(ex, ey) || 1;
-          const s = 0.2 + 0.26 * (1 + (ey * L0[0] - ex * L0[1]) / el) / 2, c = [s * 0.8, s * 0.86, s];
+          const c = FLAT;
           vtx(a0, b0, bot, c); vtx(a1, b1, bot, c); vtx(a1, b1, top, c);
           vtx(a0, b0, bot, c); vtx(a1, b1, top, c); vtx(a0, b0, top, c);
         }
         const tri = THREE.ShapeUtils.triangulateShape(pts.map(([x, y]) => new THREE.Vector2(x * Math.cos(y * D), y)), []);
-        const rc = [0.66, 0.69, 0.76];
+        const rc = FLAT;
         for (const t of tri) for (const k of t) vtx(pts[k][0], pts[k][1], top, rc);
       }
     }
@@ -470,7 +471,7 @@ export function addOSM(world, tier, sim) {
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute("aH", new THREE.Float32BufferAttribute(hh, 1));
     g.computeBoundingSphere();
-    const mesh = new THREE.Mesh(g, bldMat); mesh.renderOrder = 0; mesh.userData.noLift = true;   // skipped when off screen
+    const mesh = new THREE.Mesh(g, bldMat); mesh.renderOrder = 4; mesh.userData.noLift = true;   // skipped when off screen; over the people, who show through
     return mesh;
   }
   function drop(T) { if (T.objs) for (const o of T.objs) { group.remove(o); o.geometry.dispose(); } }
@@ -538,12 +539,14 @@ export function addOSM(world, tier, sim) {
       const o = M.op * fadeIn; M.line.opacity = 0.85 * o; M.people.opacity = 0.95 * o; M.car.opacity = o;
     }
     // raise the buildings of the nearby tiles (within about 7 km of the middle of the view, under ~25 km up), a few at a time
-    const bldOn = alt < 0.004 && mats.get(14) && mats.get(14).op > 0.3;
-    bldRise.value += ((bldOn ? Math.min(1, (0.004 - alt) / 0.0015) : 0) - bldRise.value) * Math.min(1, dt * 4);
+    // as high up as the map has buildings (its tiles carry them from zoom 13 in: about 75 km up)
+    const zb = [...mats.keys()].filter((zz) => zz >= WALK_Z && mats.get(zz).op > 0.3), bldOn = alt < 0.012 && zb.length > 0;
+    // they rise as you come in; seen from high up they stand up to three times as tall, so they still read
+    bldRise.value += ((bldOn ? Math.min(1, (0.012 - alt) / 0.004) * (1 + 2 * Math.max(0, Math.min(1, (alt - 0.0015) / 0.008))) : 0) - bldRise.value) * Math.min(1, dt * 4);
     if (bldOn) {
-      const t0 = performance.now(), kx = 111.32 * Math.cos(lat * D);
+      const t0 = performance.now(), kx = 111.32 * Math.cos(lat * D), reach = Math.max(7, Math.min(40, alt * 6371 * 0.9));   // about as far as the view reaches
       const near = [...tiles.values()].filter((T) => T.bld && !T.bldMesh && T.used === t && T.objs)
-        .map((T) => [T, Math.hypot((T.lonC - lon) * kx, (T.latC - lat) * 110.57)]).filter(([, d]) => d < 7).sort((a, b) => a[1] - b[1]);
+        .map((T) => [T, Math.hypot((T.lonC - lon) * kx, (T.latC - lat) * 110.57)]).filter(([, d]) => d < reach).sort((a, b) => a[1] - b[1]);
       for (const [T] of near) {
         T.bldMesh = buildings(T.bld.feats, T.bld.LL) || "none";
         if (T.bldMesh !== "none") { T.objs.push(T.bldMesh); group.add(T.bldMesh); }
