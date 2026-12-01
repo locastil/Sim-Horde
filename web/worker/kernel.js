@@ -158,8 +158,10 @@ function runShard(job, onProgress) {
   for (let i = 0; i < N; i++) {
     const k = nat[i];
     const hostile = rudeN[k] / Math.max(1, kindN[k] + rudeN[k]);
-    const h = 10 * sig(0.55 - 1.6 * (stress[i] - 0.5) + 1.3 * (conn[i] - 0.5) - 0.7 * irr[i] - 3.0 * (hostile - 0.12)
-      - 0.9 * F.pov[k] - 0.3 * F.unemp[k] - 1.2 * P.stress[k]);
+    // hardships add up, and each further one weighs a little less (k = 1, adopted Nov 30, 2026: the happiness shape test)
+    let hard = 1.6 * (stress[i] - 0.5) + 0.7 * irr[i] + 3.0 * (hostile - 0.12) + 0.9 * F.pov[k] + 0.3 * F.unemp[k] + 1.2 * P.stress[k];
+    if (hard > 0) hard = Math.log1p(hard);
+    const h = 10 * sig(0.55 + 1.3 * (conn[i] - 0.5) - hard);
     sS[k] += stress[i]; sI[k] += irr[i]; sC[k] += conn[i]; sH[k] += h;
   }
   const r4 = (x, p) => Math.round(x * 10 ** p) / 10 ** p;

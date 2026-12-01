@@ -545,6 +545,17 @@
    },
    "status": "rejected",
    "why": "The current weights held. On fresh runs they scored 0.71 on the counties used for choosing and 0.53 on counties never used; the fresh search's best reached 0.39 and 0.38. The search started from scratch rather than from the current weights, so it couldn't catch up with a tuning that was already refined. The current weights stay, now checked a second time. Next time the search starts from them. (The California weights themselves stay private.)"
+  },
+  {
+   "id": "happy_shape",
+   "name": "Hardships that pile up weigh a little less each",
+   "what": "A simulated person's happiness falls with every hardship they carry (stress, irritation, hostile run-ins, poverty, unemployment, pressure on their country). Now each further hardship weighs a little less than the one before, as people living through several at once adapt and lean on each other.",
+   "source": "The simulation's own variables; checked against real life-satisfaction surveys (World Happiness Report) at the start only, on half the countries to pick, the other half to check.",
+   "quick": {
+    "note": "Happiness shape test: eight shapes, then ten simulated years for the pick"
+   },
+   "status": "kept",
+   "why": "Before, in the poorest countries almost everyone carried most hardships at once, each counted in full, so scores piled up near 0 (17 countries below 1.5; real surveys never go below about 1.4). With it, no country falls below 1.5 on either half (lowest 1.87 and 1.67), the 15 poorest average 4.0 instead of 2.8, the order of countries matches the surveys as before (0.81 and 0.82), and the richest barely move (US 9.03 either way). Ten simulated years stayed stable. A second idea, connection counting more under hardship, made things worse and was rejected."
   }
  ],
  "migration_baseline": {
