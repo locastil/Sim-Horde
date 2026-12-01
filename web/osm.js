@@ -435,7 +435,7 @@ export function addOSM(world, tier, sim) {
     for (const o of objs) { o.visible = false; group.add(o); }
     Object.assign(T, { state: "ready", objs, walkers, movers, drivers, names: [...named.values()], ppd, cpd });
   }
-  // walls and a roof for each footprint (up to 5,000 a tile); heights from the map (render_height), or about two
+  // walls and a roof for each footprint (up to 3,000 a tile); heights from the map (render_height), or about two
   // storeys where it has none; one and a half times real height so they read from above. Walls are shaded by which
   // way they face (light from the north-west, like the hills), roofs a little lighter.
   function buildings(feats, LL) {
@@ -443,7 +443,7 @@ export function addOSM(world, tier, sim) {
     let n = 0;
     const vtx = (lo, la, h, c) => { const phi = (lo + 180) * D, a = la * D, k = Math.cos(a); pos.push(-Math.cos(phi) * k, Math.sin(a), Math.sin(phi) * k); hh.push(h); col.push(c[0], c[1], c[2]); };
     for (const f of feats) {
-      if (n++ > 5000) break;
+      if (n++ > 3000) break;
       const top = Math.max(3, Math.min(400, Number(f.props.render_height) || 7)) * H, bot = Math.max(0, Math.min(390, Number(f.props.render_min_height) || 0)) * H;
       for (const ring of f.lines) {
         if (ring.length < 6) continue;
@@ -452,12 +452,12 @@ export function addOSM(world, tier, sim) {
         for (let i = 0; i < m; i++) {
           const [a0, b0] = pts[i], [a1, b1] = pts[(i + 1) % m];
           const ex = (a1 - a0) * Math.cos(b0 * D), ey = b1 - b0, el = Math.hypot(ex, ey) || 1;
-          const s = 0.3 + 0.18 * (1 + (ey * L0[0] - ex * L0[1]) / el) / 2, c = [s * 0.8, s * 0.86, s];
+          const s = 0.2 + 0.26 * (1 + (ey * L0[0] - ex * L0[1]) / el) / 2, c = [s * 0.8, s * 0.86, s];
           vtx(a0, b0, bot, c); vtx(a1, b1, bot, c); vtx(a1, b1, top, c);
           vtx(a0, b0, bot, c); vtx(a1, b1, top, c); vtx(a0, b0, top, c);
         }
         const tri = THREE.ShapeUtils.triangulateShape(pts.map(([x, y]) => new THREE.Vector2(x * Math.cos(y * D), y)), []);
-        const rc = [0.5, 0.54, 0.62];
+        const rc = [0.66, 0.69, 0.76];
         for (const t of tri) for (const k of t) vtx(pts[k][0], pts[k][1], top, rc);
       }
     }
@@ -465,7 +465,7 @@ export function addOSM(world, tier, sim) {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute("aH", new THREE.Float32BufferAttribute(hh, 1));
-    const mesh = new THREE.Mesh(g, bldMat); mesh.frustumCulled = false; mesh.renderOrder = 1; mesh.userData.noLift = true;
+    const mesh = new THREE.Mesh(g, bldMat); mesh.frustumCulled = false; mesh.renderOrder = 4; mesh.userData.noLift = true;   // over the people, who show through dimmed
     return mesh;
   }
   function drop(T) { if (T.objs) for (const o of T.objs) { group.remove(o); o.geometry.dispose(); } }
@@ -532,7 +532,7 @@ export function addOSM(world, tier, sim) {
       M.op += ((zz === shown ? 1 : 0) - M.op) * Math.min(1, dt * 4);
       const o = M.op * fadeIn; M.line.opacity = 0.85 * o; M.people.opacity = 0.95 * o; M.car.opacity = o;
     }
-    bldMat.opacity = 0.7 * (mats.get(14) ? mats.get(14).op : 0) * Math.max(0, Math.min(1, (0.004 - alt) / 0.002));   // closest in (under ~20 km up)
+    bldMat.opacity = 0.82 * (mats.get(14) ? mats.get(14).op : 0) * Math.max(0, Math.min(1, (0.004 - alt) / 0.002));   // closest in (under ~20 km up)
     if (tiles.size > 150) for (const [k, T] of [...tiles].sort((a, b) => a[1].used - b[1].used).slice(0, tiles.size - 110)) { drop(T); tiles.delete(k); }
 
     const live = [];
