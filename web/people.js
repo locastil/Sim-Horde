@@ -349,11 +349,11 @@ export function addPeople(world, tier, data) {
         fcol.set(mood, fi * 3); fwar[fi] = p && p.war ? 1 : 0;
         if (lit[fi]) continue;
         if (!LUM) lum();
-        if (LUM[fmax[fi]] < 0.08) continue;                    // the glow already shows the emptiest places
+        if (LUM[fmax[fi]] < 0.02) continue;                    // only the emptiest cells have no dot (there's no glow under them now)
         const bright = 0.15 + 0.6 * LUM[fmax[fi]];
         tpos.push([lo + (Math.random() - 0.5) * fcd, la + (Math.random() - 0.5) * fcd]); tcol.push(mood.map((x) => x * bright)); tbase.push(p ? p.war : false);
       }
-      paintGlow(fcol, fwar, f, fw);
+      // (no glow: people are shown as dots only. The painted population glow under them was taken out, Nov 30, 2026)
       for (const p of places) if (p.cp > 150000) { pos.push([p.lon, p.lat]); col.push(p.mood.map((x) => x * Math.min(1, 0.55 + Math.log10(p.cp + 10) / 12))); base.push(p.war); }
     }
     for (const p of (GRID && places.some((q) => q.town)) ? [] : places) {
