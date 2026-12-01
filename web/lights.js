@@ -17,7 +17,7 @@ export function addLights(world, tier) {
   mat.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
   { float l = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
-    l = pow(smoothstep(0.12, 1.0, l), 1.4);
+    l = pow(smoothstep(0.08, 0.9, l), 1.2);
     diffuseColor.rgb = vec3(1.0, 0.78, 0.48) * l; }`);
   };
   mat.customProgramCacheKey = () => "night-lights";
@@ -26,13 +26,13 @@ export function addLights(world, tier) {
   world.add(mesh);
   let ready = false;
   new THREE.TextureLoader().setCrossOrigin("anonymous").load(URL(W, W / 2), (t) => {
-    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.anisotropy = 4;                                         // (raw brightness, as the picture was made) t.minFilter = THREE.LinearMipmapLinearFilter;
     mat.map = t; mat.needsUpdate = true; ready = true;
   }, undefined, () => {});
   return {
     // full strength from space, fading out between about 300 and 60 km up
     update(alt) {
-      const k = ready ? 0.5 * Math.max(0, Math.min(1, (alt - 0.01) / 0.04)) : 0;
+      const k = ready ? 0.6 * Math.max(0, Math.min(1, (alt - 0.01) / 0.04)) : 0;
       mat.opacity = k; mesh.visible = k > 0.005;
     },
     dispose() { world.remove(mesh); mesh.geometry.dispose(); if (mat.map) mat.map.dispose(); mat.dispose(); },
