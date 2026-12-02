@@ -198,10 +198,10 @@ async function paintBase(tier, W, H, world) {
   return { cv, spec };
 }
 
-// happiness, 0-10: coral (less happy) through amber to teal (happier)
-const HAPPY_STOPS = [[5.0, [232, 76, 61]], [6.0, [240, 140, 64]], [7.0, [242, 200, 92]], [8.0, [96, 200, 150]], [9.0, [96, 200, 150]], [10.0, [30, 170, 190]]];
+// happiness, 0-10: coral (less happy) through amber and green to blue (happier)
+const HAPPY_STOPS = [[5.0, [232, 76, 61]], [6.0, [240, 140, 64]], [7.0, [242, 200, 92]], [8.0, [160, 210, 70]], [9.0, [50, 190, 120]], [10.0, [40, 150, 230]]];
 function happyColor(h) {
-  // blended: red up to 5, orange at 6, yellow at 7, green 8 to 9, teal at 10, mixing in between
+  // blended: red up to 5, orange at 6, yellow at 7, light green at 8, green at 9, blue at 10, mixing in between
   const s = HAPPY_STOPS;
   if (h <= s[0][0]) return `rgb(${s[0][1].join(",")})`;
   for (let i = 1; i < s.length; i++) if (h <= s[i][0]) {

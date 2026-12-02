@@ -1,6 +1,6 @@
 // Where the simulated people live, and how they feel: lights over every town of 5,000 people or more (GeoNames),
 // each country's people shared out among its towns by size, so the glow from space is the same people you see
-// close up; coloured like the happiness meter (red where people are unhappy, teal where they're
+// close up; coloured like the happiness meter (red where people are unhappy, blue where they're
 // happy). Countries at war dim and flicker. It shows where the world's people are, not each simulated person.
 import * as THREE from "/vendor/three.min.js";
 import { inRing, ringBox, inBox } from "/ringtest.js";
@@ -11,16 +11,16 @@ const BUDGET = { low: 20000, medium: 60000, high: 160000, epic: 320000 };   // l
 const DETAIL = { Low: 0.6, Medium: 0.75, High: 0.9, Ultra: 1 };
 
 // the same colours as the happiness meter under the globe. The scale reads the 0-10 life rating as it is: red
-// red up to 5, orange at 6, yellow at 7, green 8 to 9, teal at 10, blended in between so decimals show
+// red up to 5, orange at 6, yellow at 7, light green at 8, green at 9, blue at 10, blended in between so decimals show
 // (a little more saturated than the meter, since small lights on a dark globe read paler)
-const STOPS = [[5.0, [1.0, 0.24, 0.18]], [6.0, [1.0, 0.5, 0.12]], [7.0, [1.0, 0.8, 0.15]], [8.0, [0.25, 0.9, 0.5]], [9.0, [0.25, 0.9, 0.5]], [10.0, [0.1, 0.78, 1.0]]];
+const STOPS = [[5.0, [1.0, 0.24, 0.18]], [6.0, [1.0, 0.5, 0.12]], [7.0, [1.0, 0.8, 0.15]], [8.0, [0.62, 0.9, 0.22]], [9.0, [0.15, 0.85, 0.5]], [10.0, [0.1, 0.62, 1.0]]];
 // raw scores: colour by the simulation's own numbers (the "Raw scores" switch under the globe), not the survey scale
 let RAW = false;
 export function setRaw(on) { RAW = !!on; }
 const nationH = (g) => (RAW && g.happy_raw != null ? g.happy_raw : g.happiness);
 function moodColor(h) {
   if (h == null) return [0.85, 0.85, 0.8];
-  // blended: red up to 5, orange at 6, yellow at 7, green 8 to 9, teal at 10, mixing in between
+  // blended: red up to 5, orange at 6, yellow at 7, light green at 8, green at 9, blue at 10, mixing in between
   if (h <= STOPS[0][0]) return STOPS[0][1];
   for (let i = 1; i < STOPS.length; i++) if (h <= STOPS[i][0]) {
     const [a, ca] = STOPS[i - 1], [b, cb] = STOPS[i], f = (h - a) / (b - a);
