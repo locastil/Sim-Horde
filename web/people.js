@@ -7,7 +7,10 @@ import { inRing, ringBox, inBox } from "/ringtest.js";
 import { inFallout } from "/nuclear.js";
 
 const D = Math.PI / 180;
-const BUDGET = { low: 20000, medium: 60000, high: 160000, epic: 320000 };   // lights on screen: a strong card draws far more
+const BUDGET = { low: 20000, medium: 60000, high: 160000, epic: 320000 };
+// the pyramid: whatever part of the world is on screen gets this many more dots of its own, shared over its people by
+// the population grid, so zooming in fills the view with ever more dots (each standing for fewer people)
+const DETAIL = { low: 0, medium: 25000, high: 60000, epic: 120000 };   // lights on screen: a strong card draws far more
 // countries the horde simulates in more detail (more simulated people) get more lights
 const DETAIL = { Low: 0.6, Medium: 0.75, High: 0.9, Ultra: 1 };
 
@@ -291,12 +294,12 @@ export function addPeople(world, tier, data) {
   let pxScale = 1, zoomK = 1;                        // see setPixelScale, and setFade for zoomK
   const group = new THREE.Group();
   world.add(group);
-  let pts = null, t = 0;
+  let pts = null, t = 0, makeLayer = null, NEAREST = null, detail = null, dKey = "", dAt = 0;
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function clear() {
     for (const o of [...group.children]) { group.remove(o); o.geometry && o.geometry.dispose(); if (o.material) { o.material.map && o.material.map.dispose(); o.material.dispose(); } }
-    pts = null;
+    pts = null; detail = null; dKey = "";
   }
 
   // the glow: the whole population grid painted onto the globe, every ~5 km cell lit by how many live there and
@@ -385,6 +388,7 @@ export function addPeople(world, tier, data) {
         }
         return null;
       };
+      NEAREST = nearest;
       const { w, h, cd, v } = GRID;
       let everyone = 0;
       for (let i = 0; i < v.length; i++) if (v[i]) everyone += cellPeople(v[i]);
@@ -474,7 +478,46 @@ export function addPeople(world, tier, data) {
       const pt = new THREE.Points(geo, mat);
       pt.userData.size = size; group.add(pt); return pt;
     };
+    makeLayer = layer;
     pts = [layer(tpos, tcol, tbase, big ? 3.4 : 2.9), layer(pos, col, base, big ? 4.6 : 3.9)];   // big enough to show how many people there are (Nov 30, 2026: about 1.7x)
+  }
+
+  // the dots of the part of the world on screen (see DETAIL): rebuilt when the view has moved or zoomed enough
+  function view(lon, lat, alt) {
+    const budget = DETAIL[tier] || 0;
+    if (!budget || !GRID || !NEAREST || !makeLayer) return;
+    if (alt > 0.7) { if (detail) { group.remove(detail); detail.geometry.dispose(); detail.material.map.dispose(); detail.material.dispose(); detail = null; dKey = ""; } return; }
+    const R = Math.min(30, Math.max(0.12, alt * 57.3 * 0.8));                 // degrees from the middle of the view to its edge, roughly
+    const key = [Math.round(lon / (R * 0.3)), Math.round(lat / (R * 0.3)), Math.round(Math.log(alt) / 0.25)].join(":");
+    const now = performance.now();
+    if (key === dKey || now - dAt < 350) return;
+    dKey = key; dAt = now;
+    const { w, h, cd, v } = GRID, Rl = R / Math.max(0.2, Math.cos(lat * D));
+    const r0 = Math.max(0, Math.floor((90 - lat - R) / cd)), r1 = Math.min(h - 1, Math.floor((90 - lat + R) / cd));
+    const c0 = Math.floor((lon - Rl + 180) / cd), c1 = Math.floor((lon + Rl + 180) / cd);
+    const step = Math.max(1, Math.ceil(Math.sqrt(((r1 - r0 + 1) * (c1 - c0 + 1)) / 400000)));   // a huge view: every few cells
+    let tot = 0; const cells = [];
+    for (let r = r0; r <= r1; r += step) for (let c = c0; c <= c1; c += step) {
+      const cc = ((c % w) + w) % w, b = v[r * w + cc];
+      if (b) { const n = cellPeople(b); tot += n; cells.push(r, c, n); }
+    }
+    if (!tot) return;
+    const per = budget / tot, dpos = [], dcol = [], dbase = [], size = cd * step;
+    for (let i = 0; i < cells.length; i += 3) {
+      const want = cells[i + 2] * per, n = Math.min(80, Math.floor(want) + (Math.random() < want % 1 ? 1 : 0));
+      if (!n) continue;
+      const la0 = 90 - (cells[i] + 1) * cd, lo0 = -180 + cells[i + 1] * cd;
+      const p = NEAREST(lo0 + size / 2, la0 + size / 2); if (!p) continue;
+      const bright = 0.5 + 0.5 * Math.min(1, Math.log10(cells[i + 2] + 1) / 4.5);
+      for (let k = 0; k < n; k++) {
+        const lo = lo0 + Math.random() * size, la = la0 + Math.random() * size;
+        if (inFallout(lo, la)) continue;
+        const ch = placeHappy(p, lo, la), mood = ch != null ? moodColor(ch) : p.mood;
+        dpos.push([lo, la]); dcol.push(mood.map((x) => x * bright * (0.8 + 0.2 * Math.random()))); dbase.push(p.war);
+      }
+    }
+    if (detail) { group.remove(detail); detail.geometry.dispose(); detail.material.map.dispose(); detail.material.dispose(); }
+    detail = makeLayer(dpos, dcol, dbase, tier === "medium" ? 2.4 : 2.8);
   }
 
   function update(dt) {
@@ -502,7 +545,7 @@ export function addPeople(world, tier, data) {
       group.visible = f > 0.01; for (const o of group.children) o.material.opacity = 0.95 * f;
       // the dots grow as you zoom in (a dot is a set number of pixels, so without this they'd only spread apart):
       // as seen from space at their usual size, about 3.5 times bigger over a state, up to 6 times close in
-      const z = Math.max(1, Math.min(6, Math.sqrt(1.2 / Math.max(0.01, alt == null ? 1.2 : alt))));
+      const z = Math.max(1, Math.min(4, Math.sqrt(1.2 / Math.max(0.01, alt == null ? 1.2 : alt))));
       if (Math.abs(z - zoomK) / zoomK > 0.03) { zoomK = z; for (const o of group.children) if (o.userData.size) o.material.size = o.userData.size * pxScale * zoomK; }
       if (glow) { const g = Math.min(0.6, Math.max(f, 0.6 * Math.max(0, Math.min(1, ((alt == null ? 1 : alt) - 0.006) / 0.03)))); glow.visible = g > 0.01; glow.material.opacity = 0.95 * g; }
     },
@@ -513,7 +556,7 @@ export function addPeople(world, tier, data) {
       if (Math.abs(k - pxScale) < 0.01) return;
       pxScale = k; for (const o of group.children) if (o.userData.size) o.material.size = o.userData.size * k * zoomK;
     },
-    setData, update,
+    setData, update, view,
     dispose: () => { window.removeEventListener("simhorde:nuclear", onNuke); clear(); world.remove(group); if (glow) { world.remove(glow); glow.geometry.dispose(); glow.material.map.dispose(); glow.material.dispose(); glow = null; } },
   };
 }
