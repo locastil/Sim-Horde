@@ -163,30 +163,51 @@ async function shadeRelief(ctx, W, H, tier) {
   ctx.drawImage(tmp, 0, 0, W, H);
 }
 
-// the planet's real colours: NASA's Blue Marble Next Generation (a cloud-free mosaic of the whole Earth from MODIS,
-// about 500 m a pixel), via NASA GIBS. Until it arrives (or if it can't), the plain map below is painted instead.
-const BM = (w, h) => "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0"
-  + `&LAYERS=BlueMarble_NextGeneration&STYLES=&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=${w}&HEIGHT=${h}&FORMAT=image/jpeg`;
-const imagery = new Map();                                  // width -> { img } once loaded
-function fetchImagery(w, then) {
-  if (!imagery.has(w)) {
-    const slot = { img: null, wait: [] }; imagery.set(w, slot);
-    const i = new Image(); i.crossOrigin = "anonymous";
-    i.onload = () => { slot.img = i; slot.wait.forEach((f) => f()); window.dispatchEvent(new Event("simhorde:imagery")); };
-    i.src = BM(w, w / 2);
+// the planet's real colours: Sentinel-2 cloudless 2024 by EOX IT Services GmbH (the same tiles as the close-up ground,
+// sat.js), stitched into one picture of the whole planet: web-mercator tiles laid into the globe's own latitude and
+// longitude grid, a strip at a time. A coarse picture first (64 tiles, quick), then a sharper one on High and Epic.
+// Until it arrives (or if it can't), the plain map below is painted instead.
+const EOX_T = (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/${z}/${y}/${x}.jpg`;
+const imagery = new Map();                                  // zoom -> { img } once stitched
+function stitch(z) {
+  const n = 2 ** z, W = 256 * n, H = W / 2;
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const g = cv.getContext("2d");
+  g.fillStyle = "#0b2a4a"; g.fillRect(0, 0, W, H);                         // open ocean, and the poles beyond 85°
+  g.fillStyle = "#e8eef2"; g.fillRect(0, H * (1 - 5 / 180), W, H * 5 / 180); // Antarctica's ice past the tiles' edge
+  const latOf = (y) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI;
+  const S = 16;                                                              // strips a tile: mercator to the globe's grid
+  const one = (x, y) => new Promise((ok) => {
+    const im = new Image(); im.crossOrigin = "anonymous";
+    im.onload = () => {
+      for (let k = 0; k < S; k++) {
+        const a = latOf((y + k / S) / n), b = latOf((y + (k + 1) / S) / n);
+        const ya = (90 - a) / 180 * H, yb = (90 - b) / 180 * H;
+        g.drawImage(im, 0, (k * 256) / S, 256, 256 / S, x * 256, ya, 256, Math.max(1, yb - ya));
+      }
+      ok(true);
+    };
+    im.onerror = () => ok(false);
+    im.src = EOX_T(z, x, y);
+  });
+  const jobs = []; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) jobs.push([x, y]);
+  let next = 0, good = 0;
+  const lane = async () => { while (next < jobs.length) { const [x, y] = jobs[next++]; if (await one(x, y)) good++; } };
+  return Promise.all(Array.from({ length: 12 }, lane)).then(() => (good > jobs.length * 0.8 ? cv : null));
+}
+function fetchImagery(z, then) {
+  if (!imagery.has(z)) {
+    const slot = { img: null, wait: [] }; imagery.set(z, slot);
+    stitch(z).then((cv) => { if (!cv) return; slot.img = cv; slot.wait.forEach((f) => f()); window.dispatchEvent(new Event("simhorde:imagery")); });
   }
-  const slot = imagery.get(w);
+  const slot = imagery.get(z);
   if (then) { if (slot.img) then(); else slot.wait.push(then); }
   return slot.img;
 }
-// a small picture first (quick to make and fetch), so the planet has its colours at once; the sharp one after it
 function imageryFor(W) {
-  const w = Math.min(8192, W);
-  if (w <= 2048) return fetchImagery(w);
-  const big = imagery.get(w) && imagery.get(w).img;
-  if (big) return big;
-  const small = fetchImagery(2048, () => fetchImagery(w));
-  return small;
+  const z = W >= 4096 ? 4 : 3;                                // 4096 px wide on High and Epic, 2048 otherwise
+  if (z === 3) return fetchImagery(3);
+  return (imagery.get(4) && imagery.get(4).img) || fetchImagery(3, () => fetchImagery(4));
 }
 
 async function paintBase(tier, W, H, world) {
