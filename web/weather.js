@@ -253,13 +253,15 @@ export function addWeather(world, cheap, renderer) {
   };
 
   const mat = new THREE.ShaderMaterial({
-    uniforms: { cloud: { value: pair[0].texture }, opacity: { value: 0 }, time: { value: 0 }, uSun: SUN.uSun },
+    uniforms: { ...shared, cloud: { value: pair[0].texture }, opacity: { value: 0 }, time: { value: 0 }, lag: { value: 0 }, uSun: SUN.uSun },
     transparent: true, depthWrite: false,
     vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vUv; varying vec3 vV; varying vec3 vSunP; void main(){ vUv = uv; vSunP = position; vV = normalize(normalMatrix * normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);\n#include <logdepthbuf_vertex>\n}",
-    fragmentShader: "#include <logdepthbuf_pars_fragment>\nuniform sampler2D cloud; uniform float opacity; uniform float time; varying vec2 vUv; varying vec3 vV;\n" + NIGHT_GLSL + NOISE + `
+    fragmentShader: "#include <logdepthbuf_pars_fragment>\nuniform sampler2D cloud; uniform float opacity; uniform float time; uniform float lag; varying vec2 vUv; varying vec3 vV;\n#define STEPS 1\n" + NIGHT_GLSL + FLOW + `
 void main(){
 #include <logdepthbuf_fragment>
-  float a = texture2D(cloud, vUv).r;
+  // smooth motion between the sky's steps (8 a second): each frame looks a little upwind, by the weather-time since
+  // the last step, so the clouds glide at the screen's own frame rate instead of hopping 8 times a second
+  float a = texture2D(cloud, back(vUv, lag)).r;
   // texture: broad, soft noise roughens only the thin edges of cloud; thick cloud stays a smooth, solid body with a
   // faint shading (the old fine noise punched small holes and grey pockets everywhere and looked spotty)
   vec3 P = sph(vUv) + vec3(time * 0.0007, 0.0, time * 0.0003);
@@ -333,7 +335,7 @@ void main(){
         if (pull === 1) pull = 0.0001; else if (pull > 0) pull = Math.max(0, pull - sdt);
         step(sdt * SIM, nudge, time);
       }
-      mat.uniforms.cloud.value = pair[0].texture; mat.uniforms.time.value += dt;
+      mat.uniforms.cloud.value = pair[0].texture; mat.uniforms.time.value += dt; mat.uniforms.lag.value = acc * SIM;
       fade = shown ? Math.min(1, fade + dt * 1.5) : 0;
       mat.uniforms.opacity.value = fade * Math.max(0, Math.min(1, (alt - 0.04) / 0.35));   // clouds part as you zoom down to the streets
       clouds.visible = mat.uniforms.opacity.value > 0.01;
