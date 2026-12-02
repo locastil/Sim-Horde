@@ -149,7 +149,7 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .stages li span { display: inline-block; font-size: 0.75rem; font-weight: 700; background: #DDF3EA; color: #0B6B49; border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: 2px; }
 
 /* ---------- 3D globe viewport ---------- */
-.viewport { margin: 0; position: relative; aspect-ratio: 1 / 1.02; background: radial-gradient(120% 90% at 50% 45%, #13213a 0%, #0a1222 55%, #070c17 100%); border-radius: 20px; overflow: hidden; box-shadow: 0 30px 60px -30px rgba(15, 27, 42, .55); }
+.viewport { margin: 0; position: relative; aspect-ratio: 1 / 1.02; background: #000; border-radius: 20px; overflow: hidden; box-shadow: 0 30px 60px -30px rgba(15, 27, 42, .55); }
 .viewport .gl { position: absolute; inset: 0; cursor: grab; touch-action: none; }
 .viewport .gl:active { cursor: grabbing; }
 .viewport .gl:focus-visible { outline: 3px solid #9DB4FF; outline-offset: -6px; border-radius: 18px; }
@@ -548,7 +548,7 @@ html.st-open { overflow: hidden; }
 .music-player iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; display: block; }
 
 /* --- the control room: the globe with its controls docked underneath (globe.js + help.js) */
-.room { display: grid; border-radius: 20px; box-shadow: 0 30px 60px -30px rgba(15, 27, 42, .55); overflow: hidden; background: #0a1222; }
+.room { display: grid; border-radius: 20px; box-shadow: 0 30px 60px -30px rgba(15, 27, 42, .55); overflow: hidden; background: #000; }
 .room .viewport { border-radius: 0; box-shadow: none; }
 .dock { background: #0d1828; border-top: 1px solid rgba(157, 180, 255, .14); padding: 14px 16px 14px; color: #C9D6E6; }
 .dock-row { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; }
