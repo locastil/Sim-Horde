@@ -12,13 +12,22 @@ const START = 0.25, FULL = 0.12;                    // camera heights (earth rad
 const SIZE = { low: 0, medium: 6, high: 8, epic: 8 }, GRIDN = { medium: 160, high: 256, epic: 320 };
 
 // shared by every lifted material: the height field, where it lies (in web-mercator units 0..1) and how much it lifts
-export const U = { tH: { value: null }, tBox: { value: new THREE.Vector4(0, 1, 0, 1) }, tLift: { value: 0 } };
+export const U = { tH: { value: null }, tBox: { value: new THREE.Vector4(0, 1, 0, 1) }, tLift: { value: 0 }, tN: { value: 160 } };
 
 // the same lookup in every shader: height in globe radii at a point on the ground (0 outside the field), and where
 // it was read (xy) and how far inside the field (z: fades to 0 at the edges so there's no step)
 export const GLSL = `
-uniform sampler2D tH; uniform vec4 tBox; uniform float tLift;
+uniform sampler2D tH; uniform vec4 tBox; uniform float tLift; uniform float tN;
 const float GROUND = 1.000012;
+// the height of the ground as it's actually drawn: the shaped ground is a grid of triangles (tN a side), and a
+// triangle spanning a valley sits above the valley floor; things on the ground (roads, people, buildings) sit on
+// that same triangle, or the valleys, where the towns are, would bury them
+float groundH(vec2 uv) {
+  vec2 g = uv * tN, i = floor(g), f = g - i;
+  float h00 = max(texture2D(tH, i / tN).r, 0.0), h10 = max(texture2D(tH, (i + vec2(1.0, 0.0)) / tN).r, 0.0);
+  float h01 = max(texture2D(tH, (i + vec2(0.0, 1.0)) / tN).r, 0.0), h11 = max(texture2D(tH, (i + vec2(1.0, 1.0)) / tN).r, 0.0);
+  return f.x + f.y < 1.0 ? h00 + f.x * (h10 - h00) + f.y * (h01 - h00) : h11 + (1.0 - f.x) * (h01 - h11) + (1.0 - f.y) * (h10 - h11);
+}
 vec3 terrainAt(vec3 p) {
   vec3 n = normalize(p);
   float lat = asin(clamp(n.y, -1.0, 1.0));
@@ -51,7 +60,7 @@ export function addLift(m) {
     // clear the plain ball's flat faces) is set down onto the ground itself, a few metres up; what flies stays up.
     sh.vertexShader = GLSL + sh.vertexShader.replace("#include <project_vertex>", `{
     vec3 t = terrainAt(transformed); float w = tLift > 0.0 ? t.z : 0.0, r = length(transformed);
-    float th = w > 0.0 ? max(texture2D(tH, t.xy).r, 0.0) * tLift : 0.0;
+    float th = w > 0.0 ? groundH(t.xy) * tLift : 0.0;
     if (w > 0.0 && r < 1.0002) transformed *= mix(r, GROUND + th + 0.000005, w) / r;
     else if (w > 0.0) transformed *= (r + th * w) / r;
   }
@@ -131,7 +140,8 @@ export function addTerrain(world, earth, tier, renderer) {
   mat.customProgramCacheKey = () => "terrain-ground";
 
   function buildMesh(b) {
-    const N = GRIDN[tier] || 160, pos = new Float32Array((N + 1) * (N + 1) * 3), uv = new Float32Array((N + 1) * (N + 1) * 2), idx = [];
+    const N = GRIDN[tier] || 160; U.tN.value = N;
+    const pos = new Float32Array((N + 1) * (N + 1) * 3), uv = new Float32Array((N + 1) * (N + 1) * 2), idx = [];
     for (let j = 0; j <= N; j++) {
       const la = latOfY(b.y0 + b.h * j / N);
       for (let i = 0; i <= N; i++) {
@@ -198,8 +208,12 @@ export function addTerrain(world, earth, tier, renderer) {
       const u = dx / b.w, v = (mercY(lat) - b.y0) / b.h;
       if (u < 0 || u > 1 || v < 0 || v > 1) return [0, 0];
       const e = Math.min(u, 1 - u, v, 1 - v), x = Math.max(0, Math.min(1, e / 0.1)), w = x * x * (3 - 2 * x);
-      const h = cpu.field[Math.min(W - 1, Math.floor(v * W)) * W + Math.min(W - 1, Math.floor(u * W))];
-      return [Math.max(0, h) * U.tLift.value, w];
+      // on the drawn triangles, the same as the shaders' groundH (labels sit where the ground is drawn)
+      const N = U.tN.value, gx = u * N, gy = v * N, ix = Math.floor(gx), iy = Math.floor(gy), fx = gx - ix, fy = gy - iy;
+      const H = (i, j) => Math.max(0, cpu.field[Math.min(W - 1, Math.floor(Math.min(1, j / N) * W)) * W + Math.min(W - 1, Math.floor(Math.min(1, i / N) * W))]);
+      const h = fx + fy < 1 ? H(ix, iy) + fx * (H(ix + 1, iy) - H(ix, iy)) + fy * (H(ix, iy + 1) - H(ix, iy))
+        : H(ix + 1, iy + 1) + (1 - fx) * (H(ix, iy + 1) - H(ix + 1, iy + 1)) + (1 - fy) * (H(ix + 1, iy) - H(ix + 1, iy + 1));
+      return [h * U.tLift.value, w];
     },
     // the lifted height (globe radii) under a point, for keeping the camera above the hills
     heightAt(lon, lat) {

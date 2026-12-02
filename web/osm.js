@@ -209,7 +209,7 @@ export function addOSM(world, tier, sim) {
     Object.assign(sh.uniforms, TERRAIN); sh.uniforms.bRise = bldRise;
     sh.vertexShader = TERRAIN_GLSL + "attribute float aH; uniform float bRise;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
   { vec3 t = terrainAt(position); float w = tLift > 0.0 ? t.z : 0.0;
-    float th = w > 0.0 ? max(texture2D(tH, t.xy).r, 0.0) * tLift : 0.0;
+    float th = w > 0.0 ? groundH(t.xy) * tLift : 0.0;
     transformed = normalize(position) * (mix(${R.toFixed(6)}, GROUND + th + 0.000005, w) + 0.0000005 + aH * bRise); }`);
   };
   bldMat.customProgramCacheKey = () => "osm-buildings";
