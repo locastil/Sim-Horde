@@ -613,7 +613,7 @@ export function addOSM(world, tier, sim) {
     const close = live.filter((T) => T.z >= 14);
     if (box) {
       const nop = Math.max(0, Math.min(1, (NAMES - alt) / 0.0002)) * (mats.get(14) ? mats.get(14).op : 0);
-      if (!credit) { credit = document.createElement("i"); credit.className = "credit"; credit.textContent = "Roads: © OpenStreetMap contributors, OpenFreeMap. Vehicles per person: WHO via Our World in Data"; box.appendChild(credit); }
+      if (!credit) { credit = document.createElement("i"); credit.className = "credit"; credit.textContent = "Roads: © OpenStreetMap contributors, OpenFreeMap. Vehicles per person: WHO via Our World in Data. Ground: USGS The National Map (US); Sentinel-2 cloudless - s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)"; box.appendChild(credit); }
       box.hidden = false;
       for (const el of pool) el.hidden = true;
       box.style.opacity = 1;

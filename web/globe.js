@@ -15,6 +15,7 @@ import { addLights } from "/lights.js";
 import { inRing } from "/ringtest.js";
 import { addNight, addSunlight, updateSun } from "/sun.js";
 import { addNuclear } from "/nuclear.js";
+import { addSat } from "/sat.js";
 const MOON = !new URLSearchParams(location.search).has("nomoon");  // the moon is on for everyone (?nomoon hides it)
 
 const TIERS = {
@@ -272,7 +273,7 @@ export function mountGlobe(root, opts = {}) {
     } catch (e) {}
   };
   refreshTraffic(); setInterval(refreshTraffic, 120000);
-  let renderer, scene, camera, world, tilt, earth, tex, specTex, base, raf = 0, built = 0, sunAt = 0, nuclear = null;
+  let renderer, scene, camera, world, tilt, earth, tex, specTex, base, raf = 0, built = 0, sunAt = 0, nuclear = null, sat = null;
   const alt = () => zoom - 1;
   let lon = Math.random() * 360 - 180, lat = 15, vLon = reduceMotion ? 0 : 0.035, vLat = 0, dragging = false, zoom = 4.0;
   // tilt close up: pitch leans the camera toward the horizon, heading turns it (0 = looking north)
@@ -344,7 +345,9 @@ export function mountGlobe(root, opts = {}) {
     earth = new THREE.Mesh(new THREE.SphereGeometry(1, T.seg, T.seg / 2), mat);
     world.add(earth);
     if (terrain) terrain.dispose();
+    if (sat) sat.dispose();
     terrain = addTerrain(world, earth, tier, renderer);            // mountains that rise as you zoom in (terrain.js)
+    sat = addSat(world, tier);                                     // the real ground close up: aerial and satellite pictures (sat.js)
     addLines(T, myBuild); spotGroup = null; drawSpots();
     if (lights) lights.dispose();
     if (nuclear) nuclear.dispose();
@@ -420,6 +423,7 @@ export function mountGlobe(root, opts = {}) {
     lon = ((((lon + 180) % 360) + 360) % 360) - 180;              // keep it in -180..180 as the globe spins
     if (terrain) {
       terrain.update(lon, lat, alt(), now);
+      if (sat) sat.update(lon, lat, alt());
       const ground = terrain.heightAt(lon, lat);                  // never inside a mountain
       if (alt() < ground + AMIN) zoom = 1 + ground + AMIN;
       if (now - liftScan > 1000) {                                 // lift what's drawn on the ground (roads and so on come and go)
