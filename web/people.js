@@ -114,7 +114,28 @@ function regionHappy(lon, lat, num) {
   const h = REGION.H[i];
   return Number.isNaN(h) ? null : h;
 }
-const placeHappy = (p, lon, lat) => (p.num === "840" ? countyHappy(lon, lat) : regionHappy(lon, lat, p.num));
+// finest of all: each town's own simulated happiness, where the finest level ran it town by town (/api/v1/towns).
+// A dot takes its nearest town's (within about 30 km); further out in the countryside it takes its province's.
+let TOWNH = null, townFor = null;
+async function loadTownHappy() {
+  const j = await fetch("/api/v1/towns", { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+  if (!j || !j.pts || !j.pts.length) return null;
+  const grid = new Map();
+  for (const [la, lo, h] of j.pts) { const k = Math.floor(lo) + ":" + Math.floor(la); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([lo, la, h]); }
+  TOWNH = { grid, date: j.date }; countyStamp++;
+  return TOWNH;
+}
+function townHappy(lon, lat) {
+  if (!TOWNH || TOWNH.stale) return null;
+  let best = null, bd = 0.3 * 0.3;
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++)
+    for (const [lo, la, h] of TOWNH.grid.get((Math.floor(lon) + dx) + ":" + (Math.floor(lat) + dy)) || []) {
+      const d = (lo - lon) * (lo - lon) * Math.cos(lat * D) ** 2 + (la - lat) * (la - lat);
+      if (d < bd) { bd = d; best = h; }
+    }
+  return best;
+}
+const placeHappy = (p, lon, lat) => (p.num === "840" ? countyHappy(lon, lat) : townHappy(lon, lat) ?? regionHappy(lon, lat, p.num));
 function countyHappy(lon, lat) {
   if (!COUNTY || COUNTY.stale) return null;
   let best = null, bd = 1e9;
@@ -328,6 +349,11 @@ export function addPeople(world, tier, data) {
       regionFor = d.date;
       loadRegions().then((r) => { if (r && last === d) { setData(d); window.dispatchEvent(new Event("simhorde:counties")); } });
     }
+    if (!TOWNH || (d.date && TOWNH.date !== d.date && townFor !== d.date)) {
+      townFor = d.date;
+      loadTownHappy().then((r) => { if (r && last === d) { setData(d); window.dispatchEvent(new Event("simhorde:counties")); } });
+    }
+    if (TOWNH) { const tm = monthOf(TOWNH.date), wm = monthOf(d.date); TOWNH.stale = tm != null && wm != null && tm > wm; }
     if (REGION) { const rm = monthOf(REGION.date), wm = monthOf(d.date); REGION.stale = rm != null && wm != null && rm > wm; }
     // counties from a later month than the world's are left over from an earlier world (before a fresh start):
     // the US then takes its national colour until the counties have run in this one

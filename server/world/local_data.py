@@ -155,7 +155,17 @@ def country_finder():
 def gdp_grid(towns):
     """GDP per person (PPP, 2017 $) at each town, from the downscaled district grid (latest year)."""
     meta = json.loads(get(ZENODO_GDP))
-    files = {f["key"]: f["links"]["self"] for f in meta.get("files", [])}
+    rid = meta.get("id") or meta.get("recid")
+    fl = meta.get("files") or []
+    if isinstance(fl, dict):                                    # newer Zenodo: {"entries": {name: {...}}}
+        fl = list((fl.get("entries") or {}).values())
+    files = {}
+    for f in fl:
+        k = f.get("key") or f.get("filename")
+        if k:                                                   # the plain download address works for every layout
+            files[k] = f"https://zenodo.org/records/{rid}/files/{urllib.parse.quote(k)}?download=1"
+    if not files:
+        raise RuntimeError(f"the Zenodo record lists no files (keys: {', '.join(meta)})")
     key = next((k for k in files if re.search(r"rast_adm2_gdp_pc.*\.tif$", k)), None) \
         or next((k for k in files if "gdp_pc" in k and k.endswith(".tif") and "adm2" in k), None)
     if not key:
@@ -356,6 +366,20 @@ FIELDS_US = ["frequent_mental_distress", "depression", "loneliness", "lack_emoti
 
 
 # ------------------------------------------------------------------ main
+def gdp_only():
+    """Only the GDP grid again, into the local.json already there (python world/local_data.py gdp)."""
+    d = json.load(open(OUT, encoding="utf-8"))
+    towns = [dict(name=t[0], lat=t[1], lon=t[2]) for t in d["towns"]]
+    d["sources"]["gdp_pc"] = gdp_grid(towns)
+    for row, t in zip(d["towns"], towns):
+        row[5] = t.get("gdp_pc")
+    tmp = OUT + ".part"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, OUT)
+    print(f"Updated {OUT}", flush=True)
+
+
 def main():
     t0 = time.time()
     print("Local data: towns, cities and neighbourhoods", flush=True)
@@ -388,4 +412,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    gdp_only() if sys.argv[1:] == ["gdp"] else main()
