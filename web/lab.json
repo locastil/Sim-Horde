@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-30",
+ "updated": "2026-12-02",
  "baseline": {
   "happiness": 0.78,
   "happiness_note": "the simulation's match with real happiness surveys in its own 2015-2023 run",
@@ -567,6 +567,17 @@
    },
    "status": "kept",
    "why": "Of the versions, \"friends only\" (no extra strain at work, warmer time with friends) put countries in the closest order to the surveys: 0.815 and 0.823 on the two halves, against 0.81 and 0.82 before. That's a small gain, about the size of chance (splitting encounters into places with no differences moved it by 0.003), so we kept it for what it adds to the model, not for the score. Ten simulated years stayed stable. Adding strain at work made the order worse and was rejected."
+  },
+  {
+   "id": "drivers",
+   "name": "Education, wealth and exclusion",
+   "what": "Three more of each country's conditions: more years of real learning ease hardship; inequality counts how concentrated wealth is (the richest 10%'s share), not only income; and a bigger share of people shut out of political power adds day-to-day stress.",
+   "source": "Learning-adjusted years of school (World Bank, Human Capital Index). The richest 10%'s share of personal wealth (World Inequality Database). The share of people in groups excluded from political power (Ethnic Power Relations, ETH Zurich; only that share is used). Checked against real life-satisfaction surveys at the start only: half the countries to pick, the other half to check.",
+   "quick": {
+    "note": "Drivers test: ten versions against the model as it was, then a follow-up of the three that helped, in every combination, then ten simulated years"
+   },
+   "status": "kept",
+   "why": "Together, the three put countries in the closest order to the surveys of anything tried: 0.827 and 0.822 on the two halves, against 0.809 and 0.799 before (0.833 against 0.813 over all countries). Each helped a little on its own. Ten simulated years stayed stable. We also tried making the gap between rich and poor count more (1.5 and 2 times) and adding violence (homicide rates): both made the order worse at every strength, so they're not used."
   }
  ],
  "migration_baseline": {
