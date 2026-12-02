@@ -168,15 +168,25 @@ async function shadeRelief(ctx, W, H, tier) {
 const BM = (w, h) => "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0"
   + `&LAYERS=BlueMarble_NextGeneration&STYLES=&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=${w}&HEIGHT=${h}&FORMAT=image/jpeg`;
 const imagery = new Map();                                  // width -> { img } once loaded
-function imageryFor(W) {
-  const w = Math.min(8192, W);
+function fetchImagery(w, then) {
   if (!imagery.has(w)) {
-    const slot = { img: null }; imagery.set(w, slot);
+    const slot = { img: null, wait: [] }; imagery.set(w, slot);
     const i = new Image(); i.crossOrigin = "anonymous";
-    i.onload = () => { slot.img = i; window.dispatchEvent(new Event("simhorde:imagery")); };
+    i.onload = () => { slot.img = i; slot.wait.forEach((f) => f()); window.dispatchEvent(new Event("simhorde:imagery")); };
     i.src = BM(w, w / 2);
   }
-  return imagery.get(w).img;
+  const slot = imagery.get(w);
+  if (then) { if (slot.img) then(); else slot.wait.push(then); }
+  return slot.img;
+}
+// a small picture first (quick to make and fetch), so the planet has its colours at once; the sharp one after it
+function imageryFor(W) {
+  const w = Math.min(8192, W);
+  if (w <= 2048) return fetchImagery(w);
+  const big = imagery.get(w) && imagery.get(w).img;
+  if (big) return big;
+  const small = fetchImagery(2048, () => fetchImagery(w));
+  return small;
 }
 
 async function paintBase(tier, W, H, world) {
