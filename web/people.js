@@ -288,7 +288,7 @@ export function townPlaces(d) {
 }
 
 export function addPeople(world, tier, data) {
-  let pxScale = 1;                                   // see setPixelScale
+  let pxScale = 1, zoomK = 1;                        // see setPixelScale, and setFade for zoomK
   const group = new THREE.Group();
   world.add(group);
   let pts = null, t = 0;
@@ -457,7 +457,7 @@ export function addPeople(world, tier, data) {
       geo.setAttribute("position", new THREE.BufferAttribute(P, 3));
       geo.setAttribute("color", new THREE.BufferAttribute(Cc, 3));
       geo.userData.base = Cc.slice(); geo.userData.flick = f;
-      const mat = new THREE.PointsMaterial({ size: size * pxScale, sizeAttenuation: false, map: glowTexture(), vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false });
+      const mat = new THREE.PointsMaterial({ size: size * pxScale * zoomK, sizeAttenuation: false, map: glowTexture(), vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false });
       // toward the edge of the globe the ground is seen side-on, so the same lights crowd into a thin strip and pile up
       // into a bright glow along the rim (most visible at the bottom, where the rim is in view). Lights there shrink
       // and fade as the surface turns away, the way real city lights thin out toward the horizon.
@@ -500,6 +500,10 @@ export function addPeople(world, tier, data) {
     // (the glow is capped at its normal strength from space: it never flashes brighter when the close-up layer is on)
     setFade: (f, alt) => {
       group.visible = f > 0.01; for (const o of group.children) o.material.opacity = 0.95 * f;
+      // the dots grow as you zoom in (a dot is a set number of pixels, so without this they'd only spread apart):
+      // as seen from space at their usual size, about 3.5 times bigger over a state, up to 6 times close in
+      const z = Math.max(1, Math.min(6, Math.sqrt(1.2 / Math.max(0.01, alt == null ? 1.2 : alt))));
+      if (Math.abs(z - zoomK) / zoomK > 0.03) { zoomK = z; for (const o of group.children) if (o.userData.size) o.material.size = o.userData.size * pxScale * zoomK; }
       if (glow) { const g = Math.min(0.6, Math.max(f, 0.6 * Math.max(0, Math.min(1, ((alt == null ? 1 : alt) - 0.006) / 0.03)))); glow.visible = g > 0.01; glow.material.opacity = 0.95 * g; }
     },
     // a dot's size is in the drawing's own pixels: when the globe draws at a lower resolution (while this device
@@ -507,7 +511,7 @@ export function addPeople(world, tier, data) {
     // blanket. Scaling with the resolution keeps each dot the same size on screen.
     setPixelScale(k) {
       if (Math.abs(k - pxScale) < 0.01) return;
-      pxScale = k; for (const o of group.children) if (o.userData.size) o.material.size = o.userData.size * k;
+      pxScale = k; for (const o of group.children) if (o.userData.size) o.material.size = o.userData.size * k * zoomK;
     },
     setData, update,
     dispose: () => { window.removeEventListener("simhorde:nuclear", onNuke); clear(); world.remove(group); if (glow) { world.remove(glow); glow.geometry.dispose(); glow.material.map.dispose(); glow.material.dispose(); glow = null; } },
