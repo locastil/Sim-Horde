@@ -13,7 +13,7 @@ import { addWeather } from "/weather.js";
 import { addTerrain, U as TERRAIN } from "/terrain.js";
 import { addLights } from "/lights.js";
 import { inRing } from "/ringtest.js";
-import { addNight, updateSun } from "/sun.js";
+import { addNight, addSunlight, updateSun } from "/sun.js";
 import { addNuclear } from "/nuclear.js";
 const MOON = !new URLSearchParams(location.search).has("nomoon");  // the moon is on for everyone (?nomoon hides it)
 
@@ -162,6 +162,22 @@ async function shadeRelief(ctx, W, H, tier) {
   ctx.drawImage(tmp, 0, 0, W, H);
 }
 
+// the planet's real colours: NASA's Blue Marble Next Generation (a cloud-free mosaic of the whole Earth from MODIS,
+// about 500 m a pixel), via NASA GIBS. Until it arrives (or if it can't), the plain map below is painted instead.
+const BM = (w, h) => "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0"
+  + `&LAYERS=BlueMarble_NextGeneration&STYLES=&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=${w}&HEIGHT=${h}&FORMAT=image/jpeg`;
+const imagery = new Map();                                  // width -> { img } once loaded
+function imageryFor(W) {
+  const w = Math.min(8192, W);
+  if (!imagery.has(w)) {
+    const slot = { img: null }; imagery.set(w, slot);
+    const i = new Image(); i.crossOrigin = "anonymous";
+    i.onload = () => { slot.img = i; window.dispatchEvent(new Event("simhorde:imagery")); };
+    i.src = BM(w, w / 2);
+  }
+  return imagery.get(w).img;
+}
+
 async function paintBase(tier, W, H, world) {
   const T = TIERS[tier];
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
@@ -169,6 +185,8 @@ async function paintBase(tier, W, H, world) {
   const sea = ctx.createLinearGradient(0, 0, 0, H);
   sea.addColorStop(0, "#0d1a2e"); sea.addColorStop(0.5, "#10233d"); sea.addColorStop(1, "#0d1a2e");
   ctx.fillStyle = sea; ctx.fillRect(0, 0, W, H);
+  const photo = imageryFor(W);
+  if (photo) ctx.drawImage(photo, 0, 0, W, H);              // the real planet; borders drawn over it, no painted land
   const spec = null;                                     // no shine map: nothing is reflective
   let sctx = null;
   if (spec) { spec.width = W / 2; spec.height = H / 2; sctx = spec.getContext("2d"); sctx.fillStyle = "#fff"; sctx.fillRect(0, 0, W / 2, H / 2); sctx.fillStyle = "#000"; }
@@ -177,7 +195,9 @@ async function paintBase(tier, W, H, world) {
     const feats = await loadLayer(layer);
     for (const [name, rings] of feats) {
       ctx.beginPath(); for (const r of rings) drawRing(ctx, r, W, H);
-      if (layer.startsWith("countries")) {
+      if (photo) {
+        if (layer.startsWith("countries") && !T.lines) { ctx.strokeStyle = "rgba(230,236,245,.45)"; ctx.lineWidth = Math.max(0.6, 1.1 * lw); ctx.stroke(); }
+      } else if (layer.startsWith("countries")) {
         const v = hash(name);
         const L = 21;                     // the same land on every tier (Low's lighter land made the whole globe brighter while helping)
         // dark land, so the city lights (coloured by happiness) carry where people live and how they feel
@@ -194,7 +214,7 @@ async function paintBase(tier, W, H, world) {
       }
     }
   }
-  await shadeRelief(ctx, W, H, tier);
+  if (!photo) await shadeRelief(ctx, W, H, tier);          // with the real picture, the mountains are lit live by the sun (sun.js)
   // no outlines for conflict or protest: the globe reads as the real planet, with the simulation's people and
   // traffic on it; a country's popup says what it's going through
   return { cv, spec };
@@ -319,7 +339,7 @@ export function mountGlobe(root, opts = {}) {
     tex.anisotropy = T.spec ? renderer.capabilities.getMaxAnisotropy() : 1;
     // every tier lit the same way: a plain matte surface (no shine or reflection anywhere) under one even light,
     // so no tier, and no direction you turn the globe, is brighter than another
-    const mat = addNight(new THREE.MeshLambertMaterial({ map: tex }));      // day and night, from the real sun (sun.js)
+    const mat = addSunlight(addNight(new THREE.MeshLambertMaterial({ map: tex })), true);   // day, night and the sun on the mountains (sun.js)
     scene.add(new THREE.AmbientLight(0xffffff, 2.65));
     earth = new THREE.Mesh(new THREE.SphereGeometry(1, T.seg, T.seg / 2), mat);
     world.add(earth);
@@ -492,6 +512,9 @@ export function mountGlobe(root, opts = {}) {
     drawSpots();
     if (!tex || (opts.quick && base)) return;
     if (painting) { repaintQueued = true; return; }
+    await repaintBase();
+  }
+  async function repaintBase() {
     painting = true;
     const cv = tex.image;
     const p = await paintBase(tier, cv.width, cv.height, worldData);
@@ -499,6 +522,8 @@ export function mountGlobe(root, opts = {}) {
     painting = false;
     if (repaintQueued) { repaintQueued = false; setWorld({ nations: worldData.nations }); }
   }
+  // NASA's picture of the planet arrived: paint it in under the borders
+  window.addEventListener("simhorde:imagery", () => { if (!tex || !worldData) return; if (painting) repaintQueued = true; else repaintBase(); });
 
   /* --- input */
   const el = canvasWrap;

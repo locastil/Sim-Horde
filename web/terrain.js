@@ -4,7 +4,7 @@
 // the ground (city lights, roads, cars, people, borders) is lifted by the same heights, so it stays on the land
 // instead of disappearing into the hills. The sea floor stays flat (the sea covers it).
 import * as THREE from "/vendor/three.min.js";
-import { addNight } from "/sun.js";
+import { addNight, addSunlight, SUN_LOCAL_GLSL } from "/sun.js";
 
 const D = Math.PI / 180, TILE = 256, SRC = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/";
 const EXAG = 2.0, R_EARTH = 6371000, GROUND_R = 1.000012;   // the shaped ground's base radius (GROUND in the shaders)
@@ -130,12 +130,14 @@ export function addTerrain(world, earth, tier, renderer) {
     float hl = max(texture2D(tH, vT.xy - vec2(e.x, 0.0)).r, 0.0), hr = max(texture2D(tH, vT.xy + vec2(e.x, 0.0)).r, 0.0);
     float hn = max(texture2D(tH, vT.xy - vec2(0.0, e.y)).r, 0.0), hs = max(texture2D(tH, vT.xy + vec2(0.0, e.y)).r, 0.0);
     vec3 nrm = normalize(vec3(-(hr - hl) / (2.0 * tMpt.x) * 3.0, -(hn - hs) / (2.0 * tMpt.y) * 3.0, 1.0));
-    vec3 L = normalize(vec3(-0.6, 0.6, 0.55));                       // sun from the north-west, like the relief from space
+    vec3 Ls = sunLocal(vSunP);                                         // the real sun, from where it is right now (sun.js)
+    vec3 L = normalize(vec3(Ls.xy, max(Ls.z, 0.06)));
     float s = dot(nrm, L) / L.z;
-    diffuseColor.rgb *= clamp(mix(1.0, s, 0.85 * vT.z), 0.3, 1.6);
+    diffuseColor.rgb *= mix(1.0, clamp(mix(1.0, s, 0.85 * vT.z), 0.3, 1.6), smoothstep(-0.03, 0.1, Ls.z));
   }`);
   };
   addNight(mat);                                            // the night side darkens the mountains too (sun.js)
+  addSunlight(mat);                                         // and the time of day: golden at sunrise and sunset
 
   mat.customProgramCacheKey = () => "terrain-ground";
 
