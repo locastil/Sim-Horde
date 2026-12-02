@@ -4,6 +4,7 @@
 // happy). Countries at war dim and flicker. It shows where the world's people are, not each simulated person.
 import * as THREE from "/vendor/three.min.js";
 import { inRing, ringBox, inBox } from "/ringtest.js";
+import { inFallout } from "/nuclear.js";
 
 const D = Math.PI / 180;
 const BUDGET = { low: 20000, medium: 60000, high: 160000, epic: 320000 };   // lights on screen: a strong card draws far more
@@ -338,6 +339,9 @@ export function addPeople(world, tier, data) {
   }
 
   let last = null;
+  // nuclear fallout rings closed or reopened (nuclear.js): redraw the dots without the people who had to leave
+  const onNuke = () => { countyStamp++; if (last) setData(last); };
+  window.addEventListener("simhorde:nuclear", onNuke);
   function setData(d) {
     last = d;
     if (!TOWNS) loadTowns().then(() => { if (TOWNS && last === d) setData(d); });
@@ -402,6 +406,7 @@ export function addPeople(world, tier, data) {
           lit[fi] = 1;
           for (let k = 0; k < n; k++) {
             const lo = lo0 + Math.random() * cd, la = la0 + Math.random() * cd;
+            if (inFallout(lo, la)) continue;                     // nobody lives inside a closed fallout ring
             const ch = placeHappy(p, lo, la), mood = ch != null ? moodColor(ch) : p.mood;
             tpos.push([lo, la]); tcol.push(mood.map((x) => x * bright * (0.75 + 0.25 * Math.random()))); tbase.push(p.war);
           }
@@ -414,14 +419,14 @@ export function addPeople(world, tier, data) {
         const p = nearest(lo, la);
         const ch = p ? placeHappy(p, lo, la) : null, mood = ch != null ? moodColor(ch) : p ? p.mood : [0.75, 0.7, 0.6];
         fcol.set(mood, fi * 3); fwar[fi] = p && p.war ? 1 : 0;
-        if (lit[fi]) continue;
+        if (lit[fi] || inFallout(lo, la)) continue;
         if (!LUM) lum();
         if (LUM[fmax[fi]] < 0.02) continue;                    // only the emptiest cells have no dot (there's no glow under them now)
         const bright = 0.15 + 0.6 * LUM[fmax[fi]];
         tpos.push([lo + (Math.random() - 0.5) * fcd, la + (Math.random() - 0.5) * fcd]); tcol.push(mood.map((x) => x * bright)); tbase.push(p ? p.war : false);
       }
       // (no glow: people are shown as dots only. The painted population glow under them was taken out, Nov 30, 2026)
-      for (const p of places) if (p.cp > 150000) { pos.push([p.lon, p.lat]); col.push(p.mood.map((x) => x * Math.min(1, 0.55 + Math.log10(p.cp + 10) / 12))); base.push(p.war); }
+      for (const p of places) if (p.cp > 150000 && !inFallout(p.lon, p.lat)) { pos.push([p.lon, p.lat]); col.push(p.mood.map((x) => x * Math.min(1, 0.55 + Math.log10(p.cp + 10) / 12))); base.push(p.war); }
     }
     for (const p of (GRID && places.some((q) => q.town)) ? [] : places) {
       const want = (p.people / total) * budget * p.detail;
@@ -505,6 +510,6 @@ export function addPeople(world, tier, data) {
       pxScale = k; for (const o of group.children) if (o.userData.size) o.material.size = o.userData.size * k;
     },
     setData, update,
-    dispose: () => { clear(); world.remove(group); if (glow) { world.remove(glow); glow.geometry.dispose(); glow.material.map.dispose(); glow.material.dispose(); glow = null; } },
+    dispose: () => { window.removeEventListener("simhorde:nuclear", onNuke); clear(); world.remove(group); if (glow) { world.remove(glow); glow.geometry.dispose(); glow.material.map.dispose(); glow.material.dispose(); glow = null; } },
   };
 }

@@ -14,6 +14,7 @@ import { addTerrain, U as TERRAIN } from "/terrain.js";
 import { addLights } from "/lights.js";
 import { inRing } from "/ringtest.js";
 import { addNight, updateSun } from "/sun.js";
+import { addNuclear } from "/nuclear.js";
 const MOON = !new URLSearchParams(location.search).has("nomoon");  // the moon is on for everyone (?nomoon hides it)
 
 const TIERS = {
@@ -251,7 +252,7 @@ export function mountGlobe(root, opts = {}) {
     } catch (e) {}
   };
   refreshTraffic(); setInterval(refreshTraffic, 120000);
-  let renderer, scene, camera, world, tilt, earth, tex, specTex, base, raf = 0, built = 0, sunAt = 0;
+  let renderer, scene, camera, world, tilt, earth, tex, specTex, base, raf = 0, built = 0, sunAt = 0, nuclear = null;
   const alt = () => zoom - 1;
   let lon = Math.random() * 360 - 180, lat = 15, vLon = reduceMotion ? 0 : 0.035, vLat = 0, dragging = false, zoom = 4.0;
   // tilt close up: pitch leans the camera toward the horizon, heading turns it (0 = looking north)
@@ -326,6 +327,8 @@ export function mountGlobe(root, opts = {}) {
     terrain = addTerrain(world, earth, tier, renderer);            // mountains that rise as you zoom in (terrain.js)
     addLines(T, myBuild); spotGroup = null; drawSpots();
     if (lights) lights.dispose();
+    if (nuclear) nuclear.dispose();
+    nuclear = addNuclear(world);                               // where nuclear weapons fell: destroyed cities, closed fallout rings (nuclear.js)
     lights = addLights(world, tier);                          // light pollution: the real night lights, faint (lights.js)
     people = addPeople(world, tier, null); dotScale(); document.querySelectorAll(".city-names, .street-names").forEach((b) => (b.textContent = "")); local = addLocal(world, tier); refreshPeople(true);
     traffic = addTraffic(world, tier, tdata.globe && tdata.cities ? tdata : null);
