@@ -7,10 +7,10 @@ import { inRing, ringBox, inBox } from "/ringtest.js";
 import { inFallout } from "/nuclear.js";
 
 const D = Math.PI / 180;
-const BUDGET = { low: 20000, medium: 60000, high: 160000, epic: 320000 };
+const BUDGET = { low: 20000, medium: 60000, high: 160000, epic: 320000 };   // lights on screen: a strong card draws far more
 // the pyramid: whatever part of the world is on screen gets this many more dots of its own, shared over its people by
 // the population grid, so zooming in fills the view with ever more dots (each standing for fewer people)
-const DETAIL = { low: 0, medium: 25000, high: 60000, epic: 120000 };   // lights on screen: a strong card draws far more
+const VIEW_DOTS = { low: 0, medium: 25000, high: 60000, epic: 120000 };
 // countries the horde simulates in more detail (more simulated people) get more lights
 const DETAIL = { Low: 0.6, Medium: 0.75, High: 0.9, Ultra: 1 };
 
@@ -482,9 +482,9 @@ export function addPeople(world, tier, data) {
     pts = [layer(tpos, tcol, tbase, big ? 3.4 : 2.9), layer(pos, col, base, big ? 4.6 : 3.9)];   // big enough to show how many people there are (Nov 30, 2026: about 1.7x)
   }
 
-  // the dots of the part of the world on screen (see DETAIL): rebuilt when the view has moved or zoomed enough
+  // the dots of the part of the world on screen (see VIEW_DOTS): rebuilt when the view has moved or zoomed enough
   function view(lon, lat, alt) {
-    const budget = DETAIL[tier] || 0;
+    const budget = VIEW_DOTS[tier] || 0;
     if (!budget || !GRID || !NEAREST || !makeLayer) return;
     if (alt > 0.7) { if (detail) { group.remove(detail); detail.geometry.dispose(); detail.material.map.dispose(); detail.material.dispose(); detail = null; dKey = ""; } return; }
     const R = Math.min(30, Math.max(0.12, alt * 57.3 * 0.8));                 // degrees from the middle of the view to its edge, roughly
