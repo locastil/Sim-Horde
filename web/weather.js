@@ -8,6 +8,7 @@
 // away, and new ones form, more where that region's real sky was cloudy, so it stays believable without ever
 // jumping back. It isn't a forecast, and it isn't the simulated world's weather.
 import * as THREE from "/vendor/three.min.js";
+import { SUN, NIGHT_GLSL } from "/sun.js";
 
 const W = 1024, H = 512, HOURS = 1;
 // each weather satellite and the longitude it sits over (its pictures are sharpest beneath it, and fade at the edge)
@@ -252,10 +253,10 @@ export function addWeather(world, cheap, renderer) {
   };
 
   const mat = new THREE.ShaderMaterial({
-    uniforms: { cloud: { value: pair[0].texture }, opacity: { value: 0 }, time: { value: 0 } },
+    uniforms: { cloud: { value: pair[0].texture }, opacity: { value: 0 }, time: { value: 0 }, uSun: SUN.uSun },
     transparent: true, depthWrite: false,
-    vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vUv; varying vec3 vV; void main(){ vUv = uv; vV = normalize(normalMatrix * normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);\n#include <logdepthbuf_vertex>\n}",
-    fragmentShader: "#include <logdepthbuf_pars_fragment>\nuniform sampler2D cloud; uniform float opacity; uniform float time; varying vec2 vUv; varying vec3 vV;\n" + NOISE + `
+    vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vUv; varying vec3 vV; varying vec3 vSunP; void main(){ vUv = uv; vSunP = position; vV = normalize(normalMatrix * normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);\n#include <logdepthbuf_vertex>\n}",
+    fragmentShader: "#include <logdepthbuf_pars_fragment>\nuniform sampler2D cloud; uniform float opacity; uniform float time; varying vec2 vUv; varying vec3 vV;\n" + NIGHT_GLSL + NOISE + `
 void main(){
 #include <logdepthbuf_fragment>
   float a = texture2D(cloud, vUv).r;
@@ -267,7 +268,8 @@ void main(){
   float b = clamp((a - eat * (1.0 - f * 1.2)) / max(0.05, 1.0 - eat * 0.5), 0.0, 1.0);
   float v = (206.0 + 48.0 * clamp(b * (0.9 + 0.12 * g), 0.0, 1.0)) / 255.0;
   float edge = 0.75 + 0.25 * clamp(normalize(vV).z, 0.0, 1.0);
-  gl_FragColor = vec4(vec3(v, v, min(1.0, v + 0.02)) * edge, 0.94 * clamp(b, 0.0, 1.0) * opacity);
+  float nt = sunNight(vSunP);                         // clouds go grey-blue and faint on the night side
+  gl_FragColor = vec4(vec3(v, v, min(1.0, v + 0.02)) * edge * mix(1.0, 0.28, nt), 0.94 * clamp(b, 0.0, 1.0) * opacity * mix(1.0, 0.7, nt));
 }`,
   });
   // the pictures are centred on 0° longitude, the same as the globe's own texture

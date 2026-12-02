@@ -4,6 +4,7 @@
 // the ground (city lights, roads, cars, people, borders) is lifted by the same heights, so it stays on the land
 // instead of disappearing into the hills. The sea floor stays flat (the sea covers it).
 import * as THREE from "/vendor/three.min.js";
+import { addNight } from "/sun.js";
 
 const D = Math.PI / 180, TILE = 256, SRC = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/";
 const EXAG = 2.0, R_EARTH = 6371000, GROUND_R = 1.000012;   // the shaped ground's base radius (GROUND in the shaders)
@@ -125,6 +126,8 @@ export function addTerrain(world, earth, tier, renderer) {
     diffuseColor.rgb *= clamp(mix(1.0, s, 0.85 * vT.z), 0.3, 1.6);
   }`);
   };
+  addNight(mat);                                            // the night side darkens the mountains too (sun.js)
+
   mat.customProgramCacheKey = () => "terrain-ground";
 
   function buildMesh(b) {

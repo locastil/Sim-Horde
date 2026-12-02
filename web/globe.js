@@ -13,6 +13,7 @@ import { addWeather } from "/weather.js";
 import { addTerrain, U as TERRAIN } from "/terrain.js";
 import { addLights } from "/lights.js";
 import { inRing } from "/ringtest.js";
+import { addNight, updateSun } from "/sun.js";
 const MOON = !new URLSearchParams(location.search).has("nomoon");  // the moon is on for everyone (?nomoon hides it)
 
 const TIERS = {
@@ -250,7 +251,7 @@ export function mountGlobe(root, opts = {}) {
     } catch (e) {}
   };
   refreshTraffic(); setInterval(refreshTraffic, 120000);
-  let renderer, scene, camera, world, tilt, earth, tex, specTex, base, raf = 0, built = 0;
+  let renderer, scene, camera, world, tilt, earth, tex, specTex, base, raf = 0, built = 0, sunAt = 0;
   const alt = () => zoom - 1;
   let lon = Math.random() * 360 - 180, lat = 15, vLon = reduceMotion ? 0 : 0.035, vLat = 0, dragging = false, zoom = 4.0;
   // tilt close up: pitch leans the camera toward the horizon, heading turns it (0 = looking north)
@@ -317,7 +318,7 @@ export function mountGlobe(root, opts = {}) {
     tex.anisotropy = T.spec ? renderer.capabilities.getMaxAnisotropy() : 1;
     // every tier lit the same way: a plain matte surface (no shine or reflection anywhere) under one even light,
     // so no tier, and no direction you turn the globe, is brighter than another
-    const mat = new THREE.MeshLambertMaterial({ map: tex });
+    const mat = addNight(new THREE.MeshLambertMaterial({ map: tex }));      // day and night, from the real sun (sun.js)
     scene.add(new THREE.AmbientLight(0xffffff, 2.65));
     earth = new THREE.Mesh(new THREE.SphereGeometry(1, T.seg, T.seg / 2), mat);
     world.add(earth);
@@ -417,6 +418,7 @@ export function mountGlobe(root, opts = {}) {
     if (atmoMat) atmoMat.uniforms.k.value = (tier === "epic" ? 0.3 : 0.24) * Math.min(1, alt() / 0.4);   // a thin haze at the edge, not a glow
     if (traffic) traffic.update(dt);
     if (people) people.update(dt);
+    if (performance.now() - sunAt > 20000) { sunAt = performance.now(); updateSun(); }   // the sunrise line creeps on
     if (lights) lights.update(alt());
     if (local) { world.updateMatrixWorld(); camera.updateMatrixWorld(); const keep = local.update(dt, lon, lat, alt(), camera.aspect, scaleTag, camera, streetNames); if (people) people.setFade(keep, alt()); world.updateMatrixWorld(); camera.updateMatrixWorld(); local.labels(camera, cityNames, lon, lat, alt(), camera.aspect); }
     renderer.render(scene, camera);

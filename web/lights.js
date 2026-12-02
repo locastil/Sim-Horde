@@ -3,6 +3,7 @@
 // people light up the night, roads and all. Kept soft, and drawn under the people dots, so it never floods them;
 // it fades away close in, where the picture would only be a blur.
 import * as THREE from "/vendor/three.min.js";
+import { SUN, NIGHT_GLSL } from "/sun.js";
 
 const LAYER = "VIIRS_Black_Marble", TIME = "2016-01-01";
 const URL = (w, h) => "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0"
@@ -15,10 +16,12 @@ export function addLights(world, tier) {
   const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
   // only the lit places, in sodium-lamp orange-white; the faint background of the picture stays dark
   mat.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+    sh.uniforms.uSun = SUN.uSun;
+    sh.vertexShader = "varying vec3 vSunP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vSunP = position;");
+    sh.fragmentShader = NIGHT_GLSL + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
   { float l = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
     l = pow(smoothstep(0.18, 1.0, l), 1.8);
-    diffuseColor.rgb = vec3(1.0, 0.68, 0.34) * l; }`);
+    diffuseColor.rgb = vec3(1.0, 0.68, 0.34) * l * sunNight(vSunP); }`);   // lit only where it's dark
   };
   mat.customProgramCacheKey = () => "night-lights";
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(1.0009, 256, 128), mat);
@@ -32,7 +35,7 @@ export function addLights(world, tier) {
   return {
     // full strength from space, fading out between about 300 and 60 km up
     update(alt) {
-      const k = ready ? 0.3 * Math.max(0, Math.min(1, (alt - 0.03) / 0.12)) : 0;
+      const k = ready ? 0.4 * Math.max(0, Math.min(1, (alt - 0.03) / 0.12)) : 0;
       mat.opacity = k; mesh.visible = k > 0.005;
     },
     dispose() { world.remove(mesh); mesh.geometry.dispose(); if (mat.map) mat.map.dispose(); mat.dispose(); },
