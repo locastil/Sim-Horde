@@ -166,8 +166,10 @@ def gdp_grid(towns):
             files[k] = f"https://zenodo.org/records/{rid}/files/{urllib.parse.quote(k)}?download=1"
     if not files:
         raise RuntimeError(f"the Zenodo record lists no files (keys: {', '.join(meta)})")
-    key = next((k for k in files if re.search(r"rast_adm2_gdp_pc.*\.tif$", k)), None) \
-        or next((k for k in files if "gdp_pc" in k and k.endswith(".tif") and "adm2" in k), None)
+    # the district grid at full detail (named rast_adm2_gdp_pc_... in the first version, rast_adm2_gdp_perCapita_... since)
+    pick = [k for k in files if k.endswith(".tif") and "adm2" in k and re.search(r"gdp_?(pc|percapita)", k, re.I)
+            and not re.search(r"30arcmin|_cv_|_sd_", k, re.I)]
+    key = min(pick, key=len) if pick else None
     if not key:
         raise RuntimeError("no district GDP-per-person grid in the Zenodo record; files: " + ", ".join(files))
     path = cached(key, files[key])
