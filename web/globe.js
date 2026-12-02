@@ -12,6 +12,7 @@ import { addMoon } from "/moon.js";
 import { addWeather } from "/weather.js";
 import { addTerrain, U as TERRAIN } from "/terrain.js";
 import { addLights } from "/lights.js";
+import { inRing } from "/ringtest.js";
 const MOON = !new URLSearchParams(location.search).has("nomoon");  // the moon is on for everyone (?nomoon hides it)
 
 const TIERS = {
@@ -788,14 +789,7 @@ export function mountGlobe(root, opts = {}) {
     if (my !== spotBuild) return;
     world.add(group); spotGroup = group;
   }
-  function insideFlat(x, y, ring) {
-    let c = false;
-    for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
-      const xi = ring[i], yi = ring[i + 1], xj = ring[j], yj = ring[j + 1];
-      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
-    }
-    return c;
-  }
+  const insideFlat = inRing;
   function inside(x, y, ring) {
     let c = false;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {

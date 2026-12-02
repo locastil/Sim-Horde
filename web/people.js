@@ -3,6 +3,7 @@
 // close up; coloured like the happiness meter (red where people are unhappy, teal where they're
 // happy). Countries at war dim and flicker. It shows where the world's people are, not each simulated person.
 import * as THREE from "/vendor/three.min.js";
+import { inRing, ringBox, inBox } from "/ringtest.js";
 
 const D = Math.PI / 180;
 const BUDGET = { low: 20000, medium: 60000, high: 160000, epic: 320000 };   // lights on screen: a strong card draws far more
@@ -30,18 +31,10 @@ function moodColor(h) {
 
 // is a point on this country's land? (rings are flat lon, lat, lon, lat... arrays, as the globe loads them)
 function landTest(rings) {
-  if (!rings || !rings.length) return null;                 // no outline on this map (small territories)
-  const boxes = rings.map((r) => { let a = 180, b = -180, c = 90, d = -90; for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]); b = Math.max(b, r[i]); c = Math.min(c, r[i + 1]); d = Math.max(d, r[i + 1]); } return [a, b, c, d]; });
+  if (!rings || !rings.length) return null;
+  const boxes = rings.map(ringBox);
   return (x, y) => {
-    for (let k = 0; k < rings.length; k++) {
-      const [a, b, c, d] = boxes[k]; if (x < a || x > b || y < c || y > d) continue;
-      const r = rings[k]; let inside = false;
-      for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
-        const xi = r[i], yi = r[i + 1], xj = r[j], yj = r[j + 1];
-        if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-      }
-      if (inside) return true;
-    }
+    for (let k = 0; k < rings.length; k++) if (inBox(boxes[k], x, y) && inRing(x, y, rings[k])) return true;
     return false;
   };
 }
@@ -181,14 +174,15 @@ export function townPlaces(d) {
     for (const [num, list] of Object.entries(C)) {
       const rings = shapes && shapes.get(num), L = landTest(rings);
       if (L) {
-        let a = 180, b = -180, c = 90, e = -90;
-        for (const r of rings) for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]); b = Math.max(b, r[i]); c = Math.min(c, r[i + 1]); e = Math.max(e, r[i + 1]); }
+        // the country's box (outlines across the 180° line kept whole, so Fiji's box is Fiji-sized, not the world)
+        let a = Infinity, b = -Infinity, c = 90, e = -90;
+        for (const r of rings) { const [ra, rb, rc, rd] = ringBox(r); a = Math.min(a, ra); b = Math.max(b, rb); c = Math.min(c, rc); e = Math.max(e, rd); }
         boxes.push([num, a, b, c, e, (b - a) * (e - c), L]);
       } else for (const ct of list) near.push([num, ct[2], ct[1]]);
     }
     boxes.sort((p, q) => p[5] - q[5]);
     const owner = (lo, la) => {
-      for (const [num, a, b, c, e, , L] of boxes) if (lo >= a && lo <= b && la >= c && la <= e && L(lo, la)) return num;
+      for (const [num, a, b, c, e, , L] of boxes) if (inBox([a, b, c, e], lo, la) && L(lo, la)) return num;
       let best = null, bd = 0.6;                                  // within ~60 km of a small place's city
       for (const [num, x, y] of near) { const d = Math.hypot(x - lo, y - la); if (d < bd) { bd = d; best = num; } }
       return best;

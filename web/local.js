@@ -4,6 +4,7 @@
 // swapping them. Where a dot stands for many people (zoomed out), the label says how many.
 // It's an illustration of the simulation: where its people live, how happy they are, how busy the roads are.
 import * as THREE from "/vendor/three.min.js";
+import { inRing, ringBox, inBox } from "/ringtest.js";
 import { surfaceR } from "/terrain.js";
 import { addOSM } from "/osm.js";
 import { townPlaces, loadTowns as loadTownPlaces, gridDensity } from "/people.js";
@@ -24,17 +25,9 @@ function moodColor(h) {
 }
 function landTest(rings) {
   if (!rings || !rings.length) return () => true;
-  const boxes = rings.map((r) => { let a = 180, b = -180, c = 90, d = -90; for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]); b = Math.max(b, r[i]); c = Math.min(c, r[i + 1]); d = Math.max(d, r[i + 1]); } return [a, b, c, d]; });
+  const boxes = rings.map(ringBox);
   return (x, y) => {
-    for (let k = 0; k < rings.length; k++) {
-      const [a, b, c, d] = boxes[k]; if (x < a || x > b || y < c || y > d) continue;
-      const r = rings[k]; let inside = false;
-      for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
-        const xi = r[i], yi = r[i + 1], xj = r[j], yj = r[j + 1];
-        if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-      }
-      if (inside) return true;
-    }
+    for (let k = 0; k < rings.length; k++) if (inBox(boxes[k], x, y) && inRing(x, y, rings[k])) return true;
     return false;
   };
 }

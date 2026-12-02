@@ -399,7 +399,12 @@
   $("map").addEventListener("pointermove", (e) => {
     if (!feats || !mapRows) return;
     const cv = $("map"), r = cv.getBoundingClientRect(), lo = ((e.clientX - r.left) / r.width) * 360 - 180, la = 90 - ((e.clientY - r.top) / r.height) * 180;
-    const inside = (ring) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > la) !== (yj > la) && lo < ((xj - xi) * (la - yi)) / (yj - yi) + xi) c = !c; } return c; };
+    const even = (r, x) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > la) !== (yj > la) && x < ((xj - xi) * (la - yi)) / (yj - yi) + xi) c = !c; } return c; };
+    // outlines across the 180° line (Fiji) are unwrapped first, or they claim a band of latitude round the world
+    const inside = (ring) => { if (!ring.some((p, i) => i && Math.abs(p[0] - ring[i - 1][0]) > 180)) return even(ring, lo);
+      let ox = 0, prev = ring[0][0]; const u = ring.map(([x, y], i) => { if (i) { x += ox; if (x - prev > 180) { ox -= 360; x -= 360; } else if (prev - x > 180) { ox += 360; x += 360; } prev = x; } return [x, y]; });
+      if (Math.abs(u[u.length - 1][0] - u[0][0]) > 180) return even(ring, lo);
+      return even(u, lo) || even(u, lo + 360) || even(u, lo - 360); };
     const hit = feats.find(([num, rings]) => mapRows.has(num) && rings.some(inside));
     const tip = $("mapTip");
     if (!hit) { tip.hidden = true; return; }
