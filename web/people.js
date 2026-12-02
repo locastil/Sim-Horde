@@ -73,6 +73,48 @@ export function loadCounties(force) {
   }).catch(() => null);
   return countyP;
 }
+// every other country, province by province: each Global Data Lab region's simulated happiness (/api/v1/regions),
+// and where the regions are (geo/gdl_regions.png: a 0.1° grid, each cell holding its region's number, from the
+// Natural Earth province outlines matched to the regions by name). A town takes its province's colour.
+let REGION = null, regionMapP = null, regionFor = null;
+function loadRegionMap() {
+  if (!regionMapP) regionMapP = (async () => {
+    const m = await fetch("/geo/gdl_regions.json").then((r) => (r.ok ? r.json() : null));
+    if (!m) return null;
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = "/geo/gdl_regions.png"; });
+    const c = document.createElement("canvas"); c.width = m.w; c.height = m.h;
+    const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0);
+    const px = g.getImageData(0, 0, m.w, m.h).data, idx = new Uint16Array(m.w * m.h);
+    for (let i = 0; i < idx.length; i++) idx[i] = (px[i * 4] << 8) | px[i * 4 + 1];
+    const byName = new Map();                                  // "BRA|Rondonia" -> region number
+    m.codes.forEach(([code, , name], i) => byName.set(code.slice(0, 3) + "|" + name, i + 1));
+    return { idx, w: m.w, h: m.h, S: 1 / m.cell_deg, codes: m.codes, byName };
+  })().catch(() => null);
+  return regionMapP;
+}
+async function loadRegions() {
+  const [map, j] = await Promise.all([loadRegionMap(), fetch("/api/v1/regions", { cache: "no-store" }).then((r) => r.json()).catch(() => null)]);
+  if (!map || !j || !j.countries) return null;
+  const H = new Float32Array(map.codes.length + 1).fill(NaN);
+  let n = 0;
+  for (const [iso, list] of Object.entries(j.countries))
+    for (const r of list) if (r.happiness != null) for (const name of r.regions || []) {
+      const i = map.byName.get(iso + "|" + name); if (i) { H[i] = r.happiness; n++; }
+    }
+  if (!n) return null;
+  REGION = { ...map, H, date: j.date }; countyStamp++;
+  return REGION;
+}
+function regionHappy(lon, lat, num) {
+  if (!REGION || REGION.stale) return null;
+  const x = Math.floor((((lon + 180) % 360) + 360) % 360 * REGION.S), y = Math.floor((90 - lat) * REGION.S);
+  if (y < 0 || y >= REGION.h) return null;
+  const i = REGION.idx[y * REGION.w + x];
+  if (!i || REGION.codes[i - 1][1] !== num) return null;        // only within the town's own country
+  const h = REGION.H[i];
+  return Number.isNaN(h) ? null : h;
+}
+const placeHappy = (p, lon, lat) => (p.num === "840" ? countyHappy(lon, lat) : regionHappy(lon, lat, p.num));
 function countyHappy(lon, lat) {
   if (!COUNTY || COUNTY.stale) return null;
   let best = null, bd = 1e9;
@@ -282,6 +324,11 @@ export function addPeople(world, tier, data) {
       countyFor = d.date;
       loadCounties(!!COUNTY).then((c) => { if (c && last === d) { setData(d); window.dispatchEvent(new Event("simhorde:counties")); } });
     }
+    if (!REGION || (d.date && REGION.date !== d.date && regionFor !== d.date)) {
+      regionFor = d.date;
+      loadRegions().then((r) => { if (r && last === d) { setData(d); window.dispatchEvent(new Event("simhorde:counties")); } });
+    }
+    if (REGION) { const rm = monthOf(REGION.date), wm = monthOf(d.date); REGION.stale = rm != null && wm != null && rm > wm; }
     // counties from a later month than the world's are left over from an earlier world (before a fresh start):
     // the US then takes its national colour until the counties have run in this one
     if (COUNTY) { const cm = monthOf(COUNTY.date), wm = monthOf(d.date); COUNTY.stale = cm != null && wm != null && cm > wm; }
@@ -329,7 +376,7 @@ export function addPeople(world, tier, data) {
           lit[fi] = 1;
           for (let k = 0; k < n; k++) {
             const lo = lo0 + Math.random() * cd, la = la0 + Math.random() * cd;
-            const ch = p.num === "840" ? countyHappy(lo, la) : null, mood = ch != null ? moodColor(ch) : p.mood;
+            const ch = placeHappy(p, lo, la), mood = ch != null ? moodColor(ch) : p.mood;
             tpos.push([lo, la]); tcol.push(mood.map((x) => x * bright * (0.75 + 0.25 * Math.random()))); tbase.push(p.war);
           }
         }
@@ -339,7 +386,7 @@ export function addPeople(world, tier, data) {
         if (!fmax[fi]) continue;
         const lo = -180 + ((fi % fw) + 0.5) * fcd, la = 90 - (((fi / fw) | 0) + 0.5) * fcd;
         const p = nearest(lo, la);
-        const ch = p && p.num === "840" ? countyHappy(lo, la) : null, mood = ch != null ? moodColor(ch) : p ? p.mood : [0.75, 0.7, 0.6];
+        const ch = p ? placeHappy(p, lo, la) : null, mood = ch != null ? moodColor(ch) : p ? p.mood : [0.75, 0.7, 0.6];
         fcol.set(mood, fi * 3); fwar[fi] = p && p.war ? 1 : 0;
         if (lit[fi]) continue;
         if (!LUM) lum();
