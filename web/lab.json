@@ -455,12 +455,14 @@
   },
   {
    "id": "household",
-   "name": "Family ties (household size)",
-   "what": "Average number of people per household.",
-   "source": "UN household size data",
-   "quick": null,
+   "name": "Family: household size, living alone, extended family and siblings",
+   "what": "How families are shaped in each country, laid on day-to-day stress and irritation: bigger households (more of home life shared), people living alone, homes with grandparents or other relatives, and how many brothers and sisters people have (tried both as support and as strain).",
+   "source": "Household size, living alone and extended households: UN DESA Population Division, Database on Household Size and Composition (CC BY 3.0 IGO). Siblings is a stand-in: children per woman when today's adults were born (1980-1995), minus one (UN World Population Prospects, via Our World in Data). Checked against real life-satisfaction surveys at the start only: half the countries to pick, the other half to check.",
+   "quick": {
+    "note": "Family test: seven versions against the model as it is"
+   },
    "status": "next",
-   "why": "Not tested yet: the data file couldn't be found at the address tried. To find the right source."
+   "why": "As stress and irritation, none put countries in a closer order to the surveys than the model does now (0.827 and 0.822 on the two halves). Most of what family size says about a country, the model already hears through income and education. Siblings came closest when more siblings meant more strain (0.816 and 0.824). We think siblings matter in another way: for how connected people feel and whether they stay or leave, rather than for money. That's the next version to try, and it will be checked against who really emigrates as well as how happy people say they are."
   },
   {
    "id": "ownnormal",
