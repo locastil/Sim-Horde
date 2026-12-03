@@ -528,7 +528,7 @@ export function addOSM(world, tier, sim) {
   }
   const v = new THREE.Vector3(), v2 = new THREE.Vector3(), pool = [];
   // returns how far the real people have taken over from the simulated dots (0 to 1)
-  let near = 0;
+  let near = 0, carTurn = 0;
   function update(dt, lon, lat, alt, aspect, camera, box) {
     t += dt; if (!still) DAY.t.value = t;
     if (DAY.playing) { DAY.utc.value += dt * DAY.SPEED; DAY.played += dt * DAY.SPEED; if (DAY.played >= 24) { DAY.playing = false; DAY.played = 0; } }
@@ -611,12 +611,20 @@ export function addOSM(world, tier, sim) {
       for (const o of T.objs) o.visible = vis;
       if (vis) live.push(T);
     }
-    for (const T of live) {
+    // cars move along their roads. Only while they can be seen, and only for about 5 ms a frame: with traffic showing
+    // from far up there are a lot of them, and moving them all every frame stuttered the zoom. Tiles take turns;
+    // each moves by the time since its own last turn, so speeds stay right.
+    const carsSeen = live.length && [...mats.values()].some((M) => M.car.opacity > 0.01);
+    const a0 = performance.now();
+    if (carsSeen) for (let j = 0; j < live.length && performance.now() - a0 < 5; j++) {
+      const T = live[(carTurn + j) % live.length];
+      if (j === live.length - 1 || performance.now() - a0 >= 4) carTurn = (carTurn + j + 1) % Math.max(1, live.length);
+      const dtT = Math.min(0.5, t - (T.movedAt ?? t - dt)); T.movedAt = t;
       // (people on the pavements step up and down the street in the shader: DAY.t)
       const ca = T.objs[2].geometry.attributes.position.array, cc = T.objs[2].geometry.attributes.color.array, drive = DRIVE(localHour(T.lonC || 0));
       T.drivers.forEach((q, i) => {
         if (q.r > drive) { ca[i * 3] = ca[i * 3 + 1] = 0; ca[i * 3 + 2] = 0.5; return; }    // not on the road at this hour (hidden inside the globe)
-        if (!still) { q.s += q.v * dt; if (q.s > q.rd.len) { q.s -= q.rd.len; q.i = 1; } else if (q.s < 0) { q.s += q.rd.len; q.i = q.rd.cum.length - 1; } }
+        if (!still) { q.s += q.v * dtT; if (q.s > q.rd.len) { q.s -= q.rd.len; q.i = 1; } else if (q.s < 0) { q.s += q.rd.len; q.i = q.rd.cum.length - 1; } }
         const p = at(q.rd, q.s, q.i); q.i = p[4];
         const g = Math.min(1, Math.sin((q.s / q.rd.len) * Math.PI) * 4);   // fade where the road ends
         put(ca, i, p[0], p[1]);
