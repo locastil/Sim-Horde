@@ -4,6 +4,7 @@
 // people live, how busy and how happy each country is).
 import * as THREE from "/vendor/three.min.js";
 import { surfaceR, GLSL as TERRAIN_GLSL, U as TERRAIN } from "/terrain.js";
+import { SUN, NIGHT_GLSL } from "/sun.js";
 
 const D = Math.PI / 180, R = 1.000035;
 const START = 0.5, NAMES = 0.0009, PEOPLE_Z = 5, WALK_Z = 13;           // camera heights (earth radius = 1)
@@ -222,11 +223,24 @@ export function addOSM(world, tier, sim) {
     m.customProgramCacheKey = () => "osm-day";
     return m;
   }
+  // on the night side, traffic glows: headlights and tail-lights grow into soft halos and burn brighter, so the
+  // freeways show as rivers of light (by day they stay small, plain dots)
+  function nightGlow(m) {
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, SUN);
+      sh.vertexShader = NIGHT_GLSL + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vSunP = position;")
+        .replace("gl_PointSize = size;", "gl_PointSize = size * (1.0 + 1.1 * sunNight(position));");
+      sh.fragmentShader = NIGHT_GLSL + sh.fragmentShader.replace("#include <color_fragment>",
+        "#include <color_fragment>\n  { float nt = sunNight(vSunP); diffuseColor.rgb *= 1.0 + 0.9 * nt; diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + 0.5 * nt)); }");
+    };
+    m.customProgramCacheKey = () => "osm-car-night";
+    return m;
+  }
   const matsFor = (z) => {
     if (!mats.has(z)) mats.set(z, { op: 0,
       line: new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false }),
       people: dayMaterial(new THREE.PointsMaterial({ size: z < 13 ? 4.4 : 4.8, sizeAttenuation: false, map: sim.tex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false })),
-      car: new THREE.PointsMaterial({ size: z >= 12 ? 5.2 : 4.4, sizeAttenuation: false, map: sim.tex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false }) });
+      car: nightGlow(new THREE.PointsMaterial({ size: z >= 12 ? 5.2 : 4.4, sizeAttenuation: false, map: sim.tex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false })) });
     return mats.get(z);
   };
   let template = null, t = 0, credit = null, shown = null;   // shown: the zoom level whose tiles are all in
