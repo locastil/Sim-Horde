@@ -388,7 +388,7 @@ export function addPeople(world, tier, data) {
         }
         return null;
       };
-      NEAREST = nearest;
+      NEAREST = nearest; nearest.id = Math.random();
       const { w, h, cd, v } = GRID;
       let everyone = 0;
       for (let i = 0; i < v.length; i++) if (v[i]) everyone += cellPeople(v[i]);
@@ -495,6 +495,9 @@ export function addPeople(world, tier, data) {
   // dots, n going up smoothly with zoom: zooming in only adds dots and zooming out only takes some away, so nothing
   // ever jumps. (It used to group cells into bigger blocks on wide views, which reshuffled every dot at each step.)
   let PEOPLE_LUT = null, lastF = 1;
+  // what each fine cell looks like (its nearest town, its colour, how bright), worked out once and kept: a rebuild is
+  // then only a walk over the grid. Forgotten when the world's numbers change, or when it holds too many cells.
+  let CELLS = new Map(), cellsFor = null;
   function view(lon, lat, alt) {
     const budget = VIEW_DOTS[tier] || 0;
     if (!budget || !GRID || !NEAREST || !makeLayer) return;
@@ -508,6 +511,8 @@ export function addPeople(world, tier, data) {
     const { w, h, cd, v } = GRID, Rl = Math.min(180, R / Math.max(0.2, Math.cos(lat * D)));
     if (!PEOPLE_LUT || PEOPLE_LUT.g !== GRID) { PEOPLE_LUT = new Float64Array(256); PEOPLE_LUT.g = GRID; for (let b = 0; b < 256; b++) PEOPLE_LUT[b] = cellPeople(b); }
     const LUT = PEOPLE_LUT;
+    const stamp = countyStamp + ":" + gridStamp + ":" + (NEAREST && NEAREST.id);
+    if (cellsFor !== stamp || CELLS.size > 600000) { CELLS = new Map(); cellsFor = stamp; }
     const r0 = Math.max(0, Math.floor((90 - lat - R) / cd)), r1 = Math.min(h - 1, Math.floor((90 - lat + R) / cd));
     const c0 = Math.floor((lon - Rl + 180) / cd), c1 = Math.floor((lon + Rl + 180) / cd);
     // the columns in view as plain runs inside the grid (split where the view crosses the 180° line), so the loops
@@ -525,14 +530,23 @@ export function addPeople(world, tier, data) {
         const c = cc + runs[q + 2];
         const ppl = LUT[b], want = ppl * per, n = Math.min(80, Math.floor(want) + (hash(r, cc, -1, 0) < want % 1 ? 1 : 0));
         if (!n) continue;
-        const lo0 = -180 + c * cd;
-        const p = NEAREST(lo0 + cd / 2, la0 + cd / 2); if (!p) continue;
-        const bright = 0.5 + 0.5 * Math.min(1, Math.log10(ppl + 1) / 4.5);
+        const lo0 = -180 + c * cd, ci = row + cc;
+        let cell = CELLS.get(ci);
+        if (cell === undefined) {
+          const p = NEAREST(lo0 + cd / 2, la0 + cd / 2);
+          if (!p) cell = null;
+          else {
+            const ch = placeHappy(p, lo0 + cd / 2, la0 + cd / 2), bright = 0.5 + 0.5 * Math.min(1, Math.log10(ppl + 1) / 4.5);
+            cell = { m: (ch != null ? moodColor(ch) : p.mood).map((x) => x * bright), war: p.war };
+          }
+          CELLS.set(ci, cell);
+        }
+        if (!cell) continue;
         for (let k = 0; k < n; k++) {
           const lo = lo0 + hash(r, cc, k, 1) * cd, la = la0 + hash(r, cc, k, 2) * cd;
           if (inFallout(lo, la)) continue;
-          const ch = placeHappy(p, lo, la), mood = ch != null ? moodColor(ch) : p.mood;
-          dpos.push([lo, la]); dcol.push(mood.map((x) => x * bright * (0.8 + 0.2 * hash(r, cc, k, 3)))); dbase.push(p.war);
+          const f = 0.8 + 0.2 * hash(r, cc, k, 3);
+          dpos.push([lo, la]); dcol.push([cell.m[0] * f, cell.m[1] * f, cell.m[2] * f]); dbase.push(cell.war);
         }
       }
     }
