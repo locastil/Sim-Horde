@@ -482,6 +482,14 @@ export function addPeople(world, tier, data) {
     pts = [layer(tpos, tcol, tbase, big ? 3.4 : 2.9), layer(pos, col, base, big ? 4.6 : 3.9)];   // big enough to show how many people there are (Nov 30, 2026: about 1.7x)
   }
 
+  // a fixed "random" number for each dot (cell, dot number, purpose): rebuilding the layer as you zoom or pan puts the
+  // same dots back in the same places with the same shade, and zooming in only adds dots, so nothing jumps
+  const hash = (r, c, k, s) => {
+    let x = (Math.imul(r, 73856093) ^ Math.imul(c, 19349663) ^ Math.imul(k + 1, 83492791) ^ Math.imul(s + 7, 2654435761)) >>> 0;
+    x = Math.imul(x ^ (x >>> 16), 2246822507) >>> 0; x = Math.imul(x ^ (x >>> 13), 3266489909) >>> 0;
+    return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+  };
+
   // the dots of the part of the world on screen (see VIEW_DOTS): rebuilt when the view has moved or zoomed enough
   function view(lon, lat, alt) {
     const budget = VIEW_DOTS[tier] || 0;
@@ -495,25 +503,27 @@ export function addPeople(world, tier, data) {
     const { w, h, cd, v } = GRID, Rl = R / Math.max(0.2, Math.cos(lat * D));
     const r0 = Math.max(0, Math.floor((90 - lat - R) / cd)), r1 = Math.min(h - 1, Math.floor((90 - lat + R) / cd));
     const c0 = Math.floor((lon - Rl + 180) / cd), c1 = Math.floor((lon + Rl + 180) / cd);
-    const step = Math.max(1, Math.ceil(Math.sqrt(((r1 - r0 + 1) * (c1 - c0 + 1)) / 400000)));   // a huge view: every few cells
+    // a huge view: every few cells (in steps of 1, 2, 4, 8, so the same cells come back as you zoom)
+    const step = 2 ** Math.max(0, Math.ceil(Math.log2(Math.sqrt(((r1 - r0 + 1) * (c1 - c0 + 1)) / 400000))));
     let tot = 0; const cells = [];
-    for (let r = r0; r <= r1; r += step) for (let c = c0; c <= c1; c += step) {
+    for (let r = r0 - (r0 % step); r <= r1; r += step) for (let c = c0 - (((c0 % step) + step) % step); c <= c1; c += step) {
       const cc = ((c % w) + w) % w, b = v[r * w + cc];
       if (b) { const n = cellPeople(b); tot += n; cells.push(r, c, n); }
     }
     if (!tot) return;
     const per = budget / tot, dpos = [], dcol = [], dbase = [], size = cd * step;
     for (let i = 0; i < cells.length; i += 3) {
-      const want = cells[i + 2] * per, n = Math.min(80, Math.floor(want) + (Math.random() < want % 1 ? 1 : 0));
+      const r = cells[i], c = cells[i + 1];
+      const want = cells[i + 2] * per, n = Math.min(80, Math.floor(want) + (hash(r, c, -1, step) < want % 1 ? 1 : 0));
       if (!n) continue;
-      const la0 = 90 - (cells[i] + 1) * cd, lo0 = -180 + cells[i + 1] * cd;
+      const la0 = 90 - (r + step) * cd, lo0 = -180 + c * cd;
       const p = NEAREST(lo0 + size / 2, la0 + size / 2); if (!p) continue;
       const bright = 0.5 + 0.5 * Math.min(1, Math.log10(cells[i + 2] + 1) / 4.5);
       for (let k = 0; k < n; k++) {
-        const lo = lo0 + Math.random() * size, la = la0 + Math.random() * size;
+        const lo = lo0 + hash(r, c, k, 1) * size, la = la0 + hash(r, c, k, 2) * size;
         if (inFallout(lo, la)) continue;
         const ch = placeHappy(p, lo, la), mood = ch != null ? moodColor(ch) : p.mood;
-        dpos.push([lo, la]); dcol.push(mood.map((x) => x * bright * (0.8 + 0.2 * Math.random()))); dbase.push(p.war);
+        dpos.push([lo, la]); dcol.push(mood.map((x) => x * bright * (0.8 + 0.2 * hash(r, c, k, 3)))); dbase.push(p.war);
       }
     }
     if (detail) { group.remove(detail); detail.geometry.dispose(); detail.material.map.dispose(); detail.material.dispose(); }
