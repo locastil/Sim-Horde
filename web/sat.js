@@ -107,6 +107,7 @@ export function addSat(world, tier) {
       const n = 2 ** z, cx = Math.floor(((lon + 180) / 360) * n);
       const cy = Math.floor((0.5 - Math.log(Math.tan(Math.PI / 4 + Math.max(-85, Math.min(85, lat)) * D / 2)) / (2 * Math.PI)) * n);
       const keep = new Set();
+      let made = 0;                                        // at most two new pieces of ground a frame (each is a fine grid), so zooming never stalls
       for (let dy = -ring; dy <= ring; dy++) for (let dx = -ring; dx <= ring; dx++) {
         const x = ((cx + dx) % n + n) % n, y = cy + dy;
         if (y < 0 || y >= n) continue;
@@ -114,7 +115,7 @@ export function addSat(world, tier) {
         let m = tiles.get(key);
         const src = m ? m.userData.src : source(z, x, y);
         const tex = texture(src.url);
-        if (!m && tex) { m = new THREE.Mesh(geometry(z, x, y, src.sub), matFor(tex)); m.userData.src = src; m.userData.noLift = true; m.renderOrder = -2; tiles.set(key, m); group.add(m); }   // the ground: under the dots, roads and lights
+        if (!m && tex && made < 2) { made++; m = new THREE.Mesh(geometry(z, x, y, src.sub), matFor(tex)); m.userData.src = src; m.userData.noLift = true; m.renderOrder = -2; tiles.set(key, m); group.add(m); }   // the ground: under the dots, roads and lights
       }
       // a tile of the old zoom stays until its place is covered, so nothing flashes empty while the new ones load
       const covered = [...keep].every((k) => tiles.has(k));
