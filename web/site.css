@@ -400,6 +400,8 @@ html.st-open { overflow: hidden; }
 .bg-opt:has(input:checked) { color: #fff; border-color: rgba(31, 75, 255, .8); }
 .bg-opt:has(input:focus-visible) { outline: 3px solid #ffd34d; outline-offset: 2px; }
 .viewport figcaption .tcap { display: block; margin-top: 4px; opacity: .85; }
+/* close in, the long caption steps aside so it doesn't sit on the map (the button still opens it) */
+.viewport.close-in:not(.cap-open) figcaption #globeCap, .viewport.close-in:not(.cap-open) figcaption .tcap { display: none; }
 
 /* --- notes under the volunteers list */
 .board-notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin-top: 32px; }

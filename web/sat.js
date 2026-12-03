@@ -13,7 +13,9 @@ const EOX = (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_
 const USGS = (z, x, y) => `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`;
 const EOX_MAX = 14, USGS_MAX = 16;
 const RING = { medium: 2, high: 3, epic: 4 };              // tiles out from the middle one, each way
-const SEG = 16;                                            // each tile's grid, so it bends with the globe and the hills
+// each tile's grid, so it bends with the globe and the hills: at least twice as fine as the shaped ground under it
+// (terrain.js), or the ground's ridges poke up through the picture as dark, shaded patches
+const segFor = (z) => { const b = TERRAIN.tBox.value, n = TERRAIN.tN.value; return Math.max(16, Math.min(96, Math.ceil(2 * (1 / 2 ** z) / Math.max(1e-9, b.y / n)))); };
 const latOfY = (y) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) / D;
 
 // is a point in the United States (where the 1 m aerial pictures are)? From the site's own country outline.
@@ -34,7 +36,7 @@ export function addSat(world, tier) {
   let inflight = 0, fade = 0;
 
   const mat = addSunlight(addNight(new THREE.MeshLambertMaterial({ transparent: true, opacity: 0, depthWrite: false,
-    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })));
   // set each picture down on the shaped ground: the same height the roads and buildings use (terrain.js groundH)
   const lift = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
@@ -70,7 +72,7 @@ export function addSat(world, tier) {
   }
 
   function geometry(z, x, y, sub) {                       // sub: [u0, v0, size] of the picture this tile uses
-    const n = 2 ** z, pos = new Float32Array((SEG + 1) ** 2 * 3), uv = new Float32Array((SEG + 1) ** 2 * 2), idx = [];
+    const SEG = segFor(z), n = 2 ** z, pos = new Float32Array((SEG + 1) ** 2 * 3), uv = new Float32Array((SEG + 1) ** 2 * 2), idx = [];
     for (let j = 0; j <= SEG; j++) for (let i = 0; i <= SEG; i++) {
       const lo = ((x + i / SEG) / n) * 360 - 180, la = latOfY((y + j / SEG) / n), k = j * (SEG + 1) + i;
       const phi = (lo + 180) * D, c = Math.cos(la * D);
@@ -112,7 +114,7 @@ export function addSat(world, tier) {
         let m = tiles.get(key);
         const src = m ? m.userData.src : source(z, x, y);
         const tex = texture(src.url);
-        if (!m && tex) { m = new THREE.Mesh(geometry(z, x, y, src.sub), matFor(tex)); m.userData.src = src; m.userData.noLift = true; m.renderOrder = 1; tiles.set(key, m); group.add(m); }
+        if (!m && tex) { m = new THREE.Mesh(geometry(z, x, y, src.sub), matFor(tex)); m.userData.src = src; m.userData.noLift = true; m.renderOrder = -2; tiles.set(key, m); group.add(m); }   // the ground: under the dots, roads and lights
       }
       // a tile of the old zoom stays until its place is covered, so nothing flashes empty while the new ones load
       const covered = [...keep].every((k) => tiles.has(k));

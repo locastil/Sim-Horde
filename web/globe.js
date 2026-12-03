@@ -478,6 +478,7 @@ export function mountGlobe(root, opts = {}) {
     if (people) people.update(dt);
     if (performance.now() - sunAt > 20000) { sunAt = performance.now(); updateSun(); }   // the sunrise line creeps on
     if (lights) lights.update(alt());
+    { const fig = document.getElementById("globe"), close = alt() < 0.3; if (fig && close !== fig.classList.contains("close-in")) fig.classList.toggle("close-in", close); }
     if (local) { world.updateMatrixWorld(); camera.updateMatrixWorld(); const keep = local.update(dt, lon, lat, alt(), camera.aspect, scaleTag, camera, streetNames); if (people) { people.setFade(keep, alt()); people.view(lon, lat, alt()); } world.updateMatrixWorld(); camera.updateMatrixWorld(); local.labels(camera, cityNames, lon, lat, alt(), camera.aspect); }
     renderer.render(scene, camera);
     // smoothness governor (Auto only). It counts late frames rather than averaging, because a

@@ -543,9 +543,11 @@ export function addOSM(world, tier, sim) {
     const fadeIn = Math.min(1, (START - alt) / (START * 0.3));
     // street-level people only take over close in; further out the globe-wide dots carry the density
     near = Math.max(0, Math.min(1, (0.008 - alt) / 0.004));
+    // traffic shows from much higher: streams of cars along the highways from about 380 km up, full by 190 km
+    const carsOn = Math.max(near, Math.min(1, (0.06 - alt) / 0.03));
     for (const [zz, M] of mats) {
       M.op += ((zz === shown ? 1 : 0) - M.op) * Math.min(1, dt * 4);
-      const o = M.op * fadeIn; M.line.opacity = 0.85 * o; M.people.opacity = 0.95 * o * near; M.car.opacity = o * near;
+      const o = M.op * fadeIn; M.line.opacity = 0.85 * o; M.people.opacity = 0.95 * o * near; M.car.opacity = o * carsOn;
     }
     // ---- buildings, from their own map tiles (the map carries them from zoom 13 in), around the middle of the view,
     // from as high as about 75 km up: from up high the tallest ones in a wide circle, closer in every building nearby
