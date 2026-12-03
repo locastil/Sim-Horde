@@ -577,7 +577,10 @@ export function addPeople(world, tier, data) {
     // (where one 5 km cell would fill the screen as a flat tint) it fades away and the dots and map take over
     // (the glow is capped at its normal strength from space: it never flashes brighter when the close-up layer is on)
     setFade: (f, alt) => {
-      lastF = f; group.visible = f > 0.01; for (const o of group.children) if (o !== detail) o.material.opacity = 0.95 * f;
+      // the whole-world dots (every populated patch gets at least one, and they grow as you come in) step aside once
+      // the view's own dots are there: on empty hillsides they showed as big bright blobs that were gone up close
+      const base = detail && VIEW_DOTS[tier] ? Math.max(0, Math.min(1, ((alt == null ? 1 : alt) - 0.15) / 0.35)) : 1;
+      lastF = f; group.visible = f > 0.01; for (const o of group.children) if (o !== detail) o.material.opacity = 0.95 * f * base;
       // the dots grow as you zoom in (a dot is a set number of pixels, so without this they'd only spread apart):
       // as seen from space at their usual size, about 3.5 times bigger over a state, up to 6 times close in
       const z = Math.max(1, Math.min(4, Math.sqrt(1.2 / Math.max(0.01, alt == null ? 1.2 : alt))));
