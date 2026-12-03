@@ -578,6 +578,28 @@
    },
    "status": "kept",
    "why": "Together, the three put countries in the closest order to the surveys of anything tried: 0.827 and 0.822 on the two halves, against 0.809 and 0.799 before (0.833 against 0.813 over all countries). Each helped a little on its own. Ten simulated years stayed stable. We also tried making the gap between rich and poor count more (1.5 and 2 times) and adding violence (homicide rates): both made the order worse at every strength, so they're not used."
+  },
+  {
+   "id": "local_drivers",
+   "name": "Education and wealth, region by region and town by town",
+   "what": "The education and wealth gaps now vary inside countries too. Each region's schooling is set against its country's average; each town gets its own district income and, where measured, its neighbourhood's wealth; each US county gets its own share of adults without a high-school diploma, its share with a degree, and its own inequality. Exclusion from power stays one figure for the whole country.",
+   "source": "Mean years of schooling by region (Global Data Lab, Subnational Human Development Index; non-commercial use, no endorsement implied). District GDP per person (Kummu et al. 2025, Scientific Data). Neighbourhood wealth (Meta and UC Berkeley, Relative Wealth Index). US counties: adults without a high-school diploma (CDC PLACES, from the American Community Survey).",
+   "quick": {
+    "note": "Built on the education and wealth effects already tested country by country; checked against regional and county surveys once the world has run on it"
+   },
+   "status": "kept",
+   "why": "It uses the same strengths the country-level test settled on, so it adds detail rather than a new effect. The check comes from the running world: regions against how happy people there say they are (0.30 before), and US counties against distress (0.60) and loneliness (0.34). Any part that makes those worse gets rolled back."
+  },
+  {
+   "id": "culture",
+   "name": "Culture and social media",
+   "what": "Four parts of a country's culture, and how much social media it uses: how far people trust each other (fewer hostile run-ins, less stress); how important religion is (tried both as support and as strain); how important friends and family are (irritation fades faster, less stress); and social media three ways: spreading irritation further, more comparing yourself to others, or easier keeping in touch.",
+   "source": "Trust: World Values Survey and European Values Study, via Our World in Data (115 countries). Importance of religion, friends and family: Integrated Values Surveys, via Our World in Data (116 countries). Social media is an estimate, since no open per-country figures exist: internet use (World Bank, IT.NET.USER.ZS) weighted by how young the population is. Checked against real life-satisfaction surveys at the start only: half the countries to pick, the other half to check.",
+   "quick": {
+    "note": "Culture test: fourteen versions against the model as it is, ten simulated years for the pick, then a check of the pick on three fresh random starts"
+   },
+   "status": "rejected",
+   "why": "Every part on its own made the order against the surveys worse (the model now: 0.827 and 0.822 on the two halves). Social media as comparison and stress was the worst, at 0.798. Only trust, friends and family together with social media as connection edged ahead (0.827 and 0.832) and stayed stable for ten years, but on three fresh random starts it came out slightly worse on average (0.822 against 0.824). The first win was luck of the draw. Most likely the model already carries this: trust, close ties and internet use all go with wealth, education and inequality, which it already uses."
   }
  ],
  "migration_baseline": {
@@ -630,13 +652,33 @@
     ],
     [
      "United States, county by county",
-     "U.S. Census Bureau American Community Survey 2017-2021, via CDC PLACES; county land area from the Census gazetteer",
-     "Up close, the US runs county by county: each county gets its own poverty, jobs, crowding, age and broadband. Small counties are grouped with their neighbours."
+     "U.S. Census Bureau American Community Survey 2017-2021, via CDC PLACES; county land area from the Census gazetteer; adults without a high-school diploma, CDC PLACES",
+     "Up close, the US runs county by county: each county gets its own poverty, jobs, crowding, age, broadband and education. Small counties are grouped with their neighbours."
     ],
     [
      "Working hours",
      "Penn World Table via Our World in Data",
      "Long hours add a little stress. We pulled it once by mistake, retested it, and it stayed."
+    ],
+    [
+     "Education",
+     "Learning-adjusted years of school (World Bank, Human Capital Index); mean years of schooling by region (Global Data Lab)",
+     "More real learning eases hardship, by country and region by region."
+    ],
+    [
+     "Wealth concentration",
+     "The richest 10%'s share of personal wealth (World Inequality Database)",
+     "Inequality counts how concentrated wealth is, not only income."
+    ],
+    [
+     "Shut out of power",
+     "Ethnic Power Relations (ETH Zurich); only the share of people excluded is used, one figure per country",
+     "A bigger share of people with no say in government adds day-to-day stress."
+    ],
+    [
+     "Towns and neighbourhoods",
+     "District GDP per person (Kummu et al. 2025, Scientific Data, CC BY 4.0); Relative Wealth Index (Meta and UC Berkeley, CC BY-NC 4.0)",
+     "At the finest detail, each town has its own income and, in about 100 countries, its neighbourhood's wealth."
     ]
    ]
   },
@@ -693,6 +735,16 @@
      "Growth reaching people",
      "The simulation's own economy; World Bank growth",
      "When the economy grows, people get a little less poor. In unequal countries most people feel less of it. Internet spreads, cities grow, people age."
+    ],
+    [
+     "Nuclear war",
+     "Xia et al. 2022 (Nature Food) for the smoke, deaths and famine of each size of war; Robock et al. 2007 for how long the cold lasts",
+     "A rare possibility, more likely in a war between nuclear powers. If it happens: strategic cities hit, a blast and fallout zone closed for ten years, famine worldwide. Survivors carry on. Simulated, never a forecast."
+    ],
+    [
+     "Rebuilding",
+     "Simulated",
+     "After war, damage is repaired a little each month in peacetime, and people who fled start coming home."
     ]
    ]
   },
@@ -776,7 +828,12 @@
     [
      "Share aged 65+, homicide and suicide rates",
      "World Bank Open Data",
-     "Loaded, not used yet."
+     "Loaded, not used. Homicide rates were tested as a source of stress and made the model worse."
+    ],
+    [
+     "Trust, religion, friends, family, social media (estimate)",
+     "Values surveys via Our World in Data; World Bank",
+     "Tested as culture and rejected (see above)."
     ]
    ]
   },
@@ -813,6 +870,16 @@
      "Borders",
      "Natural Earth",
      "Countries and their regions."
+    ],
+    [
+     "Ground from space",
+     "Sentinel-2 cloudless 2024 by EOX (CC BY 4.0, contains modified Copernicus Sentinel data); USGS imagery for the US up close",
+     "Real colour of the land, rock and fields, sharper as you zoom in."
+    ],
+    [
+     "Day and night",
+     "The sun's real position, worked out from the date and time",
+     "Daylight and night move across the planet; city lights show only at night."
     ]
    ]
   }
