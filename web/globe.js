@@ -15,6 +15,10 @@ import { addLights } from "/lights.js";
 import { inRing } from "/ringtest.js";
 import { addNight, addSunlight, updateSun } from "/sun.js";
 import { addNuclear } from "/nuclear.js";
+// for finding stutters: any step of a frame that takes over 12 ms is noted in window.simhordeSlow (the last 60)
+const SLOW = (name, f) => { const t0 = performance.now(), r = f(), d = performance.now() - t0;
+  if (d > 12) { const L = (window.simhordeSlow ||= []); L.push([name, Math.round(d), Math.round(t0)]); if (L.length > 60) L.shift(); }
+  return r; };
 import { addSat } from "/sat.js";
 const MOON = !new URLSearchParams(location.search).has("nomoon");  // the moon is on for everyone (?nomoon hides it)
 
@@ -453,12 +457,12 @@ export function mountGlobe(root, opts = {}) {
     lat = Math.max(-70, Math.min(75, lat));
     lon = ((((lon + 180) % 360) + 360) % 360) - 180;              // keep it in -180..180 as the globe spins
     if (terrain) {
-      terrain.update(lon, lat, alt(), now);
-      if (sat) sat.update(lon, lat, alt());
+      SLOW("terrain", () => terrain.update(lon, lat, alt(), now));
+      if (sat) SLOW("sat", () => sat.update(lon, lat, alt()));
       const ground = terrain.heightAt(lon, lat);                  // never inside a mountain
       if (alt() < ground + AMIN) zoom = 1 + ground + AMIN;
       if (now - liftScan > 1000) {                                 // lift what's drawn on the ground (roads and so on come and go)
-        liftScan = now; terrain.scan(world);
+        liftScan = now; SLOW("lift scan", () => terrain.scan(world));
         world.children.forEach((o) => { if (o.userData.glow) o.material.depthTest = TERRAIN.tLift.value <= 0; });   // the city glow lies over the hills
       }
     }
@@ -479,8 +483,8 @@ export function mountGlobe(root, opts = {}) {
     if (performance.now() - sunAt > 20000) { sunAt = performance.now(); updateSun(); }   // the sunrise line creeps on
     if (lights) lights.update(alt());
     { const fig = document.getElementById("globe"), close = alt() < 0.3; if (fig && close !== fig.classList.contains("close-in")) fig.classList.toggle("close-in", close); }
-    if (local) { world.updateMatrixWorld(); camera.updateMatrixWorld(); const keep = local.update(dt, lon, lat, alt(), camera.aspect, scaleTag, camera, streetNames); if (people) { people.setFade(keep, alt()); people.view(lon, lat, alt()); } world.updateMatrixWorld(); camera.updateMatrixWorld(); local.labels(camera, cityNames, lon, lat, alt(), camera.aspect); }
-    renderer.render(scene, camera);
+    if (local) { world.updateMatrixWorld(); camera.updateMatrixWorld(); const keep = SLOW("streets", () => local.update(dt, lon, lat, alt(), camera.aspect, scaleTag, camera, streetNames)); if (people) { people.setFade(keep, alt()); SLOW("dots", () => people.view(lon, lat, alt())); } world.updateMatrixWorld(); camera.updateMatrixWorld(); local.labels(camera, cityNames, lon, lat, alt(), camera.aspect); }
+    SLOW("draw", () => renderer.render(scene, camera));
     // smoothness governor (Auto only). It counts late frames rather than averaging, because a
     // choppy 45 fps looks worse than a steady 30. Down: resolution first, then the tier. Up: after
     // ~30 s with no stutter, one step at a time, and straight back down if that step stutters.
