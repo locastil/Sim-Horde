@@ -490,44 +490,55 @@ export function addPeople(world, tier, data) {
     return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
   };
 
-  // the dots of the part of the world on screen (see VIEW_DOTS): rebuilt when the view has moved or zoomed enough
+  // the dots of the part of the world on screen (see VIEW_DOTS): rebuilt when the view has moved or zoomed enough.
+  // Every dot belongs to one fine cell of the population grid, at a fixed spot (hash), and a cell shows its first n
+  // dots, n going up smoothly with zoom: zooming in only adds dots and zooming out only takes some away, so nothing
+  // ever jumps. (It used to group cells into bigger blocks on wide views, which reshuffled every dot at each step.)
+  let PEOPLE_LUT = null, lastF = 1;
   function view(lon, lat, alt) {
     const budget = VIEW_DOTS[tier] || 0;
     if (!budget || !GRID || !NEAREST || !makeLayer) return;
-    if (alt > 0.7) { if (detail) { group.remove(detail); detail.geometry.dispose(); detail.material.map.dispose(); detail.material.dispose(); detail = null; dKey = ""; } return; }
+    if (alt > 0.75) { if (detail) { group.remove(detail); detail.geometry.dispose(); detail.material.map.dispose(); detail.material.dispose(); detail = null; dKey = ""; } return; }
+    if (detail) detail.material.opacity = 0.95 * lastF * Math.max(0, Math.min(1, (0.75 - alt) / 0.25));   // fades out toward space, no pop
     const R = Math.min(30, Math.max(0.12, alt * 57.3 * 0.8));                 // degrees from the middle of the view to its edge, roughly
     const key = [Math.round(lon / (R * 0.3)), Math.round(lat / (R * 0.3)), Math.round(Math.log(alt) / 0.25)].join(":");
     const now = performance.now();
     if (key === dKey || now - dAt < 350) return;
     dKey = key; dAt = now;
-    const { w, h, cd, v } = GRID, Rl = R / Math.max(0.2, Math.cos(lat * D));
+    const { w, h, cd, v } = GRID, Rl = Math.min(180, R / Math.max(0.2, Math.cos(lat * D)));
+    if (!PEOPLE_LUT || PEOPLE_LUT.g !== GRID) { PEOPLE_LUT = new Float64Array(256); PEOPLE_LUT.g = GRID; for (let b = 0; b < 256; b++) PEOPLE_LUT[b] = cellPeople(b); }
+    const LUT = PEOPLE_LUT;
     const r0 = Math.max(0, Math.floor((90 - lat - R) / cd)), r1 = Math.min(h - 1, Math.floor((90 - lat + R) / cd));
     const c0 = Math.floor((lon - Rl + 180) / cd), c1 = Math.floor((lon + Rl + 180) / cd);
-    // a huge view: every few cells (in steps of 1, 2, 4, 8, so the same cells come back as you zoom)
-    const step = 2 ** Math.max(0, Math.ceil(Math.log2(Math.sqrt(((r1 - r0 + 1) * (c1 - c0 + 1)) / 400000))));
-    let tot = 0; const cells = [];
-    for (let r = r0 - (r0 % step); r <= r1; r += step) for (let c = c0 - (((c0 % step) + step) % step); c <= c1; c += step) {
-      const cc = ((c % w) + w) % w, b = v[r * w + cc];
-      if (b) { const n = cellPeople(b); tot += n; cells.push(r, c, n); }
-    }
+    // the columns in view as plain runs inside the grid (split where the view crosses the 180° line), so the loops
+    // below are straight array reads: a whole hemisphere takes a few milliseconds
+    const runs = [];
+    for (let c = c0; c <= c1;) { const cc = ((c % w) + w) % w, len = Math.min(c1 - c + 1, w - cc); runs.push(cc, cc + len - 1, c - cc); c += len; }
+    let tot = 0;
+    for (let r = r0; r <= r1; r++) { const row = r * w; for (let q = 0; q < runs.length; q += 3) for (let c = runs[q], e = runs[q + 1]; c <= e; c++) tot += LUT[v[row + c]]; }
     if (!tot) return;
-    const per = budget / tot, dpos = [], dcol = [], dbase = [], size = cd * step;
-    for (let i = 0; i < cells.length; i += 3) {
-      const r = cells[i], c = cells[i + 1];
-      const want = cells[i + 2] * per, n = Math.min(80, Math.floor(want) + (hash(r, c, -1, step) < want % 1 ? 1 : 0));
-      if (!n) continue;
-      const la0 = 90 - (r + step) * cd, lo0 = -180 + c * cd;
-      const p = NEAREST(lo0 + size / 2, la0 + size / 2); if (!p) continue;
-      const bright = 0.5 + 0.5 * Math.min(1, Math.log10(cells[i + 2] + 1) / 4.5);
-      for (let k = 0; k < n; k++) {
-        const lo = lo0 + hash(r, c, k, 1) * size, la = la0 + hash(r, c, k, 2) * size;
-        if (inFallout(lo, la)) continue;
-        const ch = placeHappy(p, lo, la), mood = ch != null ? moodColor(ch) : p.mood;
-        dpos.push([lo, la]); dcol.push(mood.map((x) => x * bright * (0.8 + 0.2 * hash(r, c, k, 3)))); dbase.push(p.war);
+    const per = budget / tot, dpos = [], dcol = [], dbase = [];
+    for (let r = r0; r <= r1; r++) {
+      const row = r * w, la0 = 90 - (r + 1) * cd;
+      for (let q = 0; q < runs.length; q += 3) for (let cc = runs[q], e = runs[q + 1]; cc <= e; cc++) {
+        const b = v[row + cc]; if (!b) continue;
+        const c = cc + runs[q + 2];
+        const ppl = LUT[b], want = ppl * per, n = Math.min(80, Math.floor(want) + (hash(r, cc, -1, 0) < want % 1 ? 1 : 0));
+        if (!n) continue;
+        const lo0 = -180 + c * cd;
+        const p = NEAREST(lo0 + cd / 2, la0 + cd / 2); if (!p) continue;
+        const bright = 0.5 + 0.5 * Math.min(1, Math.log10(ppl + 1) / 4.5);
+        for (let k = 0; k < n; k++) {
+          const lo = lo0 + hash(r, cc, k, 1) * cd, la = la0 + hash(r, cc, k, 2) * cd;
+          if (inFallout(lo, la)) continue;
+          const ch = placeHappy(p, lo, la), mood = ch != null ? moodColor(ch) : p.mood;
+          dpos.push([lo, la]); dcol.push(mood.map((x) => x * bright * (0.8 + 0.2 * hash(r, cc, k, 3)))); dbase.push(p.war);
+        }
       }
     }
     if (detail) { group.remove(detail); detail.geometry.dispose(); detail.material.map.dispose(); detail.material.dispose(); }
     detail = makeLayer(dpos, dcol, dbase, tier === "medium" ? 2.4 : 2.8);
+    detail.material.opacity = 0.95 * lastF * Math.max(0, Math.min(1, (0.75 - alt) / 0.25));
   }
 
   function update(dt) {
@@ -552,11 +563,11 @@ export function addPeople(world, tier, data) {
     // (where one 5 km cell would fill the screen as a flat tint) it fades away and the dots and map take over
     // (the glow is capped at its normal strength from space: it never flashes brighter when the close-up layer is on)
     setFade: (f, alt) => {
-      group.visible = f > 0.01; for (const o of group.children) o.material.opacity = 0.95 * f;
+      lastF = f; group.visible = f > 0.01; for (const o of group.children) if (o !== detail) o.material.opacity = 0.95 * f;
       // the dots grow as you zoom in (a dot is a set number of pixels, so without this they'd only spread apart):
       // as seen from space at their usual size, about 3.5 times bigger over a state, up to 6 times close in
       const z = Math.max(1, Math.min(4, Math.sqrt(1.2 / Math.max(0.01, alt == null ? 1.2 : alt))));
-      if (Math.abs(z - zoomK) / zoomK > 0.03) { zoomK = z; for (const o of group.children) if (o.userData.size) o.material.size = o.userData.size * pxScale * zoomK; }
+      if (Math.abs(z - zoomK) / zoomK > 0.005) { zoomK = z; for (const o of group.children) if (o.userData.size) o.material.size = o.userData.size * pxScale * zoomK; }
       if (glow) { const g = Math.min(0.6, Math.max(f, 0.6 * Math.max(0, Math.min(1, ((alt == null ? 1 : alt) - 0.006) / 0.03)))); glow.visible = g > 0.01; glow.material.opacity = 0.95 * g; }
     },
     // a dot's size is in the drawing's own pixels: when the globe draws at a lower resolution (while this device
