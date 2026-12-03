@@ -556,7 +556,9 @@ export function addOSM(world, tier, sim) {
     for (const [x, y] of keep) { const T = tiles.get(shown + ":" + x + ":" + y); if (T) T.used = t; }
     const fadeIn = Math.min(1, (START - alt) / (START * 0.3));
     // street-level people only take over close in; further out the globe-wide dots carry the density
-    near = Math.max(0, Math.min(1, (0.008 - alt) / 0.004));
+    // (spread over a wide stretch of heights, by ratio, so one notch of the scroll wheel moves it only a little: it used
+    // to go from none to all between 50 and 25 km, and each notch swapped a third of the dots at once)
+    { const u = Math.max(0, Math.min(1, Math.log(0.016 / Math.max(1e-6, alt)) / Math.log(0.016 / 0.0025))); near = u * u * (3 - 2 * u); }
     // traffic shows from much higher: streams of cars along the highways from about 380 km up, full by 190 km
     const carsOn = Math.max(near, Math.min(1, (0.06 - alt) / 0.03));
     for (const [zz, M] of mats) {
