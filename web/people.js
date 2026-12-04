@@ -299,7 +299,7 @@ export function addPeople(world, tier, data) {
 
   function clear() {
     for (const o of [...group.children]) { group.remove(o); o.geometry && o.geometry.dispose(); if (o.material) { o.material.map && o.material.map.dispose(); o.material.dispose(); } }
-    pts = null; detail = null; dKey = ""; leaving = [];
+    pts = null; detail = null; adding = null; PREV = new Map(); dKey = ""; leaving = [];
   }
 
   // the glow: the whole population grid painted onto the globe, every ~5 km cell lit by how many live there and
@@ -494,7 +494,7 @@ export function addPeople(world, tier, data) {
   // Every dot belongs to one fine cell of the population grid, at a fixed spot (hash), and a cell shows its first n
   // dots, n going up smoothly with zoom: zooming in only adds dots and zooming out only takes some away, so nothing
   // ever jumps. (It used to group cells into bigger blocks on wide views, which reshuffled every dot at each step.)
-  let PEOPLE_LUT = null, lastF = 1, leaving = [];
+  let PEOPLE_LUT = null, lastF = 1, leaving = [], adding = null, PREV = new Map();
   const FADE_MS = 300;
   // what each fine cell looks like (its nearest town, its colour, how bright), worked out once and kept: a rebuild is
   // then only a walk over the grid. Forgotten when the world's numbers change, or when it holds too many cells.
@@ -502,17 +502,20 @@ export function addPeople(world, tier, data) {
   function view(lon, lat, alt) {
     const budget = VIEW_DOTS[tier] || 0;
     if (!budget || !GRID || !NEAREST || !makeLayer) return;
-    // a rebuilt layer never swaps in at once: the new dots fade in over the old ones (the dots both share stay lit
-    // throughout), then the old layer fades away, so dots coming and going melt in and out and nothing blinks
+    // a rebuild never swaps the dots at once and never doubles them up: the dots that stay are drawn once, at full
+    // brightness the whole time; only the dots that arrive fade in and only the ones that go fade out, so the picture
+    // neither blinks nor pulses as you zoom
     const now = performance.now(), space = 0.95 * lastF * Math.max(0, Math.min(1, (0.75 - alt) / 0.25));   // fades out toward space
-    if (detail) detail.material.opacity = space * Math.min(1, (now - (detail.userData.born || 0)) / FADE_MS);
+    if (detail) detail.material.opacity = space;
+    if (adding) adding.material.opacity = space * Math.min(1, (now - adding.userData.born) / FADE_MS);
     for (let i = leaving.length - 1; i >= 0; i--) {
       const o = leaving[i], k = 1 - Math.max(0, Math.min(1, (now - o.userData.until) / FADE_MS));
       o.material.opacity = space * k;
       if (k <= 0) { group.remove(o); o.geometry.dispose(); o.material.map.dispose(); o.material.dispose(); leaving.splice(i, 1); }
     }
     if (alt > 0.75) {
-      if (detail) { detail.userData.until = now - FADE_MS * 0.5; leaving.push(detail); detail = null; dKey = ""; }
+      for (const o of [detail, adding]) if (o) { o.userData.until = now; leaving.push(o); }
+      detail = adding = null; PREV = new Map(); dKey = "";
       return;
     }
     const R = Math.min(30, Math.max(0.12, alt * 57.3 * 0.8));                 // degrees from the middle of the view to its edge, roughly
@@ -533,7 +536,7 @@ export function addPeople(world, tier, data) {
     let tot = 0;
     for (let r = r0; r <= r1; r++) { const row = r * w; for (let q = 0; q < runs.length; q += 3) for (let c = runs[q], e = runs[q + 1]; c <= e; c++) tot += LUT[v[row + c]]; }
     if (!tot) return;
-    const per = budget / tot, dpos = [], dcol = [], dbase = [];
+    const per = budget / tot, dpos = [], dcol = [], dbase = [], apos = [], acol = [], abase = [], NEXT = new Map();
     for (let r = r0; r <= r1; r++) {
       const row = r * w, la0 = 90 - (r + 1) * cd;
       for (let q = 0; q < runs.length; q += 3) for (let cc = runs[q], e = runs[q + 1]; cc <= e; cc++) {
@@ -557,14 +560,24 @@ export function addPeople(world, tier, data) {
           const lo = lo0 + hash(r, cc, k, 1) * cd, la = la0 + hash(r, cc, k, 2) * cd;
           if (inFallout(lo, la)) continue;
           const f = 0.8 + 0.2 * hash(r, cc, k, 3);
-          dpos.push([lo, la]); dcol.push([cell.m[0] * f, cell.m[1] * f, cell.m[2] * f]); dbase.push(cell.war);
+          const id = ci * 80 + k, d = [lo, la, cell.m[0] * f, cell.m[1] * f, cell.m[2] * f, cell.war];
+          NEXT.set(id, d);
+          if (PREV.has(id)) { dpos.push([lo, la]); dcol.push([d[2], d[3], d[4]]); dbase.push(d[5]); }
+          else { apos.push([lo, la]); acol.push([d[2], d[3], d[4]]); abase.push(d[5]); }
         }
       }
     }
-    if (detail) { detail.userData.until = now + FADE_MS; leaving.push(detail); detail.material.opacity = space; }
-    while (leaving.length > 3) { const o = leaving.shift(); group.remove(o); o.geometry.dispose(); o.material.map.dispose(); o.material.dispose(); }
-    detail = makeLayer(dpos, dcol, dbase, tier === "medium" ? 2.4 : 2.8);
-    detail.userData.born = now; detail.material.opacity = 0;
+    const size = tier === "medium" ? 2.4 : 2.8, drop = (o) => { group.remove(o); o.geometry.dispose(); o.material.map.dispose(); o.material.dispose(); };
+    // the dots that go: their own layer, fading out from where they were
+    const gpos = [], gcol = [], gbase = [];
+    for (const [id, d] of PREV) if (!NEXT.has(id)) { gpos.push([d[0], d[1]]); gcol.push([d[2], d[3], d[4]]); gbase.push(d[5]); }
+    if (gpos.length) { const g = makeLayer(gpos, gcol, gbase, size); g.userData.until = now; g.material.opacity = space; leaving.push(g); }
+    while (leaving.length > 4) drop(leaving.shift());
+    for (const o of [detail, adding]) if (o) drop(o);
+    detail = makeLayer(dpos, dcol, dbase, size); detail.material.opacity = space;
+    adding = apos.length ? makeLayer(apos, acol, abase, size) : null;
+    if (adding) { adding.userData.born = now; adding.material.opacity = 0; }
+    PREV = NEXT;
   }
 
   function update(dt) {
@@ -592,7 +605,7 @@ export function addPeople(world, tier, data) {
       // the whole-world dots (every populated patch gets at least one, and they grow as you come in) step aside once
       // the view's own dots are there: on empty hillsides they showed as big bright blobs that were gone up close
       const base = detail && VIEW_DOTS[tier] ? Math.max(0, Math.min(1, ((alt == null ? 1 : alt) - 0.15) / 0.35)) : 1;
-      lastF = f; group.visible = f > 0.01; for (const o of group.children) if (o !== detail && !leaving.includes(o)) o.material.opacity = 0.95 * f * base;
+      lastF = f; group.visible = f > 0.01; for (const o of group.children) if (o !== detail && o !== adding && !leaving.includes(o)) o.material.opacity = 0.95 * f * base;
       // the dots grow as you zoom in (a dot is a set number of pixels, so without this they'd only spread apart):
       // as seen from space at their usual size, about 3.5 times bigger over a state, up to 6 times close in
       const z = Math.max(1, Math.min(4, Math.sqrt(1.2 / Math.max(0.01, alt == null ? 1.2 : alt))));
