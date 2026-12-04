@@ -115,12 +115,16 @@ export function addSat(world, tier) {
         let m = tiles.get(key);
         const src = m ? m.userData.src : source(z, x, y);
         const tex = texture(src.url);
-        if (!m && tex && made < 2) { made++; m = new THREE.Mesh(geometry(z, x, y, src.sub), matFor(tex)); m.userData.src = src; m.userData.noLift = true; m.renderOrder = -2; tiles.set(key, m); group.add(m); }   // the ground: under the dots, roads and lights
+        if (!m && tex && made < 2) { made++; m = new THREE.Mesh(geometry(z, x, y, src.sub), matFor(tex)); m.userData.src = src; m.userData.noLift = true; m.userData.born = performance.now(); m.renderOrder = -3 + z / 100; tiles.set(key, m); group.add(m); }
+        // the ground: under the dots, roads and lights; a sharper zoom lies over a coarser one and fades in on it
       }
       // a tile of the old zoom stays until its place is covered, so nothing flashes empty while the new ones load
       const covered = [...keep].every((k) => tiles.has(k));
       for (const [k, m] of tiles) if (!keep.has(k) && (covered || tiles.size > (2 * ring + 1) ** 2 * 3)) { group.remove(m); m.geometry.dispose(); tiles.delete(k); }
-      for (const m of new Set([...tiles.values()].map((t) => t.material))) m.opacity = fade;
+      const now = performance.now();
+      const op = new Map();                                // tiles sharing one picture share a material: the oldest decides
+      for (const t of tiles.values()) op.set(t.material, Math.max(op.get(t.material) || 0, Math.min(1, (now - (t.userData.born || 0)) / 300)));
+      for (const [m, k] of op) m.opacity = fade * k;
     },
     dispose() {
       world.remove(group);
