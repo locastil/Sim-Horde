@@ -590,6 +590,7 @@ export function mountGlobe(root, opts = {}) {
   const street = (e) => { zoomBy(0.35, e.clientX, e.clientY); };
   el.addEventListener("pointerup", (e) => {
     dragging = false; tilting = false;
+    if (moved < 6 && e.button === 0 && alt() < MEET_ALT) { hover(e); meet(e); }
     if (e.pointerType !== "mouse" && moved < 12) {          // double-tap on phones and tablets
       const now = performance.now();
       if (now - tapT < 350 && Math.hypot(e.clientX - tapX, e.clientY - tapY) < 40) { tapT = 0; street(e); return; }
@@ -667,7 +668,34 @@ export function mountGlobe(root, opts = {}) {
   });
 
   const ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
-  let hitId = null;
+  let hitId = null, hoverLL = null;
+  // meeting people: close in, a click on the land shows a few of the simulated people who live right there, with the
+  // lives identities.py gives them (invented details; their mood is one of the simulation's own people)
+  let peopleBox = null;
+  const MEET_ALT = 0.06;
+  async function meet(e) {
+    if (!hitId || !hoverLL || alt() > MEET_ALT) return;
+    const r = el.getBoundingClientRect(), [lo, la] = hoverLL;
+    if (!peopleBox) {
+      peopleBox = document.createElement("div"); peopleBox.className = "gpeople"; peopleBox.setAttribute("role", "dialog"); peopleBox.setAttribute("aria-label", "People here");
+      tip.parentNode.appendChild(peopleBox);
+      peopleBox.addEventListener("pointerdown", (ev) => ev.stopPropagation());
+      peopleBox.addEventListener("click", (ev) => { if (ev.target.closest(".gp-x")) peopleBox.hidden = true; });
+      el.addEventListener("pointerdown", () => { if (peopleBox) peopleBox.hidden = true; });
+    }
+    peopleBox.style.left = Math.min(r.width - 170, Math.max(170, e.clientX - r.left)) + "px";
+    peopleBox.style.top = Math.max(12, e.clientY - r.top + 16) + "px";
+    peopleBox.innerHTML = `<button class="gp-x" type="button" aria-label="Close">×</button><p class="gp-load">Finding people here…</p>`;
+    peopleBox.hidden = false; tip.hidden = true;
+    let j = null;
+    try { j = await fetch(`/api/v1/people?c=${encodeURIComponent(hitId)}&lat=${la.toFixed(4)}&lon=${lo.toFixed(4)}&n=3`).then((x) => x.json()); } catch { /* offline */ }
+    const ps = (j && j.people) || [];
+    if (!ps.length) { peopleBox.innerHTML = `<button class="gp-x" type="button" aria-label="Close">×</button><p class="gp-load">No one to meet here right now (the world may be between months).</p>`; return; }
+    const one = (q) => `<li><b>${q.age}, ${esc(q.work)}</b><span>${esc(q.home)}${q.near ? `, near ${esc(q.near)}` : ""}</span>` +
+      `<span class="gp-mood">Happiness ${q.happiness.toFixed(1)} / 10, ${esc(q.how)}${q.notes.length ? "; " + esc(q.notes.join(", ")) : ""}</span><i>${esc(q.id)}</i></li>`;
+    peopleBox.innerHTML = `<button class="gp-x" type="button" aria-label="Close">×</button><p class="gp-h">People here <i>simulated</i></p><ol>${ps.map(one).join("")}</ol>` +
+      `<p class="gp-note">${esc(ps[0].note)}</p>`;
+  }
   function hover(e) {
     hitId = null;
     if (!earth) return;
@@ -678,6 +706,7 @@ export function mountGlobe(root, opts = {}) {
     if (!hit) { tip.hidden = true; return; }
     const p = earth.worldToLocal(hit.point.clone()).normalize();
     const la = Math.asin(p.y) * 180 / Math.PI, phi = Math.atan2(p.z, -p.x) * 180 / Math.PI, lo = ((phi - 180 + 540) % 360) - 180;
+    hoverLL = [lo, la];
     if (worldData && hoverFeats) {
       let hit = null;
       for (const [id, rings] of hoverFeats) {
@@ -686,7 +715,7 @@ export function mountGlobe(root, opts = {}) {
       }
       if (hit) {
         const flags = [hit.conflict ? conflictText(hit) : "", hit.protests ? "protests" : ""].filter(Boolean);
-        tip.innerHTML = `<b>${esc(hit.name)}</b> <i style="opacity:.6">simulated</i><br>${esc(hit.gov)}: ${esc(hit.ruling)} hold${/^the ruling|^the armed|^the opposition/.test(hit.ruling) ? "s" : ""} power<br>Happiness ${hit.happiness.toFixed(1)} / 10` + (hit.survey != null ? ` <span style="opacity:.6">(real surveys at the start: ${hit.survey.toFixed(1)}, on their own scale)</span>` : "") + (flags.length ? `<br>${flags.join(", ")}` : "") + (hit.netmig != null ? `<br>Migration ${hit.netmig > 0 ? "+" : ""}${hit.netmig.toFixed(1)} per 1,000 a year` + (hit.netmig_real != null ? ` <span style="opacity:.6">(real: ${hit.netmig_real > 0 ? "+" : ""}${hit.netmig_real.toFixed(1)})</span>` : "") : "") + (hit.detail && hit.detail !== "Low" ? `<br><span style="opacity:.6">Simulated at ${esc(hit.detail)} detail</span>` : "") + (hit.spotlight ? `<br>In the spotlight: volunteers' computing power is on this country this month` : "") + (hit.mediation ? `<br>Mediators in talks, aid arriving` : hit.aid ? `<br>International aid arriving` : "") + (hit.debt != null && hit.debt > 0 ? `<br>Public debt ${hit.debt}% of GDP` + (hit.deficit > 0 ? `, deficit ${hit.deficit.toFixed(1)}%` : hit.deficit < 0 ? `, surplus ${(-hit.deficit).toFixed(1)}%` : "") + (hit.austerity ? " (spending cuts after a debt crisis)" : "") : "") + `<br><span style="opacity:.6">Zoom in, or double-click, to see its people and traffic</span>`;
+        tip.innerHTML = `<b>${esc(hit.name)}</b> <i style="opacity:.6">simulated</i><br>${esc(hit.gov)}: ${esc(hit.ruling)} hold${/^the ruling|^the armed|^the opposition/.test(hit.ruling) ? "s" : ""} power<br>Happiness ${hit.happiness.toFixed(1)} / 10` + (hit.survey != null ? ` <span style="opacity:.6">(real surveys at the start: ${hit.survey.toFixed(1)}, on their own scale)</span>` : "") + (flags.length ? `<br>${flags.join(", ")}` : "") + (hit.netmig != null ? `<br>Migration ${hit.netmig > 0 ? "+" : ""}${hit.netmig.toFixed(1)} per 1,000 a year` + (hit.netmig_real != null ? ` <span style="opacity:.6">(real: ${hit.netmig_real > 0 ? "+" : ""}${hit.netmig_real.toFixed(1)})</span>` : "") : "") + (hit.detail && hit.detail !== "Low" ? `<br><span style="opacity:.6">Simulated at ${esc(hit.detail)} detail</span>` : "") + (hit.spotlight ? `<br>In the spotlight: volunteers' computing power is on this country this month` : "") + (hit.mediation ? `<br>Mediators in talks, aid arriving` : hit.aid ? `<br>International aid arriving` : "") + (hit.debt != null && hit.debt > 0 ? `<br>Public debt ${hit.debt}% of GDP` + (hit.deficit > 0 ? `, deficit ${hit.deficit.toFixed(1)}%` : hit.deficit < 0 ? `, surplus ${(-hit.deficit).toFixed(1)}%` : "") + (hit.austerity ? " (spending cuts after a debt crisis)" : "") : "") + (alt() < MEET_ALT ? `<br><span style="opacity:.6">Click to meet people who live here</span>` : `<br><span style="opacity:.6">Zoom in, or double-click, to see its people and traffic</span>`);
       } else if (Math.abs(la) < 80) { tip.hidden = true; return; }
       tip.style.left = e.clientX - r.left + "px"; tip.style.top = e.clientY - r.top + "px"; tip.hidden = false;
       return;

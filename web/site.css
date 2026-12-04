@@ -730,3 +730,19 @@ html.st-open { overflow: hidden; }
 @keyframes tk-in { from { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .talk-ticker li { animation: none; } }
 @media (max-width: 640px) { .talk-ticker li { grid-template-columns: 20px 1fr; } .talk-ticker .tk-said { grid-column: 1 / -1; } }
+/* people you meet on the globe, close in */
+.gpeople { position: absolute; z-index: 3; width: min(330px, 86%); transform: translateX(-50%); background: rgba(255, 255, 255, .97); color: var(--ink);
+  border-radius: 10px; padding: 12px 14px 10px; font-size: .84rem; line-height: 1.4; box-shadow: 0 6px 24px rgba(0, 0, 0, .25); }
+.gpeople .gp-h { margin: 0 0 6px; font-weight: 700; }
+.gpeople .gp-h i { font-weight: 400; color: var(--ink-3); margin-left: 4px; }
+.gpeople ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.gpeople li { display: grid; gap: 1px; padding-top: 8px; border-top: 1px solid var(--ground); position: relative; }
+.gpeople li:first-child { border-top: 0; padding-top: 0; }
+.gpeople li span { color: var(--ink-2); }
+.gpeople li .gp-mood { color: var(--ink); }
+.gpeople li i { position: absolute; right: 0; top: 8px; font-style: normal; font-size: .72rem; color: var(--ink-3); }
+.gpeople li:first-child i { top: 0; }
+.gpeople .gp-note, .gpeople .gp-load { margin: 8px 0 0; font-size: .75rem; color: var(--ink-3); }
+.gpeople .gp-load { margin: 0; font-size: .84rem; color: var(--ink-2); }
+.gpeople .gp-x { position: absolute; right: 6px; top: 4px; border: 0; background: none; font-size: 1.2rem; line-height: 1; color: var(--ink-3); cursor: pointer; padding: 4px; }
+.gpeople .gp-x:hover { color: var(--ink); }
