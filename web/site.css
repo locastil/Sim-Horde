@@ -759,12 +759,11 @@ html.st-open { overflow: hidden; }
 .oh-foot { display: flex; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; margin: 12px 0 0; font-size: .88rem; color: var(--ink-3); }
 @media (max-width: 640px) { .overheard { padding: 18px 16px 14px; } }
 /* Live's "Show" menu: one panel at a time */
-.live-pick { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
+.live-pick { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; position: relative; z-index: 2; }
 .live-pick label { font-weight: 600; color: var(--ink-2); }
-.live-pick select { font: 600 1rem/1.2 var(--body); color: var(--ink); background: var(--paper); border: 1px solid var(--line-strong); border-radius: 10px;
-  padding: 9px 36px 9px 12px; appearance: none; cursor: pointer;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23555' stroke-width='1.8'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right 12px center; }
+.live-pick select { font: 600 1rem/1.2 var(--body); color: var(--ink); background-color: var(--paper); border: 1px solid var(--line-strong); border-radius: 10px;
+  padding: 8px 10px; cursor: pointer; color-scheme: light; }
+.live-pick select option { color: #111; background: #fff; }
 .live-pick select:focus-visible { outline: 3px solid var(--cobalt); outline-offset: 2px; }
 .world[data-view="exchange"] .overheard { display: none; }
 .world[data-view="overheard"] .xchg { display: none; }
