@@ -150,6 +150,17 @@
       </dialog>
       <div class="x-legacy" id="worldNews" hidden><ul id="worldEvents"></ul></div>
     </div>
+    <section class="overheard" id="overheard" aria-labelledby="ohH" hidden>
+      <header class="oh-head">
+        <div>
+          <h2 id="ohH">Overheard</h2>
+          <p class="oh-sub">The same world, on the street: what the simulated people are saying right now.</p>
+        </div>
+        <p class="oh-rate" id="ohRate"></p>
+      </header>
+      <ol class="talk-ticker oh-ticker" id="ohTicker" aria-live="off"></ol>
+      <p class="oh-foot"><a class="link" href="/talk.html">Whole conversations, and how they're written</a><span>Written by an AI model from the simulated world; not real people.</span></p>
+    </section>
   </section>
 
   <section class="wrap help" id="about-help">
@@ -238,6 +249,7 @@
 <script src="/site.js" defer></script>
 <script src="/help.js" defer></script>
 <script src="/markets.js" defer></script>
+<script type="module" src="/overheard.js"></script>
   <script src="/street.js" defer></script>
 <script src="/menu.js" defer></script>
 <script src="/music.js" defer></script>
