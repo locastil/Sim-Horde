@@ -45,7 +45,7 @@ async function load() {
     st.innerHTML = items.length ? `The writer is paused. Showing the last ${items.length} conversations.` : "The writer hasn't started yet. Conversations appear here once it runs on the coordinator PC.";
     st.className = "talk-status off";
   } else {
-    st.innerHTML = `<span class="live-dot"></span> Writing now: ${esc(j.model)} on ${esc(j.gpu)}, ${(j.made || 0).toLocaleString()} whole conversations so far`;
+    st.innerHTML = `<span class="live-dot"></span> Writing now on the coordinator's machine · ${(j.made || 0).toLocaleString()} whole conversations so far`;
     st.className = "talk-status";
   }
   const fresh = (j.stream || []).filter((x) => !seen.has(x.t + x.country + x.said)).reverse();
