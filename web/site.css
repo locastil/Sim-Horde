@@ -717,3 +717,16 @@ html.st-open { overflow: hidden; }
 .talk-lines .en { display: block; font-size: .85rem; color: var(--ink-3); margin-top: 2px; }
 .talk-no-en .talk-lines .en { display: none; }
 @media (max-width: 640px) { .talk-lines li { max-width: 92%; } .talk-toggle { margin-left: 0; } }
+.talk-rate { margin: 0; color: var(--ink-2); font-size: .95rem; }
+.talk-rate b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.talk-ticker { list-style: none; margin: 6px 0 0; padding: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; height: 26rem; overflow: hidden;
+  mask-image: linear-gradient(#000 70%, transparent); -webkit-mask-image: linear-gradient(#000 70%, transparent); }
+.talk-ticker li { display: grid; grid-template-columns: 22px 9.5rem 1fr; gap: 10px; align-items: baseline; padding: 7px 16px; border-bottom: 1px solid var(--ground); animation: tk-in .35s ease-out; }
+.talk-ticker .tk-how { color: var(--ink-3); }
+.talk-ticker .tk-how svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; vertical-align: -2px; }
+.talk-ticker .tk-where { font-weight: 650; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.talk-ticker .tk-said .en { display: block; font-size: .82rem; color: var(--ink-3); }
+.talk-no-en .talk-ticker .en { display: none; }
+@keyframes tk-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .talk-ticker li { animation: none; } }
+@media (max-width: 640px) { .talk-ticker li { grid-template-columns: 20px 1fr; } .talk-ticker .tk-said { grid-column: 1 / -1; } }

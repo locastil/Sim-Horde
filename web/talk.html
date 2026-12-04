@@ -49,16 +49,24 @@
     <p class="talk-status" id="talkStatus" aria-live="polite">Checking whether the writer is running…</p>
   </section>
 
+  <section class="talk-now" aria-labelledby="nowH">
+    <div class="talk-bar">
+      <h2 id="nowH">Right now</h2>
+      <p class="talk-rate" id="talkRate"></p>
+    </div>
+    <ol class="talk-ticker" id="talkTicker" aria-live="off"></ol>
+  </section>
+
   <section class="talk-how" aria-labelledby="howTalk">
     <h2 id="howTalk">What these are</h2>
-    <p>Every 20 seconds or so, a small AI model (Qwen 2.5, 3 billion parameters, running on a volunteer's RTX 5070) picks a simulated country, weighted toward bigger ones, and two ordinary people in it. It's told how life is going there in the simulation right now: how happy people are, any war, protests or spending cuts, whether many are moving abroad, and the latest simulated headline. Then it writes a short conversation in the country's main language, with an English translation. The people are invented and nameless, and none of it is about real people or real news.</p>
+    <p>A small AI model (Qwen 2.5, 3 billion parameters, running on a volunteer's RTX 5070) writes what people are saying, ten places at a time, as fast as it can, and every so often a whole conversation. For each, it picks a simulated country, weighted toward bigger ones, and ordinary people in it. It's told how life is going there in the simulation right now: how happy people are, any war, protests or spending cuts, whether many are moving abroad, and the latest simulated headline. They speak the country's main language, with an English translation. The world holds far more talk than any model could write (the counter is the simulation's own estimate), so what you see is a sample. The people are invented and nameless, and none of it is about real people or real news.</p>
     <p>The conversations don't change the world. Nothing they say is fed back into the simulation, because a language model writing dialogue doesn't know anything the simulation doesn't already know, and it can make things up. They're a window into the world.</p>
     <p>The connections behind them could matter, though. Real migrants mostly go where people they know already live, so ties kept up by phone and online between people at home and people abroad may shape <em>where</em> people move. That part is a test in the <a class="link" href="/lab.html">Model lab</a>, not a conversation.</p>
   </section>
 
   <section aria-labelledby="streamH">
     <div class="talk-bar">
-      <h2 id="streamH">Latest</h2>
+      <h2 id="streamH">Whole conversations</h2>
       <div class="talk-counts" id="talkCounts"></div>
       <label class="talk-toggle"><input type="checkbox" id="talkEnglish" checked> English translations</label>
     </div>
