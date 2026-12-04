@@ -690,3 +690,30 @@ html.st-open { overflow: hidden; }
   .viewport .legend span { white-space: nowrap; }
   .viewport .legend .ramp { width: 100px; flex: none; }
 }
+
+/* Conversations page: each conversation reads like a transcript, original words first, the translation quieter under them */
+.talk { padding-bottom: 64px; }
+.talk-intro { padding: 48px 0 8px; }
+.talk-status { color: var(--ink-2); font-size: .95rem; border-left: 3px solid var(--good); padding: 2px 0 2px 14px; max-width: 64ch; }
+.talk-status.off { border-left-color: var(--line-strong); }
+.talk-how p, .talk-how { max-width: 68ch; }
+.talk-how h2, .talk-bar h2 { font: 700 1.35rem/1.2 var(--display); margin: 36px 0 10px; }
+.talk-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 24px; }
+.talk-counts { display: flex; gap: 18px; color: var(--ink-2); font-size: .9rem; }
+.talk-counts span { display: inline-flex; align-items: center; gap: 6px; }
+.talk-counts b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.talk-toggle { margin-left: auto; font-size: .9rem; color: var(--ink-2); display: inline-flex; gap: 6px; align-items: center; }
+.talk-counts svg, .talk-how svg, .talk-meta svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.talk-stream { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 14px; }
+.talk-card { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px 18px; }
+.talk-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; font-size: .85rem; color: var(--ink-3); }
+.talk-meta .talk-how { display: inline-flex; gap: 6px; align-items: center; color: var(--ink-2); font-weight: 600; }
+.talk-where { color: var(--ink); font-weight: 650; }
+.talk-who { margin: 6px 0 10px; color: var(--ink-2); font-size: .95rem; }
+.talk-lines { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.talk-lines li { max-width: 80%; padding: 8px 12px; border-radius: 10px; background: var(--ground); justify-self: start; }
+.talk-lines li.b { justify-self: end; background: #E4EBFF; }
+.talk-lines .said { display: block; }
+.talk-lines .en { display: block; font-size: .85rem; color: var(--ink-3); margin-top: 2px; }
+.talk-no-en .talk-lines .en { display: none; }
+@media (max-width: 640px) { .talk-lines li { max-width: 92%; } .talk-toggle { margin-left: 0; } }

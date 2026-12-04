@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-02",
+ "updated": "2026-12-04",
  "baseline": {
   "happiness": 0.78,
   "happiness_note": "the simulation's match with real happiness surveys in its own 2015-2023 run",
@@ -602,6 +602,17 @@
    },
    "status": "rejected",
    "why": "Every part on its own made the order against the surveys worse (the model now: 0.827 and 0.822 on the two halves). Social media as comparison and stress was the worst, at 0.798. Only trust, friends and family together with social media as connection edged ahead (0.827 and 0.832) and stayed stable for ten years, but on three fresh random starts it came out slightly worse on average (0.822 against 0.824). The first win was luck of the draw. Most likely the model already carries this: trust, close ties and internet use all go with wealth, education and inequality, which it already uses."
+  },
+  {
+   "id": "ties",
+   "name": "Ties abroad: who people keep in touch with, and where they move",
+   "what": "Each simulated person keeps a few ties: family and friends nearby, and, once people start leaving, some abroad, kept up in person, by phone or online. When someone decides to leave, they'd head mostly where their own ties are, instead of where migrants in general go. Phone and internet access set how many ties abroad survive.",
+   "source": "To check against: who lives where, by country of birth (UN DESA, International Migrant Stock), and real net migration (World Bank). Phone and internet use: World Bank (IT.CEL.SETS.P2, IT.NET.USER.ZS).",
+   "quick": {
+    "note": "Not run yet"
+   },
+   "status": "next",
+   "why": "Real migrants mostly go where people they know already live, so this could make the simulated world better at where people move, not just how many leave. The conversations on the Conversations page are written from the same world, but they're only a window: nothing they say goes back into it."
   }
  ],
  "migration_baseline": {
