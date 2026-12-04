@@ -746,3 +746,4 @@ html.st-open { overflow: hidden; }
 .gpeople .gp-load { margin: 0; font-size: .84rem; color: var(--ink-2); }
 .gpeople .gp-x { position: absolute; right: 6px; top: 4px; border: 0; background: none; font-size: 1.2rem; line-height: 1; color: var(--ink-3); cursor: pointer; padding: 4px; }
 .gpeople .gp-x:hover { color: var(--ink); }
+.talk-ids { display: block; font-size: .78rem; color: var(--ink-3); margin-top: 2px; }

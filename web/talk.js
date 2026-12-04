@@ -30,7 +30,7 @@ function card(c) {
   return `<li class="talk-card">
     <div class="talk-meta"><span class="talk-how">${ICON[c.how] || ""}${HOW[c.how] || esc(c.how)}</span>
       <span class="talk-where">${where}</span><span class="talk-when">${esc(c.lang)} · ${esc(c.date || "")} · ${ago(c.t)}</span></div>
-    <p class="talk-who">${esc(c.who)}${c.topic ? `, on ${esc(c.topic)}` : ""}</p>
+    <p class="talk-who">${esc(c.who)}${c.topic ? `, on ${esc(c.topic)}` : ""}${c.people ? ` <span class="talk-ids">${c.people.map((p) => `${esc(p.id)} (happiness ${Number(p.happiness).toFixed(1)})`).join(" · ")}</span>` : ""}</p>
     <ol class="talk-lines">${rows}</ol>
   </li>`;
 }
