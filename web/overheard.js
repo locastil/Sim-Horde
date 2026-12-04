@@ -35,3 +35,16 @@ async function load() {
   if (j.rate) rate.innerHTML = `About <b>${Math.round(j.rate).toLocaleString()}</b> conversations a second${j.stopped ? " · paused" : ""}`;
 }
 if (box && list) { load(); setInterval(load, 5000); tick(); }
+
+// the "Show" menu at the top of Live: the World Exchange or Overheard, one at a time (remembered on this device)
+const live = document.getElementById("live"), pick = document.getElementById("livePick");
+if (live && pick) {
+  let v = "exchange";
+  try { v = localStorage.getItem("simhorde.live") || v; } catch { /* storage off */ }
+  if (![...pick.options].some((o) => o.value === v)) v = "exchange";
+  pick.value = v; live.dataset.view = v;
+  pick.addEventListener("change", () => {
+    live.dataset.view = pick.value;
+    try { localStorage.setItem("simhorde.live", pick.value); } catch { /* storage off */ }
+  });
+}

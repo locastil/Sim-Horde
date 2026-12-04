@@ -101,8 +101,15 @@
     </div>
   </section>
 
-  <section class="wrap world" id="live">
+  <section class="wrap world" id="live" data-view="exchange">
     <p class="world-year" id="worldYear" hidden></p>
+    <div class="live-pick">
+      <label for="livePick">Show</label>
+      <select id="livePick">
+        <option value="exchange">The World Exchange</option>
+        <option value="overheard">Overheard</option>
+      </select>
+    </div>
     <div class="xchg" id="xchg" hidden>
       <div class="tape" aria-label="Country stock indexes, this month"><div class="tape-track" id="tape"></div></div>
       <div class="x-in">
