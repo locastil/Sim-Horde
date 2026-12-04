@@ -29,7 +29,7 @@ function card(c) {
   const rows = c.lines.map(([who, text], i) => `<li class="${who === "B" ? "b" : "a"}"><span class="said">${esc(text)}</span>${eng && eng[i] ? `<span class="en">${esc(eng[i][1])}</span>` : ""}</li>`).join("");
   return `<li class="talk-card">
     <div class="talk-meta"><span class="talk-how">${ICON[c.how] || ""}${HOW[c.how] || esc(c.how)}</span>
-      <span class="talk-where">${where}</span><span class="talk-when">${esc(c.lang)} · ${esc(c.date || "")} · ${ago(c.t)}</span></div>
+      <span class="talk-where">${where}</span><span class="talk-when">${esc(c.date || "")} · ${ago(c.t)}</span></div>
     <p class="talk-who">${esc(c.who)}${c.topic ? `, on ${esc(c.topic)}` : ""}${c.people ? ` <span class="talk-ids">${c.people.map((p) => `${esc(p.id)} (happiness ${Number(p.happiness).toFixed(1)})`).join(" · ")}</span>` : ""}</p>
     <ol class="talk-lines">${rows}</ol>
   </li>`;
@@ -58,5 +58,4 @@ async function load() {
   const key = items.map((c) => c.t).join(",");
   if (key !== shown) { shown = key; $("talkStream").innerHTML = items.slice(0, 60).map(card).join(""); }
 }
-$("talkEnglish").addEventListener("change", (e) => document.body.classList.toggle("talk-no-en", !e.target.checked));
 load(); setInterval(load, 4000); tick();
