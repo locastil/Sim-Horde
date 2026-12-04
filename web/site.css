@@ -747,7 +747,7 @@ html.st-open { overflow: hidden; }
 .gpeople .gp-x { position: absolute; right: 6px; top: 4px; border: 0; background: none; font-size: 1.2rem; line-height: 1; color: var(--ink-3); cursor: pointer; padding: 4px; }
 .gpeople .gp-x:hover { color: var(--ink); }
 .talk-ids { display: block; font-size: .78rem; color: var(--ink-3); margin-top: 2px; }
-/* "Overheard", under the World Exchange: the numbers above, the voices below */
+/* "Conversations", under the World Exchange: the numbers above, the voices below */
 .overheard { margin-top: 18px; background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 22px 26px 18px; }
 .oh-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px 24px; flex-wrap: wrap; margin-bottom: 12px; }
 .oh-head h2 { font: 700 1.5rem/1.15 var(--display); margin: 0; }

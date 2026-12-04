@@ -1,4 +1,4 @@
-// "Overheard" on the front page, under the World Exchange: the live stream of what the simulated people are saying
+// "Conversations" on the front page, under the World Exchange: the live stream of what the simulated people are saying
 // (/api/v1/talk, written by talk.py on the coordinator's machine). Lines drop in one at a time. Hidden if the writer
 // has never run.
 const box = document.getElementById("overheard"), list = document.getElementById("ohTicker"), rate = document.getElementById("ohRate");
@@ -36,7 +36,7 @@ async function load() {
 }
 if (box && list) { load(); setInterval(load, 5000); tick(); }
 
-// the "Show" menu at the top of Live: the World Exchange or Overheard, one at a time (remembered on this device)
+// the "Show" menu at the top of Live: the World Exchange or Conversations, one at a time (remembered on this device)
 const live = document.getElementById("live"), pick = document.getElementById("livePick");
 if (live && pick) {
   let v = "exchange";
