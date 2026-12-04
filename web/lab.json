@@ -613,6 +613,17 @@
    },
    "status": "next",
    "why": "Real migrants mostly go where people they know already live, so this could make the simulated world better at where people move, not just how many leave. The conversations on the Conversations page are written from the same world, but they're only a window: nothing they say goes back into it."
+  },
+  {
+   "id": "wind",
+   "name": "The wind: the world's rare events, tuned against what really happens",
+   "what": "Everything that blows through the world from outside its people: elections, protests, coups, new conflicts, sanctions and tariffs, reforms and booms, disasters, and nuclear use. Each has a yearly rate, checked against how often it really happens.",
+   "source": "Coups and conflicts: UCDP/PRIO; nuclear risk: expert estimates gathered by Rodriguez (2019) and the Forecasting Research Institute (2024); sizes of nuclear wars: Xia et al. (2022, Nature Food). The first 14 months of the current world are the check.",
+   "quick": {
+    "note": "Rates in the current world's first 14 simulated months, against real-world rates"
+   },
+   "status": "kept",
+   "why": "Mostly in line: about 1.7 coups a year (real: 2 to 6 attempts), 5 new conflicts (real: about 5 to 10 onsets), 33 waves of protest, 40 elections, 3 to 9 sanctions, tariffs and deals. The exception was nuclear use: two in the first eight months (India and Pakistan, then Israel and Syria), from odds running near 17% a year with four hot wars, 10 to 15 times the published estimates. Tuned in December 2026: wars where one side has nuclear weapons from 3% to 0.5% a year, and capped at a single tactical strike (a full exchange needs two nuclear sides); wars between nuclear powers from 8% to 2%. Today's world now sits near 3 to 4% a year, about one use in 25 to 30 years: still above expert estimates, which fits a world with several hot wars. The two uses that already happened stay in this world's history."
   }
  ],
  "migration_baseline": {
