@@ -8,6 +8,16 @@ const ICON = {
   phone: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h4l2 5-2.5 1.5a11 11 0 0 0 5 5L16 12l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2z"/></svg>',
   online: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>',
 };
+// the simulated world's own social platforms: invented names and logos, one each, so a platform is easy to follow
+const LOGO = {
+  Ripple: ["#0FA3B1", '<circle cx="12" cy="12" r="2.2" fill="#fff"/><path d="M7.5 12a4.5 4.5 0 0 1 9 0M4.5 12a7.5 7.5 0 0 1 15 0" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>'],
+  Bloom: ["#E8506E", '<g fill="#fff"><circle cx="12" cy="7.2" r="2.6"/><circle cx="16.6" cy="10.6" r="2.6"/><circle cx="14.8" cy="16" r="2.6"/><circle cx="9.2" cy="16" r="2.6"/><circle cx="7.4" cy="10.6" r="2.6"/></g><circle cx="12" cy="12" r="1.9" fill="#E8506E"/>'],
+  Murmur: ["#5B5BD6", '<path d="M5 7.5h14v8H11l-4 3v-3H5z" fill="#fff"/><g fill="#5B5BD6"><circle cx="9" cy="11.5" r="1.1"/><circle cx="12" cy="11.5" r="1.1"/><circle cx="15" cy="11.5" r="1.1"/></g>'],
+  Kettle: ["#E08A00", '<path d="M8 10h8l1.2 7.5H6.8zM10 8.2h4" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M17 11.5l2.6-1.6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>'],
+  Pebble: ["#4F8A5B", '<g fill="#fff"><ellipse cx="12" cy="16.5" rx="6" ry="2.6"/><ellipse cx="12.5" cy="11.6" rx="4.3" ry="2.1"/><ellipse cx="11.6" cy="7.6" rx="2.6" ry="1.5"/></g>'],
+  Lantern: ["#C2410C", '<path d="M10 5.5h4M12 5.5v1.7" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M8.5 9a3.5 3.5 0 0 1 7 0v6a3.5 3.5 0 0 1-7 0z" fill="#fff"/><path d="M10 18.8h4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="1.5" fill="#C2410C"/>'],
+};
+const logo = (name) => { const L = LOGO[name]; return L ? `<svg class="tk-logo" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="${L[0]}"/>${L[1]}</svg>` : ICON.online; };
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const queue = [], seen = new Set();
 let first = true;
@@ -15,7 +25,9 @@ let first = true;
 function tick() {
   if (queue.length) {
     const x = queue.shift(), li = document.createElement("li");
-    li.innerHTML = `<span class="tk-how" title="${esc(HOW[x.how] || x.how)}">${ICON[x.how] || ""}</span><span class="tk-where">${esc(x.country)}</span><span class="tk-said">${esc(x.said)}</span>`;
+    li.innerHTML = x.how === "post"
+      ? `<span class="tk-how" title="Posted on ${esc(x.platform)}">${logo(x.platform)}</span><span class="tk-where">${esc(x.country)}</span><span class="tk-said"><span class="tk-plat">${esc(x.platform)}</span>${esc(x.said)}</span>`
+      : `<span class="tk-how" title="${esc(HOW[x.how] || x.how)}">${ICON[x.how] || ""}</span><span class="tk-where">${esc(x.country)}</span><span class="tk-said">${esc(x.said)}</span>`;
     list.prepend(li);
     while (list.children.length > 14) list.lastChild.remove();
   }

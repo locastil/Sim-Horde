@@ -768,3 +768,6 @@ html.st-open { overflow: hidden; }
 .world[data-view="exchange"] .overheard { display: none; }
 .world[data-view="overheard"] .xchg { display: none; }
 .world[data-view="overheard"] .overheard { margin-top: 0; }
+/* posts on the simulated world's own platforms, in the Conversations feed */
+.talk-ticker .tk-how svg.tk-logo { width: 18px; height: 18px; stroke: none; vertical-align: -4px; }
+.talk-ticker .tk-plat { font-weight: 650; font-size: .82rem; color: var(--ink-2); margin-right: 6px; }
