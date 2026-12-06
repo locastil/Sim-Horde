@@ -1,0 +1,32 @@
+# Builds the Windows installer (SimHorde-Setup.exe) whenever the app's files change, and puts it on the
+# "app" release: https://github.com/locastil/Sim-Horde/releases/latest/download/SimHorde-Setup.exe
+name: Windows installer
+on:
+  push:
+    branches: [main]
+    paths: [worker.py, sim_kernel.py, world_kernel.py, start_sim_horde.bat, switch_gpu.bat, coordinator.json, installer/**, .github/workflows/installer.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Inno Setup if missing
+        shell: pwsh
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Build the installer
+        shell: pwsh
+        env:
+          APP_VERSION: 0.3.${{ github.run_number }}
+        run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\sim_horde.iss'
+      - name: Publish it
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app
+          name: Sim Horde for Windows
+          make_latest: true
+          body: "Download SimHorde-Setup.exe and run it. The first start sets up Python and PyTorch (about 3 GB), once."
+          files: dist/SimHorde-Setup.exe
+          overwrite_files: true
