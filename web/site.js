@@ -114,7 +114,7 @@
     const rho = 1 - (6 * rx.reduce((a, v, i) => a + (v - ry[i]) ** 2, 0)) / (n * (n * n - 1));
     const mf = g.mig_fit, mig = mf && mf.rank != null ? ` Migration: in the ${mf.n} countries people really leave, the simulation ranks how many leave in a similar order to the World Bank's figures (rank match ${mf.rank.toFixed(2)} out of 1).` : "";
     // the numbers are the simulation's own (no ruler from the surveys), so only the order is compared
-    return ` Against real life-satisfaction surveys from the start in ${n} countries, the simulation ranks countries in a similar order (rank match ${rho.toFixed(2)} out of 1). Each country starts at its real survey level, anchored once, and from there the simulation runs hands-off.` + mig;
+    return ` Against real life-satisfaction surveys from the start in ${n} countries, the simulation ranks countries in a similar order (rank match ${rho.toFixed(2)} out of 1). Each country's real survey score is its anchor; from there the simulation runs hands-off.` + mig;
   }
 
   let worldKey = null;
