@@ -23,6 +23,8 @@ SolidCompression=yes
 WizardStyle=modern
 LicenseFile=..\LICENSE
 UninstallDisplayName=Sim Horde
+SetupIconFile=sim_horde.ico
+UninstallDisplayIcon={app}\sim_horde.ico
 
 [Files]
 Source: "..\worker.py"; DestDir: "{app}"; Flags: ignoreversion
@@ -33,11 +35,12 @@ Source: "..\switch_gpu.bat"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\coordinator.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "sim_horde.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{userprograms}\Sim Horde"; Filename: "{app}\start_sim_horde.bat"; WorkingDir: "{app}"
-Name: "{userprograms}\Sim Horde - choose graphics card"; Filename: "{app}\switch_gpu.bat"; WorkingDir: "{app}"
-Name: "{userdesktop}\Sim Horde"; Filename: "{app}\start_sim_horde.bat"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{userprograms}\Sim Horde"; Filename: "{app}\start_sim_horde.bat"; WorkingDir: "{app}"; IconFilename: "{app}\sim_horde.ico"
+Name: "{userprograms}\Sim Horde - choose graphics card"; Filename: "{app}\switch_gpu.bat"; WorkingDir: "{app}"; IconFilename: "{app}\sim_horde.ico"
+Name: "{userdesktop}\Sim Horde"; Filename: "{app}\start_sim_horde.bat"; WorkingDir: "{app}"; IconFilename: "{app}\sim_horde.ico"; Tasks: desktopicon
 
 [Tasks]
 Name: "desktopicon"; Description: "Put a Sim Horde shortcut on the desktop"
