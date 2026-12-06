@@ -957,11 +957,6 @@
    ],
    "rows": [
     [
-     "base",
-     "−2.760",
-     "How rude a meeting is with everything else at average: about 6%."
-    ],
-    [
      "w_trait",
      "0.510",
      "Temperament: some people are simply shorter-tempered than others."
@@ -985,6 +980,11 @@
      "social",
      "0.030",
      "How much a kind meeting soothes irritation."
+    ],
+    [
+     "w_0",
+     "−2.760",
+     "How rude a meeting is with everything else at average: about 6%."
     ],
     [
      "w_pov",
