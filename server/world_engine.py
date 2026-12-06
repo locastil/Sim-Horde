@@ -40,6 +40,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STAB_OWN = True        # version B passed the drift test (Nov 2026): 2% at the stability floor after ten years, against 22%
 EVENT_OWN = 0.5
 NORM_KEEP = 0.5 ** (1 / 36)
+SHOW_RAW = True        # the site shows the simulation's own happiness numbers, as it computes them: trusted as they
+                       # are, with no ruler from the surveys. (The ruler, set once at day one, is still worked out and
+                       # used inside the world for spotlight and migration, and its fit is published for comparison.)
+# Stability anchor: each country's happiness starts at its real survey level. At the end of the warm-up, the gap
+# between the survey and what the simulation works out from the real conditions (what the model can't see: culture,
+# faith, how people answer surveys...) is kept as the country's anchor, added to its simulated happiness from then
+# on and never changed. From day one only the simulation moves happiness: changes in conditions raise or lower it.
+# (Starting accuracy against the surveys is then exact by design; accuracy means tracking how countries change.)
+STABILITY_ANCHOR = True
 WARMUP = 3                           # hidden months before day one, so the simulated people settle in first
 REGION_CAP = 480_000                 # people in one region of a job: under the worker's limit of 500,000
 
@@ -60,7 +69,12 @@ def sim_version():
         return open(os.path.join(HERE, "sim_version.txt"), encoding="utf-8").read().strip() or None
     except OSError:
         return None
-STATE_DIR = os.path.join(HERE, "world_state")
+# the world's saved state: data\world_state (in its own folder: it changes every month), or the old place until the
+# coordinator moves it there on its next start (only the coordinator moves it, so a test can never move it from under
+# a running world)
+STATE_DIR = os.path.join(HERE, "data", "world_state")
+if not os.path.isdir(STATE_DIR) and os.path.isdir(os.path.join(HERE, "world_state")):
+    STATE_DIR = os.path.join(HERE, "world_state")
 EPOCH_DAYS = 30
 SHARD_AGENTS = 40_000       # one piece of the world: small enough for a phone to run a month in seconds
 NATION_MAX = 40_000         # the most simulated people any one nation gets (so every piece fits a phone)
@@ -80,12 +94,47 @@ LAYERS = [dict(name="Low", mult=1, piece=SHARD_AGENTS),
           dict(name="Ultra", mult=64, piece=500_000)]      # big GPUs
 WARM_MONTHS = 3             # a detail piece counts once it has run this many months in a row from its own state
 HOLD_SECS = 45              # at the start of a month, a detail piece waits this long for the device that holds its state
+# The strength of every variable that moves the world once it starts from the real data: everything that weighs on
+# people or eases things for them (conflict, prices, good news, aid, sanctions, health, working hours, exclusion...),
+# education and wealth, people leaving and why, refugees fleeing, births falling with income, swings in growth, what
+# headlines do to markets, and jobs lost to automation. 1.0 = full strength; 0.5 = half (Dec 2026: at full strength a
+# twenty-year run grew Bhutan sixty-fold and emptied 79% of Pakistan). How often things happen is unchanged.
+TRAJECTORY = 0.5
+# Immigration and asylum laws: no fixed limits on who a country takes in. Each country has two laws, one for
+# migrants and one for refugees (1.0 = as it starts; lower is stricter). Now and then a government tightens one,
+# likelier the more newcomers have arrived lately and the more stressed its people are; or loosens one, likelier
+# with an ageing population, few out of work and few recent arrivals. A law changes how strongly the country draws
+# migrants, and its share of the refugees from a neighbor's war. (Everyone starts at 1.0: real immigration-policy
+# figures are a next step.)
+LAW_PER_YEAR = dict(tighten=6.0, loosen=4.0)     # world totals a year, each of the two laws
+LAW_STEP = 0.75                                  # a tightening multiplies the law by this; a loosening divides by it
+LAW_RANGE = (0.25, 2.0)
 REFUGEE_MAX = 120.0         # the most of a war zone's people who flee in a year, per 1,000 (12%: about the worst ever seen)
 # How much of a country a conflict touches. A minor conflict (UCDP: 25-999 battle deaths a year, like an insurgency in one
 # region, or a border clash) weighs on a fraction of the country and drives few people abroad; a major one (1,000+)
 # weighs on everyone. Before this, every conflict counted as a full-scale war: India's Kashmir insurgency sent 12% of
 # Indians abroad a year in the simulation, against a real net migration of under 0.1%.
 CONFLICT_WEIGHT = {1: 0.3, 2: 1.0}
+# How many people a conflict reaches: most armed conflicts are local (an insurgency in one region, a border war),
+# so in a big country only a small share of the people live with the fighting. Roughly: a minor conflict (25-999
+# battle deaths a year) touches the daily lives of about 3 million people, a major one (1,000+) about 25 million;
+# in a small country that is everyone. A rough first setting; the next step is real locations (UCDP GED).
+CONFLICT_REACH = {1: 3e6, 2: 25e6}
+# Where prices settle when nothing's going on: real data only once, at the start. Each country begins from its own
+# typical inflation, the median of 2014-2024 (World Bank, world/inflation.json); after that its settling level is the
+# world's own: it follows the country's simulated inflation with a memory of about eight years (a central bank that
+# keeps prices steady earns trust; one that lets them run loses it). Never pulled back to real figures.
+INFL_REAL_ANCHOR = True
+ANCHOR_MEMORY = 1 / 96                     # how fast the settling level follows the country's own inflation, a month
+# The world's own from the first month: real figures set the starting point only. After that,
+#  - births and deaths start at each country's real rate and then fall as its simulated income rises (the
+#    demographic transition: across countries, natural growth is about 0.7 points lower for each e-fold of income)
+#  - migration: how many leave is the simulation's own answer, at the first month's real scale; where they go
+#    follows the simulated pull of each place (richer, happier, at peace) and the diaspora that has built up there
+#  - a country's usual growth follows its own simulated growth, with a long memory
+OWN_WORLD = True
+BIRTH_TRANSITION = 0.7                     # percentage points of natural growth lost per e-fold rise in income
+GROWTH_MEMORY = 1 / 120                    # how fast usual growth follows the country's own simulated growth, a month
 REFUGEE_CAP = {1: 3.0, 2: REFUGEE_MAX}       # per 1,000 people a year
 # Who actually leaves, beyond how many want to: tested on real 2015-2023 migration in migration_test.py and
 # chosen on half the countries, scored on the other half (see the Model lab page). Standard units per country
@@ -110,8 +159,73 @@ COUNTY_NATION = "USA"
 # expectancy does between countries). Checked against the OECD's regional life satisfaction (Gallup World Poll),
 # which the simulation never uses as an input. Regions run only where a volunteer's device runs the finer levels.
 LE_SD = 7.0          # years of life expectancy per standard unit between countries, for the regional stress push
+# Slow, steady gains: healthy life expectancy keeps rising every year, faster where it's lowest (catch-up), as it
+# did before 2020 (WHO: world life expectancy +0.33 years a year 2000-2019; the poorest regions about +0.5, rich
+# countries about +0.15). Each year's gain eases the life-expectancy stress by the same rule the starting figures use.
+HEALTH_GAIN = dict(low=0.5, mid=0.3, high=0.15)   # years of healthy life gained a year: below, around and above the world's
+HEALTH_GAIN_CAP = 12.0                             # at most this many years gained in all (no endless gains)
 GUARD = dict(happy=1.5, civ=0.08, stress=0.5)    # a detail result far from the Low result for the same nation is ignored
 
+# Nuclear war. The nine countries with nuclear weapons, and NATO (whose members a war with Russia would draw in).
+# How likely: published estimates of nuclear use run from about 1% a year (the average of expert views gathered by
+# Rodriguez, 2019) to around ten times lower (superforecasters; the Forecasting Research Institute's 2024 survey put a
+# 10-million-death nuclear catastrophe before 2045 at 5% from experts, 1% from superforecasters). The world here sits
+# between them: a small background risk between old rivals, much higher while a nuclear power is actually at war.
+# How bad: four rungs, from Xia et al. (2022, Nature Food 3:586) for the smoke, direct deaths and famine of each size
+# of war, and Robock et al. (2007) for how long the cold and dark last. A war's famine reaches every country, worst
+# where food is scarce already and in the northern mid-latitudes, mildest in the southern hemisphere.
+NUCLEAR_STATES = {"USA", "RUS", "CHN", "FRA", "GBR", "IND", "PAK", "ISR", "PRK"}
+NATO = {"ALB", "BEL", "BGR", "CAN", "HRV", "CZE", "DNK", "EST", "FIN", "FRA", "DEU", "GRC", "HUN", "ISL", "ITA", "LVA", "LTU",
+        "LUX", "MNE", "NLD", "MKD", "NOR", "POL", "PRT", "ROU", "SVK", "SVN", "ESP", "SWE", "TUR", "GBR", "USA"}
+NUKE_RIVALS = [("USA", "RUS"), ("USA", "CHN"), ("IND", "PAK"), ("IND", "CHN"), ("USA", "PRK"), ("ISR", "IRN")]
+# (part of "the wind": the world's rare events, tuned against what really happens. Dec 2026: the first world on these
+# odds saw two nuclear uses in eight months, about 17% a year with four hot wars, 10-15 times the published estimates;
+# the real world went through Russia-Ukraine, Israel-Iran and an India-Pakistan clash without one.)
+NUKE_PER_YEAR = dict(background=0.0015,   # all the old rivalries together, with no war on
+                     war=0.005,           # each war a nuclear power is fighting against a country without them (was 0.03)
+                     war_nuclear=0.02,    # each war between two nuclear powers (was 0.08)
+                     standoff=0.01)       # each border standoff between two nuclear powers
+# rungs: share of first uses, soot (Tg), direct deaths, famine deaths worldwide, months the famine runs (Xia et al. 2022)
+NUKE_RUNGS = [dict(name="tactical", p=0.60, tg=0.0, direct=(5e4, 1e6), famine=0, months=0, targets=1),
+              dict(name="limited", p=0.25, tg=5.0, direct=27e6, famine=255e6, months=24, targets=50),
+              dict(name="regional", p=0.10, tg=47.0, direct=164e6, famine=2.5e9, months=36, targets=150),
+              dict(name="full", p=0.05, tg=150.0, direct=360e6, famine=5.3e9, months=48, targets=600)]
+# Where the weapons fall: the biggest towns of each side (a tactical strike: the town of the other side nearest the
+# front). Around each, a simple circle: the city destroyed (BLAST_KM), and a wider ring left uninhabitable by fallout
+# (FALLOUT_KM), whose people must leave. Real fallout drifts downwind in long plumes and most of its radiation fades
+# within weeks, but land can stay closed for decades (Chernobyl's exclusion zone is about 30 km across, still closed);
+# here the whole ring stays closed for ZONE_YEARS, then shrinks back to the destroyed city over the next 20 years.
+BLAST_KM = dict(tactical=2.0, city=6.0)
+FALLOUT_KM = dict(tactical=25.0, city=50.0)
+ZONE_YEARS = 10
+# After a war: rebuilding. Fighting destroys homes, roads and power a little each month (DAMAGE_M, as a share of the
+# country, by the conflict's size and how much of the country it reaches, up to DAMAGE_MAX). Once a ceasefire holds,
+# the country rebuilds: some of what's left to repair is rebuilt each month, faster in years 4 to 10 when a country
+# can put help to use (Collier & Hoeffler 2004: in the first three post-conflict years absorptive capacity is normal,
+# then about double for the rest of the decade) and faster still with international aid. Rebuilding itself lifts the
+# economy (the "peace dividend": most countries grow faster after a war, Hoeffler et al. 2011), while the damage
+# still standing weighs on people. Refugees come home mostly one to three years after the fighting stops, then
+# slowly (World Bank / UNHCR), and many never do. Peace is fragile: a third of civil wars recur within five years
+# (Fontana et al.), so a country fresh out of a war is several times likelier to fall back into one.
+DAMAGE_M = {1: 0.004, 2: 0.012}
+DAMAGE_MAX = 0.7
+REBUILD_M = 0.012              # of the remaining damage a month (half rebuilt in about 5 years without help)
+RETURN_M = (0.008, 0.015, 0.002)   # share of a country's refugees abroad who come home a month: year 1, years 2-3, after
+RELAPSE = 3.0                  # extra risk of a new conflict right after peace (x(1 + 3), fading over about 5 years)
+# Education, exclusion and wealth (adopted Dec 2, 2026 after the drivers test, backtest/drivers_combos.json: the
+# three together put countries in closer order to real life-satisfaction surveys, 0.833 against 0.813, picked on
+# one half of the countries, held on the other, steady over ten simulated years). From world/drivers.json
+# (world/drivers_data.py), each as a z-score across countries:
+#   education: more years of real learning (World Bank, learning-adjusted years of school) ease hardship (pov)
+#   wealth: inequality counts the richest 10%'s share of wealth (World Inequality Database) as well as income (ineq)
+#   exclusion: a bigger share of people shut out of political power (Ethnic Power Relations) adds day-to-day stress
+# Violence and a heavier weight on the gap were tested too, and made the match worse; they're not used.
+DRIVERS = dict(edu=0.25 * TRAJECTORY, wealth=0.5 * TRAJECTORY, excl=0.05)   # excl is halved with the rest of pressure()
+# The same, below the country: a province's schooling against its country's (Global Data Lab, mean years of school),
+# a US county's degrees and income inequality against the US average (Census Bureau, ACS), and local inequality:
+# how unequal a province's towns are (district GDP), or a town's own neighbourhoods (Meta's Relative Wealth Index),
+# against the others in the same country or province. Exclusion stays one figure for the whole country.
+LOCAL = dict(edu_sd=3.0, bach_sd=10.0, nohs_sd=6.0, gini_sd=0.035, spread=0.25 * TRAJECTORY)
 PER_YEAR = dict(coup=3.0, conflict=3.5, protest=24.0, standoff=1.2, war=0.25)    # world totals a year
 # share of protest waves that police break up or arrest (any), and that meet deadly force: Mass Mobilization data
 CRACK_ANY = dict(dem=0.28, hyb=0.40, aut=0.55, mil=0.55)
@@ -126,7 +240,9 @@ CRACK_DEADLY = dict(dem=0.02, hyb=0.08, aut=0.15, mil=0.15)
 TRADE_PER_YEAR = dict(tariff=8.0, deal=5.0, sanctions=1.5, export_ban=3.0, lift=0.0)
 MKT = dict(drift=0.0075, world_sd=0.03, crash=0.10, correction=0.45, rally=0.25)   # about 6-7% a year over the long run
 SHOCK = dict(PROTEST=-0.03, CRACKDOWN=-0.015, COUP=-0.12, CONFLICT=-0.10, WAR=-0.12, PEACE=0.06, BORDER=-0.03,
-             TRANSITION=0.03, BACKSLIDING=-0.06, OPENING=0.05, SANCTIONS=-0.10, TARIFF=-0.025, DEAL=0.025, BAN=-0.015)
+             TRANSITION=0.03, BACKSLIDING=-0.06, OPENING=0.05, SANCTIONS=-0.10, TARIFF=-0.025, DEAL=0.025, BAN=-0.015,
+             AID=0.01, MEDIATION=0.02, CONCESSION=0.01, REFORM=0.01, BOOM=0.04, RELIEF=0.02, LIFT=0.06, RAPPROCHEMENT=0.03,
+             HEALTH=0.005, TECH=0.02, DEBT=-0.10)
 # Prices and growth. Each country starts from its real inflation and growth (World Bank, world/trade_data.py) and
 # drifts back toward its usual level, with its central bank raising rates when prices run hot (which slows growth).
 # Shocks: world energy and food price spikes (a few a decade), export bans, tariffs, sanctions (currency
@@ -137,6 +253,104 @@ GOODS = ["rice", "wheat", "fertilizer", "cooking oil", "steel", "rare earth meta
          "sugar", "computer chips", "lithium", "corn"]
 CONFLICT_END = 0.10          # chance a civil conflict ends in a given year... per month below
 CONFLICT_END_M = 1 - (1 - 0.10) ** (1 / 12)
+# Good news. Things go right too, not only wrong: governments pass social reforms, protests win concessions,
+# corruption gets cleaned up, economies boom, harvests are good, debts are forgiven, sanctions are lifted after
+# talks, rivals make up, health campaigns and new technology reach people. World totals a year below are rough
+# first settings (not yet fitted to data, see the Model lab); each one eases stress (and the wish to leave) for a while.
+GOOD_PER_YEAR = dict(reform=14.0, anticorruption=4.0, boom=4.0, relief=1.5, lift=1.5, rapprochement=1.0, health=4.0, tech=5.0)
+GOOD_EFFECT = dict(                # months, stress eased, wish to leave eased
+    reform=(24, 0.03, 0.15), concession=(12, 0.02, 0.05), anticorruption=(24, 0.015, 0.05), boom=(18, 0.03, 0.2),
+    relief=(24, 0.02, 0.1), health=(36, 0.015, 0.05), tech=(24, 0.01, 0.05), rapprochement=(12, 0.01, 0.0))
+# Technology (tech_month): how it spreads and what it does to people's lives. Not tested against real data yet.
+#  - automation: each country's level of automation climbs every year, faster where people are richer; each step
+#    takes some jobs (more where much of the work is in factories) and people find new work slowly (retraining)
+#  - social platforms: how much of the country lives on social media follows internet use; heavy use spreads
+#    irritation a little faster, and now and then a wave of rumours or a viral fight does more
+#  - hacking: attacks on banks, power grids, hospitals, elections and governments, likelier in more connected
+#    countries; a hit brings a few months of outages, losses and worry
+# Tuned Dec 2026 against real figures:
+#  - automation spreads fastest in industrialising middle-income countries and slows as it matures, as robot density
+#    does (IFR World Robotics 2025: China +17% a year, Asia +11%, North America +4%, Western Europe +3%); and barely at
+#    all where there is little industry yet (READY: from income)
+#  - jobs: Acemoglu & Restrepo (2020): one more robot per thousand workers cuts the employment-to-population ratio by
+#    about 0.2 points; at today's robot growth that is a few hundredths of a point of jobs a year in rich countries and
+#    about a tenth or two in fast-automating ones, which AUTO_JOBS gives
+#  - social media: 94% of internet users use it (DataReportal, Digital 2025), so its reach follows internet use, which
+#    grows each year (growing about 4% a year worldwide, as social media did in 2024)
+#  - hacking: about half a dozen attacks a year that disrupt a whole country's banks, power, hospitals, ports or
+#    government (the CSIS list of significant incidents is far longer, but most are espionage or single companies)
+TECH_RATE = dict(automation=0.04, rich_boost=0.0)         # automation level gained a year (0-1 scale), times (1 - level) and READY
+AUTO_JOBS = 6.0             # points of unemployment a full step of automation (0 to 1) would take, before new jobs appear
+AUTO_REHIRE = 1 / 36        # share of those out of work through automation who find new work each month (about 3 years)
+SOCIAL_IRR = 0.12           # irritation added at full social-media use (heavier during a rumour wave)
+TECH_PER_YEAR = dict(hack=6.0, platform=3.0, rumour=4.0, automation_wave=3.0)     # world totals a year (events)
+SOCIAL_SHARE = 0.94          # share of internet users on social media (DataReportal, Digital 2025)
+# which parts run (tech_test.py turns them off and on). Dec 2026 test, scored after five years: automation made the
+# world more accurate and is on; social media's effect on moods didn't hold up and hacking made no difference, so both
+# are off. Social media still happens as events (new platforms, rumour waves) and as posts in the conversations feed.
+TECH_ON = dict(automation=True, social=True, social_effect=False, hack=False)
+HACKS = [  # what is hit, what happens, months it lasts, stress, growth lost (points)
+    ("banks", "a cyberattack takes down {the}'s biggest banks for days; cards and transfers stop working", 2, 0.05, 0.3),
+    ("grid", "hackers cut power to millions in {the}; hospitals run on generators and water pumps stop", 2, 0.08, 0.4),
+    ("hospitals", "ransomware locks hospital systems across {the}; operations are cancelled and records go dark", 3, 0.05, 0.1),
+    ("election", "a hack of {the}'s election systems leaks voter files and shakes trust in the vote", 4, 0.04, 0.0),
+    ("government", "a breach exposes the personal data of millions of people in {the}; scams follow for months", 3, 0.03, 0.1),
+    ("ports", "a cyberattack shuts {the}'s main ports and shipping systems; shelves empty and prices jump", 2, 0.05, 0.5)]
+PLATFORM_A = ["Wavelet", "Bloom", "Murmur", "Kettle", "Cairn", "Lantern"]   # the simulated world's own (invented) platforms
+AUTO_WHAT = ["warehouses switch to robots and self-driving forklifts", "banks replace call centres with AI assistants",
+             "car plants bring in a new generation of robot lines", "supermarkets move to self-checkout and automated stock rooms",
+             "offices adopt AI that writes reports and handles billing", "ports automate their cranes and container yards",
+             "farms switch to self-driving tractors and harvesting robots", "factories install AI-run quality control"]
+# share of protest waves where the government gives in to the main demand (Mass Mobilization "accommodation")
+CONCEDE = dict(dem=0.15, hyb=0.10, aut=0.06, mil=0.05)
+REFORMS = [  # what it does, and a rough yearly cost to the government as % of GDP (0: a law that costs the budget little)
+    ("expands public health coverage to millions more people", 1.0), ("raises the minimum wage", 0.0),
+    ("makes school free through secondary", 0.8), ("introduces paid parental leave", 0.3), ("expands pensions for older people", 1.0),
+    ("passes new protections for workers", 0.0), ("launches a national affordable-housing program", 0.5),
+    ("guarantees equal pay for women and men", 0.0), ("expands child benefits", 0.6), ("makes it easier for workers to form unions", 0.0),
+    ("passes stronger laws against domestic violence", 0.05), ("expands free school meals", 0.2),
+    ("widens unemployment support", 0.4), ("funds free job training for young people", 0.2)]
+# Government money (world/debt.json, IMF World Economic Outlook). A reform is affordable when the budget can carry its cost
+# (the deficit stays within 3% of GDP and debt under the country's limit): then it's paid for with taxes. If not, it's
+# paid for with new borrowing, which adds to the deficit and the debt. Deficits drift back toward the country's own usual
+# balance, recessions and wars widen them, and debt grows with deficits and shrinks as the economy (and prices) grow.
+# Debt far above the limit risks a debt crisis: a bailout, spending cuts (people feel them) and part of the debt written off.
+FISCAL = dict(max_deficit=3.0, back=0.02, unfunded_fade=0.005, cyc=0.4, war=2.0, crisis=1.5, haircut=0.15, cuts=3.0, austerity=24)
+def debt_limit(n):
+    gdp = n["stats"].get("gdp") or 3000
+    return 90.0 if gdp > 25000 else 60.0 if gdp > 4000 else 50.0
+HEALTH = ["a national vaccination campaign reaches millions of children", "new clinics bring primary care to rural areas",
+          "a malaria and clean-water drive cuts child deaths", "medicines are made free for chronic illness"]
+TECH = ["mobile banking reaches most adults", "the power grid reaches millions of homes for the first time",
+        "cheap broadband reaches small towns", "solar power brings electricity to remote villages"]
+ECON["food_glut"] = 0.2           # a few good world harvests a decade
+# Attention (a game rule, not fitted to data): the computing power volunteers give a country this month stands for the
+# world's attention to it. The finer the level its regions were simulated at (Low 0 ... Ultra 1), the more likely
+# the international community reacts to a crisis there: aid that eases hardship for a year, and mediators who
+# make a ceasefire more likely. Which regions get the finer levels first is random each month.
+# The spotlight: each volunteer device that worked on the world this month shines one spotlight on a country
+# rated 7.5 or below (nearly everywhere: there's always something to fix), picked at random. A country in the
+# spotlight very likely draws international help (aid, and mediators if there's fighting); one out of it rarely
+# does. So more volunteers online means more of the world gets help.
+SPOT = dict(per_device=1, max=12, aid=0.6, base=0.01, watch=7.5)   # watch: the spotlight looks at any country rated 7.5 or below
+AID_M = SPOT["aid"]
+AID_MONTHS = 12             # help lasts a year (aid, and mediators' talks)
+AID_RELIEF = dict(stress=0.20, leave=1.0, stab=0.05)
+# The United Nations (un_month): one body acting on the world's crises, on rules taken from how the real one works.
+#  - Humanitarian appeals (OCHA, WFP, UNHCR): every country in serious need gets an appeal, a year at a time, the
+#    neediest first, at most UN["appeals"] at once (about 40 in recent years); appeals are only about half funded
+#    (OCHA, 2019-2024), so the relief is half of full aid. Refugee hosts with an appeal feel half the strain.
+#  - Envoys: the Secretary-General names special envoys to wars; talks make a ceasefire likelier (as mediation).
+#  - Peacekeeping: the Security Council sends missions to conflicts and to countries just out of one, about one new
+#    mission a year at most, never more than UN["missions"] at once (11 today). A permanent member blocks any mission
+#    against itself or a close ally (the veto). With peacekeepers, a war ends about twice as fast and a new one is
+#    about 60% less likely to start (Fortna 2008; Hultman, Kathman & Shannon 2014). Missions run for years.
+#  - A nuclear strike: an emergency session of the Security Council and the General Assembly, envoys to both sides.
+UN = dict(appeals=40, funded=0.5, need=1.0, missions=11, missions_per_year=1.0, envoys_per_year=0.4,
+          pk_end=2.0, pk_onset=0.4, pk_stress=0.03, pk_months=(60, 180))
+UN_P5 = {"USA", "RUS", "CHN", "GBR", "FRA"}
+UN_SHIELD = dict(USA={"ISR"}, RUS={"SYR", "BLR"}, CHN={"PRK", "MMR", "PAK"})   # close allies a permanent member shields
+MEDIATION = 3.0              # a mediated conflict is this many times likelier to end each month
 GOV_LABEL = dict(dem="Democracy", hyb="Mixed regime", aut="Autocracy", mil="Military rule")
 
 # the head of government's title: parliamentary systems have prime ministers, presidential ones presidents
@@ -193,6 +407,16 @@ def monthly(p_year):
     return 1 - (1 - min(0.95, p_year)) ** (1 / 12)
 
 
+def this_month(rnd, per_year):
+    """How many times something that happens per_year times a year (on average) happens this month. monthly() is for
+    a yearly chance below 1; a rate above 1 a year needs a count (Dec 2026: sanctions and export bans were capped near
+    once a year by monthly())."""
+    k, x, lim = 0, rnd.random(), math.exp(-per_year / 12)
+    while x > lim:
+        k += 1; x *= rnd.random()
+    return k
+
+
 class World:
     def __init__(self, engine_dir, target_agents=1_200_000, seed=1, month_secs=120):
         self.lock = threading.RLock()
@@ -204,6 +428,13 @@ class World:
         self.jobs = {}                     # shard index -> dict(status, worker, at, result)
         self.counties = self.load_counties()
         self.regions, self.oecd_regions = self.load_regions()
+        self.towns = self.load_local()
+        self.drivers = self.load_drivers()
+        try:
+            self.county_edu = json.load(open(os.path.join(HERE, "world", "us_county_edu.json"), encoding="utf-8"))["counties"]
+            print(f"US county education and inequality: {len(self.county_edu)} counties", flush=True)
+        except (OSError, ValueError, KeyError):
+            self.county_edu = {}
         if os.path.exists(self.path):
             self.w = json.load(open(self.path, encoding="utf-8"))
             if "layers" not in self.w:
@@ -233,6 +464,9 @@ class World:
             if self.regions and not self.w.get("region_cap"):
                 self.w.pop("gdl_regions", None)    # rebuilt below with the biggest regions split under the worker's limit
                 self.w["region_cap"] = REGION_CAP
+            if self.towns and not self.w.get("town_layer"):
+                self.w.pop("gdl_regions", None)    # the finest level now runs town by town (see TOWNS below): rebuilt
+                self.w["town_layer"] = time.strftime("%Y-%m-%d")
             if (self.counties and not self.w.get("county_regions")) or (self.regions and not self.w.get("gdl_regions")):
                 self.build_layers(self.w)          # the US splits into counties at the finer levels; those pieces start fresh
                 self.w["detail"] = {}
@@ -249,12 +483,231 @@ class World:
         try:
             hv = json.load(open(os.path.join(HERE, "world", "happiness_vars.json")))
             self.hard = {c: sum(b * hv.get(k, {}).get(c, 0.0) for k, b in HAPPY_PUSH.items()) for c in self.w["nations"]}
+            self.hv_le = hv.get("life_expectancy", {})
+            self.hv_hours = hv.get("working_hours", {})
         except (OSError, ValueError):
             self.hard = {}
         self.open_epoch()
         self.opened = 0.0                     # after a restart, carry on right away
 
     # ------------------------------------------------------------------ setup
+    def work_share(self, code, young, unemp, old=None):
+        """Share of everyone who works (the places model): the World Bank's employment-to-population ratio for people
+        15 and over (world/employment.json, update_employment.bat), times the share who are 15 and over, and moving with
+        the country's own unemployment after day one. Without the figure: 60% of those 15+ who aren't unemployed."""
+        if not hasattr(self, "_emp"):
+            try:
+                self._emp = {k: v[0] for k, v in json.load(open(os.path.join(HERE, "world", "employment.json")))["ratio"].items()}
+            except (OSError, ValueError, KeyError):
+                self._emp = {}
+            self._emp_u0 = {}
+        u = max(0.0, min(60.0, float(unemp if unemp is not None else 6.0)))
+        u0 = self._emp_u0.setdefault(code, u)
+        ratio = self._emp.get(code)
+        ratio = (ratio if ratio is not None else 60.0 * (1 - u0 / 100)) * (1 - u / 100) / max(0.4, 1 - u0 / 100)
+        adults = min(98.0, float(young if young is not None else 64.0) + float(old if old is not None else 9.0))
+        return round(max(0.05, min(0.8, ratio / 100 * adults / 100)), 4)
+
+    # Towns. At the finest level of detail every country but the US (which runs county by county) runs town by town:
+    # its people are shared over its towns of 5,000+ by population (nearby small towns grouped until a group is big
+    # enough to simulate), with the countryside as groups of its own. A town's conditions are its region's (Global
+    # Data Lab, where the town's region is known), moved by how rich the town is against the other towns of that
+    # region: GDP per person of its district (Kummu et al. 2025) and, in low- and middle-income countries, Meta's
+    # Relative Wealth Index of its 2.4 km neighbourhoods. From world/local.json (world/local_data.py) and
+    # world/town_gdl.json (each town's region). Real data sets where each town starts; nothing checks it afterwards.
+    def load_drivers(self):
+        """Education, wealth and exclusion z-scores by country (see DRIVERS); empty if world/drivers.json is missing."""
+        try:
+            D = json.load(open(os.path.join(HERE, "world", "drivers.json"), encoding="utf-8"))["countries"]
+        except (OSError, ValueError, KeyError):
+            return {}
+        def z(key):
+            vals = {c: v[key] for c, v in D.items() if v.get(key) is not None}
+            if len(vals) < 10:
+                return {}
+            m = sum(vals.values()) / len(vals)
+            sd = (sum((x - m) ** 2 for x in vals.values()) / len(vals)) ** 0.5 or 1.0
+            return {c: (x - m) / sd for c, x in vals.items()}
+        out = dict(edu=z("lays"), wealth=z("top10_wealth"), excl=z("excluded"))
+        print(f"Drivers: education {len(out['edu'])}, wealth {len(out['wealth'])}, exclusion {len(out['excl'])} countries", flush=True)
+        return out
+
+    def drive(self, c, f):
+        """A country's conditions with education and wealth laid on (see DRIVERS)."""
+        Z = getattr(self, "drivers", None)
+        if not Z:
+            return f
+        f = dict(f)
+        clip = lambda v, lo, hi: max(lo, min(hi, v))
+        if c in Z["wealth"]:
+            f["ineq"] = clip((1 - DRIVERS["wealth"]) * f["ineq"] + DRIVERS["wealth"] * clip(Z["wealth"][c], -1.0, 1.5), -2.0, 3.0)
+        if c in Z["edu"]:
+            f["pov"] = clip(f["pov"] - DRIVERS["edu"] * Z["edu"][c], -1.0, 1.0)
+        return f
+
+    def load_local(self):
+        try:
+            d = json.load(open(os.path.join(HERE, "world", "local.json"), encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        try:
+            gdl = json.load(open(os.path.join(HERE, "world", "town_gdl.json"), encoding="utf-8"))["codes"]
+        except (OSError, ValueError, KeyError):
+            gdl = []
+        T = {}
+        self.town_pts = {}
+        for i, t in enumerate(d.get("towns", [])):
+            name, lat, lon, pop, iso, gdp, rwi = t[:7]
+            if not iso or iso == COUNTY_NATION or not pop:
+                continue
+            g = gdl[i] if i < len(gdl) and gdl[i] and gdl[i][:3] == iso else None
+            T.setdefault(iso, []).append(dict(i=i, lat=lat, lon=lon, pop=pop, gdp=gdp, rwi=rwi, gdl=g))
+            self.town_pts[i] = (lat, lon)
+        self.local_spread(T)
+        print(f"Towns: {sum(len(v) for v in T.values()):,} in {len(T)} countries, for the finest level of detail "
+              f"({sum(1 for v in T.values() for t in v if t['gdp'])} with district GDP, {sum(1 for v in T.values() for t in v if t['rwi'] is not None)} with neighbourhood wealth)", flush=True)
+        return T
+
+    def local_spread(self, T):
+        """Local inequality (see LOCAL): how unequal each province's towns are (district GDP: the spread of log GDP per
+        person, by population), as a z-score against the country's other provinces; and how unequal each town's own
+        neighbourhoods are (the spread of Meta's wealth index within about 5 km), kept on the town."""
+        sp, natw = {}, {}
+        for c, towns in T.items():
+            by = {}
+            for t in towns:
+                if t["gdl"] and t["gdp"]:
+                    by.setdefault(t["gdl"], []).append((math.log(t["gdp"]), t["pop"]))
+            for g, v in by.items():
+                if len(v) >= 3:
+                    w = sum(b for _, b in v); m = sum(a * b for a, b in v) / w
+                    sp[g] = ((sum(b * (a - m) ** 2 for a, b in v) / w) ** 0.5, w, c)
+        for g, (x, w, c) in sp.items():
+            a = natw.setdefault(c, [0.0, 0.0]); a[0] += x * w; a[1] += w
+        diffs = {g: x - natw[c][0] / natw[c][1] for g, (x, w, c) in sp.items()}
+        sd = (sum(d * d for d in diffs.values()) / max(1, len(diffs))) ** 0.5 or 1.0
+        self.spread_z = {g: max(-2.0, min(2.0, d / sd)) for g, d in diffs.items()}
+        # neighbourhoods: the wealth index's spread around each town (0.05° cells, the 3 x 3 around it)
+        self._rwi_sd_sd = None
+        try:
+            import numpy as np
+            d = np.load(os.path.join(HERE, "world", "local_cache", "rwi_cells.npz"))
+            la, lo, v = d["lat"].astype(np.float64), d["lon"].astype(np.float64), d["rwi"].astype(np.float64)
+            S = 20
+            key = (np.floor(la * S).astype(np.int64) + 90 * S) * (360 * S) + (np.floor(lo * S).astype(np.int64) + 180 * S)
+            o = np.argsort(key); key, v = key[o], v[o]
+            uk, st = np.unique(key, return_index=True)
+            s1 = np.add.reduceat(v, st); s2 = np.add.reduceat(v * v, st); n = np.diff(np.append(st, len(v)))
+            cell = dict(zip(uk.tolist(), zip(s1.tolist(), s2.tolist(), n.tolist())))
+            vals = []
+            for towns in T.values():
+                for t in towns:
+                    if t["rwi"] is None:
+                        continue
+                    r0, c0 = int(math.floor(t["lat"] * S)) + 90 * S, int(math.floor(t["lon"] * S)) + 180 * S
+                    a = b = k = 0.0
+                    for dr in (-1, 0, 1):
+                        for dc in (-1, 0, 1):
+                            h = cell.get((r0 + dr) * (360 * S) + (c0 + dc))
+                            if h:
+                                a += h[0]; b += h[1]; k += h[2]
+                    if k >= 4:
+                        t["rwi_sd"] = max(0.0, b / k - (a / k) ** 2) ** 0.5
+                        vals.append(t["rwi_sd"])
+            if vals:
+                m = sum(vals) / len(vals)
+                self._rwi_sd_sd = (sum((x - m) ** 2 for x in vals) / len(vals)) ** 0.5 or None
+            print(f"Local inequality: {len(self.spread_z)} provinces from their towns, {len(vals)} towns from their neighbourhoods", flush=True)
+        except Exception as e:
+            print(f"Local inequality: provinces only ({e})", flush=True)
+
+    def town_groups(self, c, total, min_agents):
+        """A country's simulated people at one level, shared over its towns by population (towns of the same region
+        next to each other in a space-filling order, grouped until min_agents) and the countryside.
+        Returns [(None, agents, dict(gdl=[...], towns=[...], rural=bool))]."""
+        n = self.w["nations"][c] if hasattr(self, "w") else None
+        Ts = self.towns[c]
+        tp = sum(t["pop"] for t in Ts)
+        npop = max(tp, (n or {}).get("pop") or tp)
+        share = min(0.92, tp / npop)
+        def morton(t):
+            x, y = int((t["lon"] + 180) * 20), int((t["lat"] + 90) * 20)
+            k = 0
+            for b in range(14):
+                k |= ((x >> b) & 1) << (2 * b) | ((y >> b) & 1) << (2 * b + 1)
+            return k
+        out, cur, acc, prev = [], [], 0.0, None
+        for t in sorted(Ts, key=lambda t: (t["gdl"] or "", morton(t))):
+            if cur and t["gdl"] != prev and acc >= min_agents / 2:
+                out.append((cur, acc)); cur, acc = [], 0.0
+            cur.append(t); acc += total * share * t["pop"] / tp; prev = t["gdl"]
+            if acc >= min_agents:
+                out.append((cur, acc)); cur, acc = [], 0.0
+        if cur:
+            if out and acc < min_agents / 2:
+                out[-1] = (out[-1][0] + cur, out[-1][1] + acc)
+            else:
+                out.append((cur, acc))
+        groups = [(None, max(50, int(round(a))), dict(gdl=sorted({t["gdl"] for t in ts if t["gdl"]}), towns=[t["i"] for t in ts], rural=False))
+                  for ts, a in out]
+        rural = total * (1 - share)
+        if rural >= 50:
+            groups.append((None, int(round(rural)), dict(gdl=[], towns=[], rural=True)))
+        return groups
+
+    def town_feat(self, k, code):
+        """A group of towns' conditions (see Towns above)."""
+        c = code.split("#")[0]
+        x = (self.w.get("town_regions") or {}).get(str(k), {}).get(code) or {}
+        gdl = (self.w.get("gdl_regions") or {}).get(str(k), {}).get(code) or []
+        base = self.gdl_feat(c, gdl) if gdl and c in (self.regions or {}) else dict(self.w["nations"][c]["feat"])
+        clip = lambda v, lo, hi: max(lo, min(hi, v))
+        if x.get("rural"):
+            return dict(base, dens=round(clip(base["dens"] - 0.3, -1.0, 1.0), 4))
+        by = {t["i"]: t for t in self.towns.get(c, [])}
+        ts = [by[i] for i in x.get("towns", []) if i in by]
+        if not ts:
+            return base
+        # the towns this group is compared with: the same region's (or the whole country's, where regions aren't known)
+        peers = [t for t in self.towns[c] if (t["gdl"] in gdl)] if gdl else self.towns[c]
+        def gmean(rows, f):
+            v = [(math.log(r[f]), r["pop"]) for r in rows if r.get(f)]
+            return math.exp(sum(a * w for a, w in v) / sum(w for _, w in v)) if v else None
+        def mean(rows, f):
+            v = [(r[f], r["pop"]) for r in rows if r.get(f) is not None]
+            return sum(a * w for a, w in v) / sum(w for _, w in v) if v else None
+        pov = base["pov"]
+        g, gp = gmean(ts, "gdp"), gmean(peers, "gdp")
+        if g and gp:
+            pov += (math.log(gp) - math.log(g)) / 2.0           # the same rule as a region against its country
+        r, rp = mean(ts, "rwi"), mean(peers, "rwi")
+        if r is not None and rp is not None:
+            pov -= 0.15 * (r - rp)                              # richer neighbourhoods than the region's other towns
+        size = sum(t["pop"] for t in ts) / len(ts)
+        dens = base["dens"] + 0.12 * math.log10(max(5000, size) / 1e5)
+        ineq = base["ineq"]
+        s, sp = mean(ts, "rwi_sd"), mean(peers, "rwi_sd")
+        if s is not None and sp is not None and self._rwi_sd_sd:        # neighbourhoods more unequal than the region's other towns'
+            ineq += LOCAL["spread"] * clip((s - sp) / self._rwi_sd_sd, -2.0, 2.0)
+        return dict(base, pov=round(clip(pov, -1.0, 1.0), 4), dens=round(clip(dens, -1.0, 1.0), 4), ineq=round(clip(ineq, -1.0, 2.0), 4))
+
+    def town_public(self):
+        """Each town's simulated happiness, from the finest level that ran it (the globe colours towns by it)."""
+        with self.lock:
+            f = self.scale_now()
+            pts = []
+            for c, res in (self.w.get("region_results") or {}).items():
+                for r in res["regions"].values():
+                    if not r.get("towns"):
+                        continue
+                    h = round(r["happy"], 2) if SHOW_RAW else round(max(0.0, min(10.0, f["a"] + f["b"] * r["happy"])), 2)
+                    for i in r["towns"]:
+                        p = self.town_pts.get(i)
+                        if p:
+                            pts.append([round(p[0], 3), round(p[1], 3), h])
+            return dict(date=self.date(), pts=pts,
+                        source="Simulated, town by town; starting conditions from district GDP (Kummu et al. 2025), Meta's Relative Wealth Index and the Global Data Lab")
+
     def load_counties(self):
         """US county figures (world/us_counties_cdc.json); fetched once if missing (needs internet)."""
         path = os.path.join(HERE, "world", "us_counties_cdc.json")
@@ -367,7 +820,33 @@ class World:
         g = [rs[k] for k in codes if k in rs]
         w = sum(r["pop"] for r in g) or 1
         gni = math.exp(sum(math.log(r["gni"]) * r["pop"] for r in g) / w)
-        return dict(base, pov=round(max(-1.0, min(1.0, base["pov"] + (math.log(nat_gni) - math.log(gni)) / 2.0)), 4))
+        pov = base["pov"] + (math.log(nat_gni) - math.log(gni)) / 2.0
+        sch = [(r["school"], r["pop"]) for r in rs.values() if r.get("school")]
+        sg = [(r["school"], r["pop"]) for r in g if r.get("school")]
+        if sch and sg:                                 # schooling against the country's (see LOCAL)
+            nat_s = sum(a * b for a, b in sch) / sum(b for _, b in sch)
+            reg_s = sum(a * b for a, b in sg) / sum(b for _, b in sg)
+            pov -= DRIVERS["edu"] * max(-2.0, min(2.0, (reg_s - nat_s) / LOCAL["edu_sd"]))
+        ineq = base["ineq"]
+        zs = [self.spread_z.get(k) for k in codes if self.spread_z.get(k) is not None] if getattr(self, "spread_z", None) else []
+        if zs:                                         # its towns more (or less) unequal than the country's other regions'
+            ineq += LOCAL["spread"] * sum(zs) / len(zs)
+        return dict(base, pov=round(max(-1.0, min(1.0, pov)), 4), ineq=round(max(-1.0, min(2.0, ineq)), 4))
+
+    def reach(self, n):
+        """The share of a country's people living with its conflict (see CONFLICT_REACH); 1 if that's switched off."""
+        if not CONFLICT_REACH or not n.get("conflict"):
+            return 1.0
+        return min(1.0, CONFLICT_REACH[n.get("conflict_level", 1)] / max(1.0, n["pop"]))
+
+    def health_gain(self, n):
+        """Stress eased by the years of healthy life gained since the world began (see HEALTH_GAIN)."""
+        if not HEALTH_GAIN:
+            return 0.0
+        yrs = max(0.0, (self.w["epoch"] - self.w.get("warmup", 0)) / 12)
+        z = (getattr(self, "hv_le", None) or {}).get(n["code"], 0.0)      # + means shorter lives than the world's
+        rate = HEALTH_GAIN["low"] if z > 0.5 else HEALTH_GAIN["high"] if z < -0.5 else HEALTH_GAIN["mid"]
+        return round(HAPPY_PUSH.get("life_expectancy", 0.0) * min(HEALTH_GAIN_CAP, rate * yrs) / LE_SD, 4)
 
     def gdl_stress(self, c, codes):
         """Extra day-to-day stress for a group of regions where people live shorter lives than the country average."""
@@ -381,6 +860,28 @@ class World:
             return 0.0
         le = sum(r["lifexp"] * r["pop"] for r in g) / sum(r["pop"] for r in g)
         return round(HAPPY_PUSH.get("life_expectancy", 0.0) * max(-2.5, min(2.5, (nat - le) / LE_SD)), 4)
+
+    def county_edu_shift(self, fips_list, base):
+        """Degrees and income inequality of a group of counties against the US average (see LOCAL)."""
+        E = getattr(self, "county_edu", None) or {}
+        if not E:
+            return {}
+        C = self.counties
+        if not hasattr(self, "_edu_avg"):
+            avg = lambda k: (sum(E[f][k] * C[f]["pop"] for f in E if f in C and k in E[f]) / max(1, sum(C[f]["pop"] for f in E if f in C and k in E[f])))
+            self._edu_avg = dict(bach=avg("bach"), gini=avg("gini"), nohs=avg("nohs"))
+        A = self._edu_avg
+        out = {}
+        # education: a degree share (more is better) or the share without a high school diploma (more is worse)
+        for k, feat, sd, sign, wgt in (("bach", "pov", LOCAL["bach_sd"], -1, DRIVERS["edu"]), ("nohs", "pov", LOCAL["nohs_sd"], 1, DRIVERS["edu"]),
+                                       ("gini", "ineq", LOCAL["gini_sd"], 1, 0.5)):
+            if feat in out and k == "nohs":
+                continue
+            v = [(E[f][k], C[f]["pop"]) for f in fips_list if f in E and f in C and k in E[f]]
+            if v:
+                x = sum(a * b for a, b in v) / max(1, sum(b for _, b in v))
+                out[feat] = round(max(-1.0, min(2.0, base[feat] + sign * wgt * max(-2.0, min(2.0, (x - A[k]) / sd)))), 4)
+        return out
 
     def county_feat(self, fips_list):
         """A group of counties' conditions: the US's own, moved by how far the group is from the US average."""
@@ -402,14 +903,21 @@ class World:
         urbs = [(self._urb(c), c["pop"]) for c in cs if self._urb(c) is not None]
         urban = sum(u * p for u, p in urbs) / sum(p for _, p in urbs) if urbs else A["urban"]
         clip = lambda v, lo, hi: max(lo, min(hi, v))
-        return dict(base,
+        f = dict(base,
                     pov=round(clip(base["pov"] + 0.4 * math.log(max(1.0, g("pov150")) / max(1.0, A["pov150"])), -1.0, 1.0), 4),
                     unemp=round(clip(base["unemp"] + (g("unemp") - A["unemp"]) / 8.0, -1.0, 1.5), 4),
                     dens=round(clip(base["dens"] + (urban - A["urban"]) / 35.0, -1.0, 1.0), 4),
                     young=round(clip(base["young"] - (g("age65") - A["age65"]) / 8.0, -1.0, 1.0), 4),
                     net=round(clip(base["net"] - (g("broad") - A["broad"]) / 35.0, -1.0, 1.0), 4))
+        f.update(self.county_edu_shift(fips_list, f))         # degrees and inequality, county by county (see LOCAL)
+        return f
 
     def region_feat(self, k, code):
+        if code in (self.w.get("town_regions") or {}).get(str(k), {}):
+            cache = self.__dict__.setdefault("_rfeat", {})
+            if (k, code) not in cache:
+                cache[(k, code)] = self.town_feat(k, code)
+            return cache[(k, code)]
         fs = (self.w.get("county_regions") or {}).get(str(k), {}).get(code)
         if fs is None:
             gc = (self.w.get("gdl_regions") or {}).get(str(k), {}).get(code)
@@ -432,7 +940,7 @@ class World:
             cache = self.__dict__.setdefault("_rstress", {})
             if (k, code) not in cache:
                 cache[(k, code)] = self.gdl_stress(c, gc)
-            p = dict(p, stress=round(max(-9.5, min(9.5, p["stress"] + cache[(k, code)])), 4))
+            p = dict(p, stress=round(max(-9.5, min(9.5, p["stress"] + TRAJECTORY * cache[(k, code)])), 4))
         return p
 
     def set_conflict_levels(self):
@@ -557,13 +1065,20 @@ class World:
         layers = []
         w["county_regions"] = {}
         w["gdl_regions"] = {}
+        w["town_regions"] = {}
         for k, L in enumerate(LAYERS):
             if k == 0:
                 continue
             pieces, cur, size = [], [], 0
             for c in codes:
                 total = int(min(N[c]["agents"] * L["mult"], max(N[c]["agents"], N[c]["pop"] / 10)))
-                if c == COUNTY_NATION and getattr(self, "counties", None):
+                if k == len(LAYERS) - 1 and c in (getattr(self, "towns", None) or {}) and total >= 200:
+                    groups = self.town_groups(c, total, max(100, L["piece"] // 250))
+                    groups = self.cap_groups(c, groups, min(REGION_CAP, L["piece"]))
+                    w["gdl_regions"].setdefault(str(k), {}).update({code: x["gdl"] for code, _, x in groups})
+                    w.setdefault("town_regions", {})[str(k)] = dict(w.get("town_regions", {}).get(str(k), {}), **{code: x for code, _, x in groups})
+                    regions = [(code, a) for code, a, _ in groups]
+                elif c == COUNTY_NATION and getattr(self, "counties", None):
                     groups = self.county_groups(total, max(400, L["piece"] // 250))     # at most ~250 regions in a piece
                     groups = self.cap_groups(c, groups, min(REGION_CAP, L["piece"]))
                     w["county_regions"][str(k)] = {code: fs for code, _, fs in groups}
@@ -599,6 +1114,10 @@ class World:
                     got.setdefault(c, {}).update(v)
             except (OSError, ValueError):
                 pass
+        try:
+            typical = json.load(open(os.path.join(HERE, "world", "inflation.json"), encoding="utf-8"))["countries"]
+        except (OSError, ValueError, KeyError):
+            typical = {}
         for c, n in self.w["nations"].items():
             t = got.get(c, {})
             lp = math.log10(max(1e4, n["pop"]) / 1e5)
@@ -609,8 +1128,12 @@ class World:
             rich = (n["stats"].get("gdp") or 3000) > 25000
             # where prices settle when nothing's going on: about 2% in rich democracies, more elsewhere
             anchor = 2.2 if rich and n["gov"] == "dem" else 3.5 if rich else 5.0 if n["gov"] in ("dem", "hyb") else 7.0
+            if INFL_REAL_ANCHOR and c in typical:
+                anchor = round(max(1.0, min(15.0, typical[c])), 2)
             usual_g = 2.0 if rich else 4.0
             e = n.get("econ")
+            if e and INFL_REAL_ANCHOR and c in typical and not e.get("anchor_set"):
+                e["anchor"] = anchor; e["anchor_set"] = True   # once: the real starting point, then the world's own
             g_real = t.get("growth")
             if e and not e.get("usual_real") and g_real is not None:
                 # the pace a country settles back to: its own latest real growth (World Bank), blended with the old
@@ -622,7 +1145,23 @@ class World:
                 n["econ"] = dict(infl=round(max(-2.0, min(60.0, infl if infl is not None else anchor)), 2),
                                  growth=round(max(-15.0, min(15.0, g if g is not None else usual_g)), 2),
                                  anchor=anchor, usual=round(max(-1.0, min(8.0, 0.6 * g + 0.4 * usual_g)), 2) if g is not None else usual_g,
-                                 usual_real=g is not None, rate=round(anchor + 0.5, 2), stag=False, real=infl is not None)
+                                 usual_real=g is not None, rate=round(anchor + 0.5, 2), stag=False, real=infl is not None,
+                                 anchor_set=bool(INFL_REAL_ANCHOR and c in typical))
+        try:
+            debt = json.load(open(os.path.join(HERE, "world", "debt.json"), encoding="utf-8"))["countries"]
+        except (OSError, ValueError, KeyError):
+            debt = {}
+            print("world/debt.json is missing: debts are estimated (run update_debt.bat)")
+        for c, n in self.w["nations"].items():
+            d, f = dict(debt.get(c, {})), n.get("fiscal")
+            if not 0 <= d.get("debt", 0) <= 250:
+                d.pop("debt")                                   # a data error or a collapse: estimate instead
+            if f and (f.get("real") or not d):
+                continue
+            rich = (n["stats"].get("gdp") or 3000) > 25000
+            bal = d.get("balance", -3.0)
+            n["fiscal"] = dict(debt=float(d.get("debt", 75.0 if rich else 50.0)), bal=bal, sb=bal, usual=bal, unf=0.0,
+                               rev=float(d.get("revenue", 38.0 if rich else 20.0)), rate0=n["econ"]["rate"], real="debt" in d)
 
     def load_theta(self):
         """Use the California calibration's weights where the names match; defaults for the rest."""
@@ -681,21 +1220,35 @@ class World:
         richer countries, nearby ones, and the places migrants already go."""
         real_in = sum(max(0.0, n.get("netmig_real") or 0.0) for n in live)
         month_total = (real_in or 0.0007 * sum(n["pop"] for n in live)) / 12
-        push = lambda c: math.exp(max(-3.0, min(3.0, sum(b * self.mig_vars.get(k, {}).get(c, 0.0) for k, b in MIG_PUSH.items()))))
+        push = lambda c: math.exp(max(-3.0, min(3.0, TRAJECTORY * sum(b * self.mig_vars.get(k, {}).get(c, 0.0) for k, b in MIG_PUSH.items()))))
         want = {n["code"]: n["pop"] * n["last"]["leave"] / 1000 / 12 * push(n["code"]) for n in live if n["last"] and not (n["conflict"] and n.get("conflict_level", 1) == 2)}
-        k = month_total / (sum(want.values()) or 1)
+        if OWN_WORLD:
+            # the real world's total only sets the scale, once; after that, more people wanting to leave means more go
+            if not self.w.get("mig_k"):
+                self.w["mig_k"] = month_total / (sum(want.values()) or 1)
+            k = self.w["mig_k"]
+        else:
+            k = month_total / (sum(want.values()) or 1)
 
         def pull(d):
             if (d["conflict"] and d.get("conflict_level", 1) == 2) or not d["last"]:
                 return 0.0
-            m = max(0.0, d.get("netmig_real") or 0.0) / 1000 + 0.02 * d["pop"] / 1e6 * (d["stats"].get("gdp") or 3000) / 10000
-            return m * (0.3 if d.get("sanctions", 0) > 0 else 1.0)
+            if OWN_WORLD:
+                # where people head: the diaspora already there (seeded once from the real figures, then built by the
+                # world's own arrivals), and how rich, happy and peaceful the place is in the simulation now
+                if d.get("diaspora") is None:
+                    d["diaspora"] = max(0.0, d.get("netmig_real") or 0.0)
+                gdp = (d.get("life") or {}).get("gdp") or d["stats"].get("gdp") or 3000
+                m = d["diaspora"] / 1000 + 0.02 * d["pop"] / 1e6 * gdp / 10000 * math.exp(0.5 * (self.happiness(d) - 5.5))
+            else:
+                m = max(0.0, d.get("netmig_real") or 0.0) / 1000 + 0.02 * d["pop"] / 1e6 * (d["stats"].get("gdp") or 3000) / 10000
+            return m * (0.3 if d.get("sanctions", 0) > 0 else 1.0) * d.get("law_migrants", 1.0)
         P = {d["code"]: pull(d) for d in live}
         for n in live:
             n["migrants_in"] = 0.0
             n.setdefault("mig_year", 0.0)
         for o in live:
-            out = min(want.get(o["code"], 0.0) * k, o["pop"] * 0.002)
+            out = min(want.get(o["code"], 0.0) * k, o["pop"] * 0.002) * TRAJECTORY
             if out <= 0:
                 continue
             nb = set(o["borders"])
@@ -708,6 +1261,13 @@ class World:
             for d, w in ws:
                 x = out * w / tot
                 d["pop"] += x; d["mig_year"] += x; d["migrants_in"] += x / max(1.0, d["pop"])
+                d["arrived"] = d.get("arrived", 0.0) + x / max(1.0, d["pop"])
+                if OWN_WORLD and d.get("diaspora") is not None:
+                    d["diaspora"] += x * 12 / 240               # arrivals build the community that draws the next ones (steady state: a year's arrivals)
+        if OWN_WORLD:
+            for d in live:
+                if d.get("diaspora"):
+                    d["diaspora"] *= 1 - 1 / 240             # and it slowly settles in (a memory of about 20 years)
 
     def fit_migration(self):
         """Once a simulated year: how the world's net migration by country compares with the real figures.
@@ -730,17 +1290,601 @@ class World:
         rho = 1 - 6 * sum((ra[i] - rb[i]) ** 2 for i in range(nn)) / (nn * (nn * nn - 1))
         self.w["mig_fit"] = dict(r=round(sxy / math.sqrt(sxx * syy), 3) if sxx > 0 and syy > 0 else None, rank=round(rho, 3), n=nn)
 
+    def good_news(self, rnd, live, dz, say):
+        """Things going right: reforms, clean-ups, booms, debt relief, sanctions lifted, rivals making up (see GOOD_PER_YEAR)."""
+        def draw(kind, weight, eligible):
+            cand = [(n, weight(n)) for n in live if eligible(n)]
+            tot = sum(w for _, w in cand) or 1
+            return [n for n, w in cand if rnd.random() < monthly(GOOD_PER_YEAR[kind] * w / tot)]
+        def mark(n, kind):
+            n.setdefault("good", {})[kind] = GOOD_EFFECT[kind][0]
+        calm = lambda n: not n["conflict"] and not n["coup_recent"]
+        fresh = lambda kind: (lambda n: calm(n) and not (n.get("good") or {}).get(kind))
+        free = {"dem": 1.5, "hyb": 0.8, "aut": 0.35, "mil": 0.2}
+        # social reforms: likelier in freer countries, and after people have protested for them
+        room = lambda n, cost=0.5: (n.get("fiscal") or {}).get("bal", -3) - cost >= -FISCAL["max_deficit"] and \
+            (n.get("fiscal") or {}).get("debt", 50) <= debt_limit(n)
+        # social reforms: likelier in freer countries, after people have protested for them, and when there's money
+        for n in draw("reform", lambda n: free[n["gov"]] * (2.0 if n["protests"] else 1.0) * (0.5 + n["stab"]) * (1.0 if room(n) else 0.6),
+                      fresh("reform")):
+            mark(n, "reform"); n["stab"] += 0.02
+            what, cost = rnd.choice(REFORMS)
+            f = n.get("fiscal")
+            how = ""
+            if f and cost > 0:
+                if room(n, cost):
+                    f["rev"] = round(f["rev"] + cost, 2)          # paid for: taxes rise to cover it
+                    how = "; it's paid for in the budget"
+                else:
+                    f["unf"] = round(f["unf"] + cost, 2)          # not paid for: borrowed, year after year
+                    how = (" with borrowed money, adding to a national debt of %d%% of GDP" % f["debt"] if f["debt"] >= 1
+                           else " with borrowed money; the government goes into debt")
+            say(n, "REFORM", f"{cap(the(n['name']))} {what}{how}.")
+        for n in draw("anticorruption", lambda n: (0.5 + n["stab"]) * (1.5 if n["turnover"] else 1.0), fresh("anticorruption")):
+            mark(n, "anticorruption"); n["stab"] += 0.04
+            if n.get("fiscal"):                          # less theft: more of the taxes reach the treasury
+                n["fiscal"]["rev"] = round(n["fiscal"]["rev"] + 0.5, 2); n["fiscal"]["usual"] = round(n["fiscal"]["usual"] + 0.5, 2)
+            say(n, "REFORM", f"A sweeping anti-corruption drive in {the(n['name'])} brings senior officials to court and opens up public contracts.")
+        for n in draw("boom", lambda n: (0.3 + n["stab"]) * (0.5 + (1 - n.get("rich", 0.5))), fresh("boom")):
+            mark(n, "boom")
+            ec = n.get("econ")
+            if ec:
+                ec["growth"] = round(min(15.0, ec["growth"] + rnd.uniform(1.0, 2.5)), 2)
+            say(n, "BOOM", f"{cap(the(n['name']))}'s economy booms: new factories and investment bring jobs, and wages rise.")
+        for n in draw("relief", lambda n: max(0.05, n["feat"]["pov"]), fresh("relief")):
+            mark(n, "relief")
+            if n.get("fiscal"):
+                n["fiscal"]["debt"] = round(n["fiscal"]["debt"] * 0.6, 1)
+            say(n, "RELIEF", f"Lenders forgive much of {the(n['name'])}'s foreign debt; the money goes to schools and clinics instead.")
+        for n in draw("lift", lambda n: n["stab"] + (1.0 if n["turnover"] else 0.0), lambda n: n.get("sanctions", 0) > 1 and calm(n)):
+            n["sanctions"] = 0; n["stab"] += 0.03
+            say(n, "LIFT", f"After talks, sanctions on {the(n['name'])} are lifted early; trade and investment begin to return.")
+        for n in draw("rapprochement", lambda n: 1.0, lambda n: n["standoff"] > 0):
+            n["standoff"] = 0; mark(n, "rapprochement")
+            say(n, "RAPPROCHEMENT", f"Leaders in {the(n['name'])} and its rival meet and agree to pull troops back from the border.")
+        for n in draw("health", lambda n: max(0.05, 0.3 + n["feat"]["pov"]), fresh("health")):
+            mark(n, "health")
+            say(n, "HEALTH", f"In {the(n['name'])}, {rnd.choice(HEALTH)}.")
+        for n in draw("tech", lambda n: max(0.05, 0.3 + n["feat"]["pov"]), fresh("tech")):
+            mark(n, "tech")
+            ec = n.get("econ")
+            if ec:
+                ec["usual"] = round(min(8.0, ec["usual"] + 0.2), 2)
+            say(n, "TECH", f"In {the(n['name'])}, {rnd.choice(TECH)}.")
+
+    # ------------------------------------------------------------------ technology (see TECH_RATE)
+    def un_need(self, n):
+        """How much a country needs outside help: war (by how much of the country it reaches), a nuclear strike on or by
+        it, refugees arriving, runaway prices, a collapse in happiness from where it started."""
+        need = 0.0
+        if n["conflict"]:
+            need += 2.0 * CONFLICT_WEIGHT[n.get("conflict_level", 1)] * (0.3 + 0.7 * self.reach(n))
+        for war in self.w.get("nuclear", []):
+            if n["code"] in war["sides"][0] + war["sides"][1] and self.w["epoch"] - war["epoch"] < 36:
+                need += 1.5
+            need += 3.0 * (war.get("displaced") or {}).get(n["code"], 0.0) / max(1.0, n["pop"]) * 100
+        need += min(1.5, n.get("refugees_in", 0.0) * 150)
+        need += min(1.0, max(0.0, (n.get("econ") or {}).get("infl", 0.0) - 20) / 60)
+        if n.get("damage", 0) > 0.02:
+            need += min(1.0, n["damage"] * 5)
+        if n.get("last") and n["stats"].get("happiness") is not None:
+            need += max(0.0, n["stats"]["happiness"] - n["last"]["happy"] - 0.5)
+        return need * (1.5 - min(1.0, n.get("rich", 0.5)))        # poorer countries have less to fall back on
+
+    def un_month(self, e, live, say):
+        """The United Nations (see UN). Its own random numbers, so the rest of the month is unchanged."""
+        rnd = random.Random(self.w["seed"] * 49979687 + e)
+        U = self.w.setdefault("un", dict(missions=[], appeals=0))
+        shielded = lambda n: n["code"] in UN_P5 or any(n["code"] in v for v in UN_SHIELD.values())
+        for n in live:
+            for k in ("un_aid", "un_pk"):
+                if n.get(k, 0) > 0:
+                    n[k] -= 1
+        # humanitarian appeals: the neediest first
+        need = sorted(((self.un_need(n), n) for n in live), key=lambda x: -x[0])
+        active = sum(1 for n in live if n.get("un_aid", 0) > 0)
+        told = 0                                                      # headlines for the three neediest new appeals a month
+        for v, n in need:
+            if v < UN["need"]:
+                break
+            if n.get("un_aid", 0) > 0:
+                if n["un_aid"] <= 1:
+                    n["un_aid"] = 12                                  # still in need: the appeal is renewed quietly
+                continue
+            if active >= UN["appeals"]:
+                break
+            n["un_aid"] = 12; active += 1
+            told += 1
+            if told > 3:
+                continue
+            what = ("for the families caught up in the fighting" if n["conflict"] else
+                    "for the refugees it is sheltering" if n.get("refugees_in", 0) > 0.002 else
+                    "as prices run out of control" if (n.get("econ") or {}).get("infl", 0) > 20 else "for the hardest-hit families")
+            say(n, "UN", f"The United Nations launches an emergency appeal for {the(n['name'])} {what}; food and medical teams arrive.")
+        # envoys to wars
+        for n in live:
+            if n["conflict"] and not n.get("mediation") and rnd.random() < monthly(UN["envoys_per_year"]):
+                n["mediation"] = 12
+                foes = [N_["name"] for c in n.get("conflict_with") or [] for N_ in [self.w["nations"].get(c)] if N_]
+                say(n, "UN", f"The UN Secretary-General names a special envoy for {the(n['name'])}"
+                             + (f" and {the(foes[0])}" if foes else "") + "; talks on a ceasefire begin.")
+        # peacekeeping: the Security Council
+        nmiss = sum(1 for n in live if n.get("un_pk", 0) > 0)
+        if nmiss < UN["missions"] and rnd.random() < monthly(UN["missions_per_year"]):
+            cands = [(self.un_need(n) + (1.0 if n["conflict"] else 0.5), n) for n in live if not n.get("un_pk")
+                     and (n["conflict"] or (n.get("peace_since") is not None and e - n["peace_since"] < 24))]
+            if cands:
+                tot = sum(w for w, _ in cands); x = rnd.random() * tot
+                for w, n in cands:
+                    x -= w
+                    if x <= 0:
+                        break
+                sides = [n] + [self.w["nations"][c] for c in (n.get("conflict_with") or []) if c in self.w["nations"]]
+                block = next((m for m in sides if shielded(m)), None)
+                if block:
+                    who = block["code"] if block["code"] in UN_P5 else next(p for p, v in UN_SHIELD.items() if block["code"] in v)
+                    say(n, "UN", f"A Security Council resolution to send peacekeepers to {the(n['name'])} fails: {the(self.w['nations'][who]['name'])} uses its veto.")
+                else:
+                    n["un_pk"] = rnd.randint(*UN["pk_months"])
+                    say(n, "UN", f"The UN Security Council votes to send peacekeepers to {the(n['name'])}"
+                                 + (" to hold the ceasefire." if not n["conflict"] else " to protect civilians and back the talks."))
+        # a nuclear strike this month: emergency sessions, envoys to both sides
+        for war in self.w.get("nuclear", []):
+            if e - war["epoch"] <= 1 and not war.get("un"):
+                war["un"] = True
+                a = self.w["nations"].get(war["sides"][0][0]); b = self.w["nations"].get(war["sides"][1][0])
+                if a and b:
+                    for m in (a, b):
+                        m["mediation"] = 12
+                    say(a, "UN", f"The UN Security Council and General Assembly meet in emergency session after the nuclear strike; "
+                                 f"envoys fly to {the(a['name'])} and {the(b['name'])} to press for a ceasefire.")
+
+    def laws_month(self, e, live, say):
+        """Immigration and asylum laws (see LAW_PER_YEAR). Its own random numbers, so the rest of the month is unchanged."""
+        rnd = random.Random(self.w["seed"] * 32452843 + e)
+        for n in live:
+            n["arrived"] = n.get("arrived", 0.0) * 0.92      # newcomers lately, as a share of the people (about a year's memory)
+        if not live:
+            return
+        stress = lambda n: (n.get("last") or {}).get("stress", 0.0)
+        ms = sum(stress(n) for n in live) / len(live)
+
+        def pick(weight):
+            ws = [(n, max(0.0, weight(n))) for n in live]
+            tot = sum(w for _, w in ws)
+            if tot <= 0:
+                return None
+            x = rnd.random() * tot
+            for n, w in ws:
+                x -= w
+                if x <= 0:
+                    return n
+            return ws[-1][0]
+        old = lambda n: float((self.raw_nations().get(n["code"]) or {}).get("old") or 8)
+        for which in ("migrants", "asylum"):
+            key = "law_" + which
+            for _ in range(this_month(rnd, LAW_PER_YEAR["tighten"])):
+                n = pick(lambda n: math.sqrt(n["pop"] / 1e6) * (0.2 + 200 * n.get("arrived", 0.0)) * math.exp(2 * (stress(n) - ms))
+                         * (0.0 if n.get(key, 1.0) <= LAW_RANGE[0] else 1.0))
+                if n:
+                    n[key] = round(max(LAW_RANGE[0], n.get(key, 1.0) * LAW_STEP), 3)
+                    say(n, "LAW", rnd.choice([f"{cap(the(n['name']))} tightens its immigration law: fewer work visas and stricter checks on new arrivals.",
+                                              f"{cap(the(n['name']))} passes a stricter immigration law after a year of rising arrivals."]
+                                             if which == "migrants" else
+                                             [f"{cap(the(n['name']))} tightens its asylum rules; fewer people fleeing war will be let in.",
+                                              f"{cap(the(n['name']))} passes a law to slow asylum claims at its borders."]))
+            for _ in range(this_month(rnd, LAW_PER_YEAR["loosen"])):
+                n = pick(lambda n: math.sqrt(n["pop"] / 1e6) * old(n) / 10 * math.exp(-2 * (stress(n) - ms))
+                         / (1 + 200 * n.get("arrived", 0.0)) * (0.0 if n.get(key, 1.0) >= LAW_RANGE[1] else 1.0))
+                if n:
+                    n[key] = round(min(LAW_RANGE[1], n.get(key, 1.0) / LAW_STEP), 3)
+                    say(n, "LAW", rnd.choice([f"{cap(the(n['name']))} opens more work visas to fill jobs as its workforce ages.",
+                                              f"{cap(the(n['name']))} eases its immigration law, making it simpler to come and work."]
+                                             if which == "migrants" else
+                                             [f"{cap(the(n['name']))} agrees to take in more people fleeing war.",
+                                              f"{cap(the(n['name']))} widens its asylum law and expands refugee resettlement."]))
+
+    def tech_month(self, e, live, say):
+        """Automation, social platforms and hacking: each country's technology moves on a little each month, and now and
+        then something happens. Its own random numbers, so the rest of the world's month is unchanged."""
+        rnd = random.Random(self.w["seed"] * 15485863 + e)
+        for n in live:
+            L = n.get("life") or {}
+            t = n.get("tech")
+            if t is None:                                # where it starts: from internet use and income
+                net = (L.get("net") or 50) / 100
+                gdp = L.get("gdp") or (n["stats"].get("gdp") or 5000)
+                t = n["tech"] = dict(level=round(min(0.6, 0.05 + 0.25 * net + 0.06 * math.log10(max(500, gdp) / 500)), 3),
+                                     social=round(min(0.95, SOCIAL_SHARE * net), 3), gap=0.0, hack=0, rumour=0)
+            ready = max(0.15, min(1.0, math.log10(max(1000, L.get("gdp") or 5000) / 1000) / 1.3))   # some industry to automate
+            step = TECH_RATE["automation"] * ready / 12 * (1 - t["level"])
+            if n["conflict"]:
+                step *= 0.3
+            if not TECH_ON["automation"]:
+                step = 0.0
+            t["level"] = round(min(0.98, t["level"] + step), 5)
+            # jobs: automation takes some (more where factory work is a big share), retraining brings people back
+            factory = 0.25 + 0.5 * min(1.0, (L.get("urban") or 50) / 100) * 0.5
+            lost = TRAJECTORY * AUTO_JOBS * step * factory
+            back = t["gap"] * AUTO_REHIRE if TECH_ON["automation"] else 0.0
+            t["gap"] = round(max(0.0, t["gap"] + lost - back), 4)
+            if L.get("unemp") is not None:
+                L["unemp"] = round(min(40.0, max(1.0, L["unemp"] + lost - back)), 3)
+            # social media follows internet use
+            t["social"] = round(min(0.95, t["social"] + (SOCIAL_SHARE * (L.get("net") or 50) / 100 - t["social"]) / 24), 4)
+            for k in ("hack", "rumour"):
+                if t.get(k, 0) > 0:
+                    t[k] -= 1
+        if not live:
+            return
+        conn = lambda n: (n.get("tech") or {}).get("social", 0.3) * (n["pop"] ** 0.4)
+        def times(per_year):                             # how many this month: a count, not a yes/no (rates above 1 a year)
+            k, x, lim = 0, rnd.random(), math.exp(-per_year / 12)
+            while x > lim:
+                k += 1; x *= rnd.random()
+            return k
+        def pick(weight):
+            tot = sum(weight(n) for n in live) or 1
+            r = rnd.random() * tot
+            for n in live:
+                r -= weight(n)
+                if r <= 0:
+                    return n
+            return live[-1]
+        for _ in range(times(TECH_PER_YEAR["hack"]) if TECH_ON["hack"] else 0):
+            n = pick(lambda n: conn(n) * (1.0 + n["tech"]["level"]))
+            what, text, months, stress, growth = rnd.choice(HACKS)
+            n["tech"].update(hack=months, hack_stress=stress)
+            ec = n.get("econ")
+            if ec and growth:
+                ec["growth"] = round(ec["growth"] - growth, 2)
+            if what == "election":
+                n["stab"] -= 0.03
+            say(n, "HACK", cap(text.format(the=the(n["name"]))) + ".")
+        for _ in range(times(TECH_PER_YEAR["platform"]) if TECH_ON["social"] else 0):
+            n = pick(lambda n: conn(n) * (1.5 - n["tech"]["social"]))
+            name = rnd.choice(PLATFORM_A)
+            n["tech"]["social"] = round(min(0.95, n["tech"]["social"] + 0.05), 4)
+            say(n, "SOCIAL", f"A new social app, {name}, takes off in {the(n['name'])}: millions sign up in weeks (an invented platform in the simulated world).")
+        for _ in range(times(TECH_PER_YEAR["rumour"]) if TECH_ON["social"] else 0):
+            n = pick(lambda n: conn(n) * (2.0 if n["protests"] or n["conflict"] else 1.0))
+            n["tech"]["rumour"] = 3
+            say(n, "SOCIAL", f"A wave of rumours and angry posts spreads across social media in {the(n['name'])}; fact-checkers can't keep up.")
+        for _ in range(times(TECH_PER_YEAR["automation_wave"]) if TECH_ON["automation"] else 0):
+            n = pick(lambda n: n["tech"]["level"] * (n["pop"] ** 0.5))
+            jolt = round(0.1 + rnd.random() * 0.2, 2)
+            n["tech"]["gap"] = round(n["tech"]["gap"] + jolt, 4)
+            L = n.get("life") or {}
+            if L.get("unemp") is not None:
+                L["unemp"] = round(min(40.0, L["unemp"] + jolt), 3)
+            ec = n.get("econ")
+            if ec:
+                ec["usual"] = round(min(8.0, ec["usual"] + 0.1), 2)
+            say(n, "AUTOMATION", f"In {the(n['name'])}, {rnd.choice(AUTO_WHAT)}; output rises, but thousands of workers need new jobs.")
+
+    # ------------------------------------------------------------------ war damage and rebuilding (see DAMAGE_M)
+    def war_damage(self, live, e, say):
+        N = self.w["nations"]
+        for n in live:
+            dmg = n.get("damage", 0.0)
+            if n["conflict"]:
+                lv = n.get("conflict_level", 1)
+                share = 1.0 if lv == 2 else self.reach(n)
+                n["damage"] = min(DAMAGE_MAX, dmg + DAMAGE_M[lv] * share * (1 - dmg / DAMAGE_MAX))
+                n["rebuild_rate"] = 0.0
+                continue
+            # refugees coming home: the most one to three years after the fighting stops, then a trickle
+            ab = n.get("abroad")
+            if ab and n.get("peace_since") is not None:
+                k = e - n["peace_since"]
+                r = RETURN_M[0] if k < 12 else RETURN_M[1] if k < 36 else RETURN_M[2]
+                back = 0.0
+                for c, v in list(ab.items()):
+                    m = N.get(c)
+                    go = min(v * r, m["pop"] * 0.02) if m else 0.0
+                    if m:
+                        m["pop"] -= go
+                    back += go
+                    ab[c] = v - go
+                    if ab[c] < 100:
+                        del ab[c]
+                n["pop"] += back
+                if k == 24 and back > 0:
+                    say(n, "PEACE", f"Refugees are returning to {the(n['name'])}: about {back * 12 / 1e3:,.0f} thousand a year are coming home as rebuilding goes on.")
+            if dmg <= 0.005:
+                if dmg > 0:
+                    n["damage"] = 0.0; n["rebuild_rate"] = 0.0
+                    if n.get("peace_since") is not None:
+                        say(n, "REBUILD", f"Rebuilding in {the(n['name'])} is largely complete, {max(1, (e - n['peace_since']) // 12)} years after the fighting stopped.")
+                continue
+            k = e - (n.get("peace_since") if n.get("peace_since") is not None else e)
+            rate = REBUILD_M * (2.0 if 36 <= k < 120 else 1.0) * (1.5 if n.get("aid", 0) > 0 else 1.0) * (0.5 + n["stab"])
+            n["rebuild_rate"] = rate
+            n["damage"] = dmg * (1 - rate)
+            if k == 1 and dmg > 0.05:
+                say(n, "REBUILD", f"Rebuilding begins in {the(n['name'])}: about {dmg * 100:.0f}% of homes, roads and power lines were destroyed or damaged in the fighting.")
+
+    # ------------------------------------------------------------------ nuclear war (see NUCLEAR_STATES)
+    def nuke_lat(self, c):
+        if not hasattr(self, "_latlng"):
+            try:
+                self._latlng = {x["iso3"]: x.get("latlng") or [0, 0] for x in json.load(open(os.path.join(HERE, "world", "base_nations.json"), encoding="utf-8"))["nations"]}
+            except (OSError, ValueError, KeyError):
+                self._latlng = {}
+        return (self._latlng.get(c) or [0, 0])[0]
+
+    def nuclear_month(self, live, e, say):
+        """This month's chance of nuclear use, and the months after one: direct deaths, then the cold, dark years and
+        their famine everywhere (see NUKE_RUNGS). Its own random numbers, so the rest of the world's month is unchanged."""
+        W, N = self.w, self.w["nations"]
+        rnd = random.Random(W["seed"] * 104729 + e)
+        L = {n["code"] for n in live}
+        # ---- the aftermath of earlier wars: famine month by month, and the sky clearing
+        for war in W.get("nuclear", []):
+            k = e - war["epoch"]
+            if not war.get("famine_left") or k <= 0 or k > war["months"]:
+                continue
+            m = war["months"]
+            f = k * math.exp(-3.0 * k / m)                      # rises over the first third, then eases
+            norm = sum(j * math.exp(-3.0 * j / m) for j in range(1, m + 1))
+            for c, tot in war["famine_left"].items():
+                if c in N:
+                    d = min(N[c]["pop"] * 0.05, tot * f / norm)
+                    N[c]["pop"] = max(1000.0, N[c]["pop"] - d)
+            if k == m:
+                say(None, "NUCLEAR", f"The skies have largely cleared, {m // 12} years after the nuclear war of {war['date']}; harvests are recovering.")
+        # ---- this month's risk
+        hazard = NUKE_PER_YEAR["background"]
+        pairs = []
+        for a, b in NUKE_RIVALS:
+            if a in L and b in L:
+                pairs.append((a, b, NUKE_PER_YEAR["background"] / len(NUKE_RIVALS)))
+        seen = set()
+        for n in live:
+            for o in n.get("conflict_with") or []:
+                key = tuple(sorted((n["code"], o)))
+                if key in seen or o not in L:
+                    continue
+                seen.add(key)
+                both = n["code"] in NUCLEAR_STATES and o in NUCLEAR_STATES
+                one = n["code"] in NUCLEAR_STATES or o in NUCLEAR_STATES
+                # a war with a NATO member is a war with NATO's nuclear powers
+                nato = (n["code"] == "RUS" and o in NATO) or (o == "RUS" and n["code"] in NATO)
+                if both or nato:
+                    pairs.append((key[0], key[1], NUKE_PER_YEAR["war_nuclear"]))
+                elif one:                                       # the side with the weapons is the one that could use them
+                    user, other = (n["code"], o) if n["code"] in NUCLEAR_STATES else (o, n["code"])
+                    pairs.append((user, other, NUKE_PER_YEAR["war"]))
+            if n["code"] in NUCLEAR_STATES and n.get("standoff", 0) > 0:
+                for b in n["borders"]:
+                    if b in NUCLEAR_STATES and b in L and N[b].get("standoff", 0) > 0 and n["code"] < b:
+                        pairs.append((n["code"], b, NUKE_PER_YEAR["standoff"]))
+        for a, b, py in pairs:
+            if rnd.random() >= monthly(py):
+                continue
+            self.nuclear_war(a, b, e, rnd, say)
+            break                                               # at most one a month
+
+    def nuclear_war(self, a, b, e, rnd, say):
+        W, N = self.w, self.w["nations"]
+        x = rnd.random()
+        rung = NUKE_RUNGS[-1]
+        acc = 0.0
+        for r in NUKE_RUNGS:
+            acc += r["p"]
+            if x < acc:
+                rung = r; break
+        us_ru = {a, b} == {"USA", "RUS"} or ("RUS" in (a, b) and (({a, b} - {"RUS"}) & NATO))
+        if b not in NUCLEAR_STATES and not us_ru:
+            rung = NUKE_RUNGS[0]                                # against a country without them: a tactical strike, no exchange
+        if rung["name"] == "full" and not us_ru:
+            rung = NUKE_RUNGS[2]                                # only the US and Russia hold enough for the largest war
+        # who's in it: the two sides, and with Russia against NATO, NATO's nuclear powers and NATO itself
+        side_a, side_b = {a}, {b}
+        if us_ru and rung["tg"] >= 47:
+            ru, west = ("RUS", ({a, b} - {"RUS"}))
+            side_a, side_b = {ru}, ({"USA", "GBR", "FRA"} | west) & set(N)
+        belligerents = [c for c in side_a | side_b if c in N]
+        targets, displaced = self.nuke_targets(rung, a, b, side_a, side_b, rnd)
+        direct = rung["direct"] if not isinstance(rung["direct"], tuple) else rnd.uniform(*rung["direct"])
+        if rung["name"] == "tactical":
+            hit = [b] if b in N else belligerents                   # one or a few weapons, on the other side's forces
+        else:
+            hit = belligerents
+        pops = sum(N[c]["pop"] for c in hit) or 1
+        for c in hit:
+            N[c]["pop"] = max(1000.0, N[c]["pop"] - min(N[c]["pop"] * 0.6, direct * N[c]["pop"] / pops))
+        for c in belligerents:
+            n = N[c]
+            if not n["conflict"]:
+                n.update(conflict_civil=False, conflict_groups=[], conflict_with=[])
+            n.update(conflict=True, conflict_since=n.get("conflict_since") or e, conflict_level=2); n["stab"] = max(0.0, n["stab"] - 0.3)
+            others = (side_b if c in side_a else side_a)
+            n["conflict_with"] = sorted(set(n.get("conflict_with") or []) | (others & set(N)))
+        war = dict(epoch=e, date=self.date(e), sides=[sorted(side_a), sorted(side_b)], rung=rung["name"], tg=rung["tg"],
+                   direct=round(direct), months=rung["months"], targets=targets,
+                   displaced={c: round(v) for c, v in displaced.items()})
+        if rung["famine"]:
+            ws = {}
+            for c, n in N.items():
+                if not n.get("last"):
+                    continue
+                lat = self.nuke_lat(c)
+                band = 1.3 if lat > 30 else 0.55 if lat < -20 else 1.0
+                ws[c] = n["pop"] * (1.0 + 0.8 * max(0.0, n["feat"].get("pov", 0.0))) * band
+            tot = sum(ws.values()) or 1
+            war["famine_left"] = {c: rung["famine"] * w / tot for c, w in ws.items()}
+        W.setdefault("nuclear", []).append(war)
+        def names(cs):
+            cs = [c for c in sorted(cs) if c in N]
+            if len(cs) <= 3:
+                ns = [the(N[c]["name"]) for c in cs]
+                return ns[0] if len(ns) == 1 else ", ".join(ns[:-1]) + " and " + ns[-1]
+            lead = "USA" if "USA" in cs else cs[0]
+            return f"{the(N[lead]['name'])} and its NATO allies" if lead == "USA" else f"{the(N[lead]['name'])} and its allies"
+        A, B = names(side_a), names(side_b)
+        if rung["name"] == "tactical":
+            say(N[a], "NUCLEAR", f"A nuclear weapon is used: {A} strikes {B}'s forces. About {direct / 1e3:,.0f} thousand people are killed; the world holds its breath.")
+        elif rung["name"] == "limited":
+            say(N[a], "NUCLEAR", f"Nuclear war between {A} and {B}: about 100 weapons fall on cities in a week. Some {direct / 1e6:,.0f} million die at once; smoke spreads around the world, and failing harvests will bring famine for two years.")
+        elif rung["name"] == "regional":
+            say(N[a], "NUCLEAR", f"Nuclear war between {A} and {B}: hundreds of weapons strike cities. About {direct / 1e6:,.0f} million die at once; smoke darkens the whole planet, and years of cold and famine follow everywhere.")
+        else:
+            say(N[a], "NUCLEAR", f"Full-scale nuclear war between {A} and {B}. Some {direct / 1e6:,.0f} million die in the first days; a nuclear winter settles over the world, and the famine that follows will last years.")
+
+    def nuke_town_list(self):
+        """Every town of 5,000+ with its country (world/local.json), biggest first, for picking targets."""
+        if not hasattr(self, "_nuke_towns"):
+            T = {}
+            try:
+                for t in json.load(open(os.path.join(HERE, "world", "local.json"), encoding="utf-8"))["towns"]:
+                    if t[4]:
+                        T.setdefault(t[4], []).append((t[1], t[2], t[3], t[0]))
+            except (OSError, ValueError, KeyError):
+                pass
+            self._nuke_towns = {c: sorted(v, key=lambda x: -x[2]) for c, v in T.items()}
+        return self._nuke_towns
+
+    @staticmethod
+    def km(a, b):
+        la1, lo1, la2, lo2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+        h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+        return 12742 * math.asin(min(1.0, math.sqrt(h)))
+
+    def capital_of(self, c):
+        """The country's capital among its towns (world/capitals.json, matched by name), or None."""
+        if not hasattr(self, "_capitals"):
+            try:
+                d = json.load(open(os.path.join(HERE, "world", "capitals.json"), encoding="utf-8"))
+                al = d.get("also", {})
+                self._capitals = {k: al.get(v, v) for k, v in d["capitals"].items()}
+            except (OSError, ValueError, KeyError):
+                self._capitals = {}
+        name = self._capitals.get(c)
+        if not name:
+            return None
+        import unicodedata
+        flat = lambda x: "".join(ch for ch in unicodedata.normalize("NFKD", x.lower()) if ch.isalnum())
+        want = flat(name)
+        for t in self.nuke_town_list().get(c, []):
+            if flat(t[3]) == want:
+                return t
+        return None
+
+    def nuke_targets(self, rung, a, b, side_a, side_b, rnd):
+        """Targets [[lat, lon, blast km, fallout km, town], ...] and, by country, how many people the fallout rings
+        drive from their homes (everyone living in a ring around a city that was hit, but not in the city itself)."""
+        T, N = self.nuke_town_list(), self.w["nations"]
+        out = []
+        if rung["name"] == "tactical":
+            src = self.nuke_lat(a), (self._latlng.get(a) or [0, 0])[1]
+            cand = T.get(b) or []
+            if cand:
+                t = min(cand, key=lambda t: self.km(src, t))
+                out.append([round(t[0], 3), round(t[1], 3), BLAST_KM["tactical"], FALLOUT_KM["tactical"], t[3]])
+        else:
+            hit = [c for c in (side_a | side_b) if c in N and T.get(c)]
+            share = {c: N[c]["pop"] ** 0.5 for c in hit}
+            tot = sum(share.values()) or 1
+            # strategic weight: the capital (government and command) most of all, then the biggest city (the economy's
+            # centre), then every other city by its size; each weapon's city is a weighted draw, so who is hit differs
+            # from one war to the next (Efraimidis-Spirakis: the k largest of u^(1/w))
+            for c in hit:
+                k = max(1, round(rung["targets"] * share[c] / tot))
+                cap = self.capital_of(c)
+                towns = T[c][:3000]
+                def weight(t, i):
+                    w = (max(1.0, t[2]) / 1e5) ** 1.5          # big cities far more than small towns
+                    if cap is not None and t is cap:
+                        w *= 25.0
+                    elif i == 0:
+                        w *= 5.0
+                    return w
+                order = sorted(((rnd.random() ** (1.0 / weight(t, i)), t) for i, t in enumerate(towns)), key=lambda x: -x[0])
+                for _, t in order:
+                    if k <= 0:
+                        break
+                    if any(self.km((o[0], o[1]), t) < FALLOUT_KM["city"] * 0.6 for o in out):
+                        continue                               # one weapon's ring already covers this town
+                    out.append([round(t[0], 3), round(t[1], 3), BLAST_KM["city"], FALLOUT_KM["city"], t[3]]); k -= 1
+        if not hasattr(self, "_nuke_grid"):                   # towns by 1° cell, for finding the ones near a target
+            G = {}
+            for c, towns in T.items():
+                for t in towns:
+                    G.setdefault((math.floor(t[0]), math.floor(t[1])), []).append((c, t))
+            self._nuke_grid = G
+        displaced, seen = {}, set()
+        for o in out:
+            span = int(math.ceil(o[3] / 111.0 / max(0.2, math.cos(math.radians(o[0])))))
+            for i in range(math.floor(o[0]) - 1, math.floor(o[0]) + 2):
+                for j in range(math.floor(o[1]) - span, math.floor(o[1]) + span + 1):
+                    for c, t in self._nuke_grid.get((i, ((j + 180) % 360) - 180), []):
+                        if id(t) in seen or c not in N:
+                            continue
+                        d = self.km((o[0], o[1]), t)
+                        if d <= o[2]:
+                            seen.add(id(t))                       # the destroyed city itself: counted in the deaths
+                        elif d <= o[3]:
+                            seen.add(id(t)); displaced[c] = displaced.get(c, 0.0) + t[2]
+        for c, v in displaced.items():
+            N[c]["pop"] = max(1000.0, N[c]["pop"])           # they're alive, just gone from their homes (see nuclear_stress)
+        return out, displaced
+
+    def nuclear_public(self):
+        """The circles on the globe: each target's destroyed city and its closed fallout ring, as they stand now."""
+        with self.lock:
+            e, zones = self.w["epoch"], []
+            for war in self.w.get("nuclear", []):
+                yrs = (e - war["epoch"]) / 12
+                if yrs < 0:
+                    continue
+                k = 1.0 if yrs <= ZONE_YEARS else max(0.0, 1.0 - (yrs - ZONE_YEARS) / 20.0)
+                for lat, lon, bk, fk, name in war.get("targets", []):
+                    zones.append([lat, lon, bk, round(bk + (fk - bk) * k, 1), name, war["date"], war["rung"]])
+            return dict(date=self.date(), zones=zones,
+                        source="Simulated. Rungs from Xia et al. 2022 (Nature Food); fallout rings a simple circle, closed for 10 years")
+
+    def nuclear_stress(self, n):
+        """The weight of a nuclear war on everyone: fear and grief at once, then the cold, hunger and loss of the famine years."""
+        s = 0.0
+        e = self.w["epoch"]
+        for war in self.w.get("nuclear", []):
+            k = e - war["epoch"]
+            if k < 0:
+                continue
+            fear = 0.15 * math.exp(-k / 6.0)                         # the world's shock, fading over months
+            gone = (war.get("displaced") or {}).get(n["code"], 0.0) / max(1.0, n["pop"])
+            fear += min(0.5, gone * 4.0) * math.exp(-k / 60.0)        # driven from home by the fallout, for years
+            inside = n["code"] in war["sides"][0] or n["code"] in war["sides"][1]
+            if inside:
+                fear += (0.6 if war["rung"] != "tactical" else 0.25) * math.exp(-k / 24.0)
+            if war.get("months"):
+                cold = math.sqrt(war["tg"] / 150.0) * max(0.0, 1.0 - k / (war["months"] * 1.5))
+                share = (war.get("famine_left") or {}).get(n["code"], 0.0) / max(1.0, n["pop"])
+                s += 0.5 * cold + min(0.6, share * 3.0) * max(0.0, 1.0 - k / war["months"])
+            s += fear
+        return min(1.5, s)
+
     def pressure(self, n):
-        p = dict(stress=getattr(self, "hard", {}).get(n["code"], 0.0), irr=0.0, leave=0.0, kind=0.0)
+        p = dict(stress=getattr(self, "hard", {}).get(n["code"], 0.0) - self.health_gain(n), irr=0.0, leave=0.0, kind=0.0)
+        ex = (getattr(self, "drivers", None) or {}).get("excl", {}).get(n["code"])
+        if ex is not None:                             # people shut out of political power (see DRIVERS)
+            p["stress"] += DRIVERS["excl"] * max(-1.0, min(3.0, ex))
+        if self.w.get("nuclear"):
+            ns = self.nuclear_stress(n)
+            p["stress"] += ns; p["leave"] += 1.5 * ns; p["irr"] += 0.4 * ns
         if n["protests"] > 0:
             p["stress"] += 0.05; p["irr"] += 0.6; p["kind"] += 0.05
         if n["crackdown"] > 0:
             p["stress"] += 0.1; p["irr"] += 0.3
         if n["conflict"]:
-            k = CONFLICT_WEIGHT[n.get("conflict_level", 1)]
+            lv = n.get("conflict_level", 1)
+            k = CONFLICT_WEIGHT[lv] * self.reach(n)
             p["stress"] += 0.35 * k; p["irr"] += 0.8 * k; p["leave"] += 2.0 * k; p["kind"] += 0.25 * k
         if n["coup_recent"] > 0:
             p["stress"] += 0.12; p["leave"] += 0.5
+        if n.get("damage", 0) > 0.005:                 # homes, roads and power still in ruins after the fighting
+            p["stress"] += 0.3 * n["damage"]; p["leave"] += 1.0 * n["damage"]
         if n["turnover"] > 0:
             p["stress"] -= 0.03
         if n["standoff"] > 0:
@@ -749,10 +1893,29 @@ class World:
             p["stress"] += min(0.08, n["refugees_in"] * 10)
         if n.get("migrants_in", 0) > 0.0005:            # many newcomers in one month strain housing and jobs a little
             p["stress"] += min(0.03, n["migrants_in"] * 20)
+        if n.get("austerity", 0) > 0:                  # spending cuts after a debt crisis: fewer services, lost jobs
+            p["stress"] += 0.04; p["leave"] += 0.15
+        for k, m in (n.get("good") or {}).items():    # good news eases things for a while
+            if m > 0:
+                p["stress"] -= GOOD_EFFECT[k][1]; p["leave"] -= GOOD_EFFECT[k][2]
+        if n.get("aid", 0) > 0:                        # international aid: food, shelter and money ease the hardship
+            p["stress"] -= AID_RELIEF["stress"]; p["leave"] -= AID_RELIEF["leave"]
+        if n.get("un_aid", 0) > 0:                     # a UN appeal, about half funded (see UN)
+            p["stress"] -= UN["funded"] * AID_RELIEF["stress"]; p["leave"] -= UN["funded"] * AID_RELIEF["leave"]
+            if n["refugees_in"] > 0.002:
+                p["stress"] -= 0.5 * min(0.08, n["refugees_in"] * 10)
+        if n.get("un_pk", 0) > 0:                      # peacekeepers: safer roads and markets
+            p["stress"] -= UN["pk_stress"]
         if n.get("sanctions", 0) > 0:                  # sanctions: shortages, lost jobs, people looking to leave
             p["stress"] += 0.05; p["leave"] += 0.3
         if n.get("tariff", 0) > 0:
             p["stress"] += 0.012
+        t = n.get("tech")
+        if t:                                           # technology (see TECH_RATE): social media, a recent hack
+            if TECH_ON["social"] and TECH_ON.get("social_effect", True):
+                p["irr"] += SOCIAL_IRR * t.get("social", 0.0) * (2.0 if t.get("rumour", 0) > 0 else 1.0)
+            if TECH_ON["hack"] and t.get("hack", 0) > 0:
+                p["stress"] += t.get("hack_stress", 0.04)
         ec = n.get("econ") or {}
         if ec.get("infl", 0) > 4:                       # rising prices: the cost of living squeezes everyone
             p["stress"] += min(0.12, (ec["infl"] - 4) / 100 * 1.2)
@@ -763,7 +1926,7 @@ class World:
         r = (n.get("mkt") or {}).get("r", 0.0)          # a falling market: savings and jobs on the line
         if r < -0.05:
             p["stress"] += min(0.06, -r * 0.3 * (0.3 + 0.7 * n.get("rich", 0.5)))
-        return {k: round(v, 4) for k, v in p.items()}
+        return {k: round(v * TRAJECTORY, 4) for k, v in p.items()}
 
     def job_for(self, worker_id, cap=None):
         """A world piece for this worker (no bigger than `cap` simulated people), or None.
@@ -797,7 +1960,7 @@ class World:
                     N = self.w["nations"]
                     sp = self.shard_state_path(i)
                     state = open(sp).read() if os.path.exists(sp) else None
-                    payload = dict(nations=[dict(code=c, agents=N[c]["agents"], feat=N[c]["feat"], pressure=self.pressure(N[c]))
+                    payload = dict(nations=[dict(code=c, agents=N[c]["agents"], feat=self.drive(c, N[c]["feat"]), pressure=self.pressure(N[c]))
                                             for c in self.w["shards"][i]],
                                    theta=self.theta, days=EPOCH_DAYS, seed=self.w["seed"] * 1_000_003 + self.w["epoch"] * 1009 + i,
                                    state=state)
@@ -837,7 +2000,7 @@ class World:
             mine = rec.get("holder") == worker_id and rec.get("epoch") == e - 1
             if not mine and rec.get("holder") and rec.get("epoch") == e - 1 and now - self.opened < HOLD_SECS:
                 continue                       # its holder may still come for it
-            rank = (mine, k, -p)
+            rank = (mine, k, random.Random(self.w["seed"] * 31 + e * 7 + k * 1009 + p).random())   # finest first, then at random
             if best is None or rank > best[0]:
                 best = (rank, k, p, mine)
         if not best:
@@ -845,7 +2008,7 @@ class World:
         _, k, p, mine = best
         self.djobs[(k, p)]["assigned"][worker_id] = now
         N = self.w["nations"]
-        nations = [dict(code=code, agents=a, feat=self.region_feat(k, code), pressure=self.region_pressure(k, code))
+        nations = [dict(code=code, agents=a, feat=self.drive(code.split("#")[0], self.region_feat(k, code)), pressure=self.region_pressure(k, code))
                    for code, a in self.piece_nations(k, p)]
         payload = dict(nations=nations, theta=self.theta, days=EPOCH_DAYS,
                        seed=self.w["seed"] * 1_000_003 + e * 1009 + 100_000 * k + p, state=None,
@@ -863,7 +2026,7 @@ class World:
             N = self.w["nations"]
             sp = self.shard_state_path(i)
             state = open(sp).read() if os.path.exists(sp) else None
-            payload = dict(nations=[dict(code=c, agents=N[c]["agents"], feat=N[c]["feat"], pressure=self.pressure(N[c]))
+            payload = dict(nations=[dict(code=c, agents=N[c]["agents"], feat=self.drive(c, N[c]["feat"]), pressure=self.pressure(N[c]))
                                     for c in self.w["shards"][i]],
                            theta=self.theta, days=EPOCH_DAYS, seed=self.w["seed"] * 1_000_003 + self.w["epoch"] * 1009 + i,
                            state=state)
@@ -893,13 +2056,14 @@ class World:
         for c, v in res.items():
             try:
                 ok = (0 <= v["happy"] <= 10 and 0 <= v["civ"] <= 1 and 0 <= v["stress"] <= 3.5 and 0 <= v["irr"] <= 4
-                      and 0 <= v["conn"] <= 1.01 and 0 <= v["leave"] < 1e5)
+                      and 0 <= v["conn"] <= 1.01 and 0 <= v["leave"] <= 366000)   # per 1,000 a year: at most everyone, every day (365,000)
             except (KeyError, TypeError):
                 ok = False
             if not ok:
                 return dict(error=f"result rejected: numbers for {c} out of range"), 400
         del j["assigned"][worker_id]
         j["result"] = res
+        j["by"] = worker_id
         key = f"{k}.{p}"
         rec = self.w["detail"].get(key) or {}
         resumed = bool((out or {}).get("resumed")) and rec.get("holder") == worker_id and rec.get("epoch") == e - 1
@@ -951,7 +2115,7 @@ class World:
             for c, v in res.items():
                 try:
                     ok = (0 <= v["happy"] <= 10 and 0 <= v["civ"] <= 1 and 0 <= v["stress"] <= 3.5 and 0 <= v["irr"] <= 4 and 0 <= v["conn"] <= 1.01
-                          and 0 <= v["leave"] < 1e5)
+                          and 0 <= v["leave"] <= 366000)   # per 1,000 a year: at most everyone, every day (365,000)
                 except (KeyError, TypeError):
                     ok = False
                 if not ok:
@@ -1018,12 +2182,14 @@ class World:
                 N[c]["last"] = v
                 N[c]["detail"] = 0
         self.apply_detail(N)
+        self.anchor_now(N)
         live = [n for n in N.values() if n["last"]]
         if e < W.get("warmup", 0):
             # warming up: the simulated people settle into their country's conditions; nothing happens in the world
             # (no conflicts, elections, markets or migration), and at the end the happiness scale is set once
             W["epoch"] = e + 1
             if W["epoch"] >= W["warmup"]:
+                self.set_anchors(N)
                 self.fit_happiness()
             self.save()
             self.open_epoch()
@@ -1059,6 +2225,8 @@ class World:
         for n in live:
             for k in ("protests", "crackdown", "coup_recent", "turnover", "standoff"):
                 n[k] = max(0, n[k] - 1)
+            if n.get("good"):
+                n["good"] = {k: m - 1 for k, m in n["good"].items() if m > 1}
             n["stab"] += 0.02 * (0.55 - n["stab"]) - 0.04 * max(0.0, own(n) if STAB_OWN else dz_world(n))
         # protest waves
         for n in draw("protest", lambda n: {"dem": 1.2, "hyb": 1.0, "aut": 0.5, "mil": 0.7}[n["gov"]]
@@ -1079,6 +2247,10 @@ class World:
             elif u < CRACK_ANY[n["gov"]]:
                 n["stab"] -= 0.02
                 say(n, "CRACKDOWN", f"Police in {the(n['name'])} break up the protests and make arrests.")
+            elif u < CRACK_ANY[n["gov"]] + CONCEDE[n["gov"]]:
+                n["protests"] = 1; n["stab"] += 0.04
+                n.setdefault("good", {})["concession"] = GOOD_EFFECT["concession"][0]
+                say(n, "CONCESSION", f"The government of {the(n['name'])} gives in to the protesters' main demands; crowds celebrate in the streets.")
         # coup attempts
         for n in draw("coup", lambda n: {"dem": 0.08, "hyb": 1.0, "aut": 0.7, "mil": 1.3}[n["gov"]]
                       * math.exp(1.2 * n["feat"]["pov"] + 2.0 * (0.5 - n["stab"]) + 0.8 * (n["protests"] > 0)
@@ -1096,29 +2268,72 @@ class World:
         # civil conflict
         for n in draw("conflict", lambda n: {"dem": 0.4, "hyb": 1.2, "aut": 0.8, "mil": 1.4}[n["gov"]]
                       * math.exp(1.3 * n["feat"]["pov"] + 1.5 * (0.5 - n["stab"]) + 0.6 * n["feat"]["ineq"]
-                                 + 0.7 * (n["coup_recent"] > 0) + 2.0 * dz(n) + 0.4 * math.log(max(1e5, n["pop"]) / 1e7)),
+                                 + 0.7 * (n["coup_recent"] > 0) + 2.0 * dz(n) + 0.4 * math.log(max(1e5, n["pop"]) / 1e7))
+                      * (1 + RELAPSE * math.exp(-(e - n["peace_since"]) / 60) if n.get("peace_since") is not None else 1)
+                      * (UN["pk_onset"] if n.get("un_pk", 0) > 0 else 1.0),
                       lambda n: not n["conflict"]):
             n.update(conflict=True, conflict_since=e, conflict_level=1, conflict_civil=True, conflict_with=[], conflict_groups=[]); n["stab"] -= 0.2
             say(n, "CONFLICT", f"Armed conflict breaks out in {the(n['name'])} between government forces and an insurgent coalition.")
+        self.war_damage(live, e, say)
         for n in live:
-            if n["conflict"] and n["conflict_since"] != e and rnd.random() < CONFLICT_END_M * (1.5 if n["stab"] > 0.4 else 1):
+            if n["conflict"] and n["conflict_since"] != e and rnd.random() < CONFLICT_END_M * (1.5 if n["stab"] > 0.4 else 1) * (MEDIATION if n.get("mediation", 0) > 0 else 1) * (UN["pk_end"] if n.get("un_pk", 0) > 0 else 1):
                 n["conflict"] = False
                 n.update(conflict_with=[], conflict_civil=False, conflict_groups=[])
                 yrs = max(1, (e - n['conflict_since']) // 12)
+                n["peace_since"] = e
                 say(n, "PEACE", f"A ceasefire holds in {the(n['name'])} after {yrs} year{'s' if yrs != 1 else ''} of fighting.")
+        # the spotlight: one per volunteer device this month, on a crisis picked at random (see SPOT)
+        devices = set()
+        for j in (getattr(self, "djobs", None) or {}).values():
+            if j.get("by"):
+                devices.add(j["by"])
+        for j in (getattr(self, "jobs", None) or {}).values():
+            for d in j.get("done") or []:
+                if isinstance(d, (list, tuple)) and d:
+                    devices.add(d[0])
+        crises = [n for n in live if n.get("last") and (n["last"].get("happy", 10.0) if SHOW_RAW else self.happiness(n)) <= SPOT["watch"]]   # the number the site shows
+        k = min(len(crises), SPOT["max"], max(1, len(devices)) * SPOT["per_device"])
+        lit = {n["code"] for n in rnd.sample(crises, k)} if k else set()
+        self.w["spotlights"] = dict(devices=len(devices), crises=len(crises), lit=sorted(lit))
+        for n in live:
+            n["spotlight"] = n["code"] in lit
+            n["attention"] = 1.0 if n["spotlight"] else 0.0
+            crisis = n in crises
+            if not crisis or n.get("aid", 0) > 0 or rnd.random() >= (SPOT["aid"] if n["spotlight"] else SPOT["base"]):
+                continue
+            n["aid"] = AID_MONTHS
+            if n["conflict"] and not n.get("mediation"):
+                n["mediation"] = AID_MONTHS
+                say(n, "MEDIATION", f"With the world watching, international mediators open talks in {the(n['name'])}, and donors send aid."
+                    if n["spotlight"] else f"Quietly, mediators open talks in {the(n['name'])}, and some aid arrives.")
+            else:
+                say(n, "AID", (f"With the world watching the crisis in {the(n['name'])}, international donors pledge emergency aid."
+                           if n["conflict"] or n["stab"] < 0.3 or dz(n) > 0.1 else
+                           f"With the world watching, international partners fund schools, clinics and jobs programs in {the(n['name'])}.")
+                    if n["spotlight"] else f"Some aid reaches {the(n['name'])}, though few abroad are paying attention.")
+        for n in live:
+            if n.get("aid", 0) > 0:
+                n["stab"] += AID_RELIEF["stab"]
+        self.un_month(e, live, say)
         # refugees: people leaving conflict zones go to neighbors
         for n in live:
             n["refugees_in"] = 0.0
             n.setdefault("mig_year", 0.0)
         for n in live:
             if n["conflict"]:
-                out = n["pop"] * min(n["last"]["leave"], REFUGEE_CAP[n.get("conflict_level", 1)]) / 1000 / 12
+                out = n["pop"] * min(n["last"]["leave"], REFUGEE_CAP[n.get("conflict_level", 1)]) / 1000 / 12 * TRAJECTORY
                 nb = [N[b] for b in n["borders"] if b in N]
                 if nb and out > 0:
                     n["pop"] -= out; n["mig_year"] = n.get("mig_year", 0.0) - out
+                    abroad = n.setdefault("abroad", {})                # who is sheltering this war's refugees, for when they go home
+                    # shared by each neighbor's asylum law (see LAW_PER_YEAR); everyone who flees finds somewhere
+                    tw = sum(m.get("law_asylum", 1.0) for m in nb)
                     for m in nb:
-                        m["pop"] += out / len(nb); m["refugees_in"] += out / len(nb) / max(1, m["pop"])
-                        m["mig_year"] = m.get("mig_year", 0.0) + out / len(nb)
+                        x = out * m.get("law_asylum", 1.0) / tw
+                        abroad[m["code"]] = abroad.get(m["code"], 0.0) + x
+                        m["pop"] += x; m["refugees_in"] += x / max(1, m["pop"])
+                        m["mig_year"] = m.get("mig_year", 0.0) + x
+                        m["arrived"] = m.get("arrived", 0.0) + x / max(1, m["pop"])
         self.migrate(live)
         # border standoffs and wars between neighbors
         pairs = []
@@ -1141,6 +2356,7 @@ class World:
                             x.update(conflict=True, conflict_since=e, conflict_level=2); x["stab"] -= 0.15
                             x["conflict_with"] = sorted(set(x.get("conflict_with") or []) | {y["code"]})
                         say(a, "WAR", f"Fighting breaks out between {the(a['name'])} and {the(b['name'])}.")
+        self.nuclear_month(live, e, say)
         # elections
         for n in live:
             if n["next_election"] is not None and e >= n["next_election"]:
@@ -1177,6 +2393,9 @@ class World:
             elif n["gov"] == "hyb" and n["stab"] > 0.7 and dz(n) < 0 and rnd.random() < 0.003:
                 n.update(gov="dem", parties=party_set(n["code"], n["region"], "dem", rnd)); n["ruling"] = rnd.choice(n["parties"])
                 say(n, "OPENING", f"Courts and press in {the(n['name'])} win new independence; observers call it a full democracy.")
+        self.good_news(rnd, live, dz, say)
+        self.laws_month(e, live, say)
+        self.tech_month(e, live, say)
         self.markets_tick(e, date, rnd, live, dz, say, events)
         self.grow()
         for n in live:
@@ -1205,6 +2424,29 @@ class World:
                 self._raw = {}
         return self._raw
 
+    def sim_year(self):
+        """The calendar year the world is in, or None while it warms up."""
+        if self.w["epoch"] < self.w.get("warmup", 0):
+            return None
+        e = self.w["epoch"] - self.w.get("warmup", 0)
+        if self.w.get("start"):
+            return self.w["start"][0] + (self.w["start"][1] - 1 + e) // 12
+        return 2026 + e // 12
+
+    def natural_rate(self, code, year):
+        """Births minus deaths, percent a year, for a country in a year (nearest year the data has)."""
+        if not hasattr(self, "_births"):
+            try:
+                self._births = json.load(open(os.path.join(HERE, "world", "births.json"), encoding="utf-8"))["rates"]
+            except (OSError, ValueError, KeyError):
+                self._births = {}
+                print("world/births.json is missing: populations only change by migration (run update_births.bat)")
+        ys = self._births.get(code)
+        if not ys:
+            return None
+        y = min(ys, key=lambda k: abs(int(k) - year))
+        return max(-2.0, min(4.0, float(ys[y])))
+
     def grow(self, months=1, usual=False):
         """Each month, every country's conditions move with its own simulated economy, so years of growth reach
         people's lives: income per person grows with the country's growth less its population growth (estimated from
@@ -1213,7 +2455,27 @@ class World:
         rises when growth falls below the country's usual pace (and falls when it's above). Inequality is held where
         it is. usual=True: grow at each country's usual pace (catching up a world from before this rule)."""
         raw = self.raw_nations()
+        year = self.sim_year()
         for c, n in self.w["nations"].items():
+            # births and deaths: each country's population grows (or shrinks) by its real natural rate for this
+            # year, the UN's projection once past today (world/births.json). Migration moves people on top of this.
+            # Only while the calendar runs: warm-up months and catching up an old world aren't time passing.
+            nat = None
+            if year and not usual:
+                if OWN_WORLD:
+                    # the starting year's real rate, then the world's own: it falls as the country's income rises
+                    if n.get("nat0") is None:
+                        n["nat0"] = self.natural_rate(c, year)
+                        n["gdp0"] = (n.get("life") or {}).get("gdp")
+                    if n.get("nat0") is not None:
+                        g0, g1 = n.get("gdp0"), (n.get("life") or {}).get("gdp")
+                        drop = TRAJECTORY * BIRTH_TRANSITION * math.log(g1 / g0) if g0 and g1 else 0.0
+                        nat = max(-2.0, min(4.0, n["nat0"] - max(0.0, drop)))
+                else:
+                    nat = self.natural_rate(c, year)
+            if nat is not None:
+                n["pop"] *= (1 + nat / 100) ** (months / 12)
+                n["natural"] = round(nat, 3)
             r = raw.get(c)
             if not r or not r.get("gdp"):
                 continue
@@ -1227,6 +2489,8 @@ class World:
             # who feels it: in an unequal country more of the gains go to those already well off, so most people's
             # income (and with it poverty) moves less than the average; growth's reach shrinks about in proportion to
             # (1 - Gini). Losses in a downturn reach everyone in full.
+            if nat is not None:
+                L["natinc"] = round(nat, 3)        # income per person: growth less the real population growth
             share = max(0.4, min(1.3, (1 - L["gini"] / 100) / (1 - 0.36)))
             L.setdefault("felt", L["gdp"])
             for _ in range(months):
@@ -1237,7 +2501,8 @@ class World:
                 L["urban"] += (90.0 - L["urban"]) * 0.008 / 12
                 L["young"] += (63.0 - L["young"]) * 0.02 / 12
             unemp = max(1.0, min(40.0, L["unemp"] + (0 if usual else 0.3 * (ec.get("usual", 2.0) - ec.get("growth", 2.0)))))
-            n["feat"] = WK.features(dict(gdp=L["felt"], urban=L["urban"], unemp=unemp, gini=L["gini"], young=L["young"], net=L["net"]))
+            n["feat"] = WK.features(dict(gdp=L["felt"], urban=L["urban"], unemp=unemp, gini=L["gini"], young=L["young"], net=L["net"],
+                                         emp=self.work_share(n["code"], L["young"], unemp), hours=(getattr(self, "hv_hours", None) or {}).get(n["code"], 0.0)))
             n["gdp_now"] = round(L["gdp"])
 
     # ------------------------------------------------------------------ markets and trade
@@ -1269,7 +2534,7 @@ class World:
         for n in N.values():
             n["rich"] = round(sum(1 for x in gd if x <= (n["stats"].get("gdp") or 3000)) / len(gd), 3)
             n.setdefault("mkt", dict(i=1000.0, h=[], r=0.0))
-            for k in ("tariff", "sanctions"):
+            for k in ("tariff", "sanctions", "aid", "mediation", "austerity"):
                 n[k] = max(0, n.get(k, 0) - 1)
         econ = lambda n: n["pop"] * (n["stats"].get("gdp") or 3000)
 
@@ -1304,7 +2569,7 @@ class World:
                             * (2 if p[0]["gov"] == p[1]["gov"] == "dem" else 1))
                 link(a, b, 1.3)
                 say(a, "DEAL", f"{the(a['name'])} and {the(b['name'])} sign a trade agreement cutting tariffs on most goods.")
-        if rnd.random() < monthly(TRADE_PER_YEAR["sanctions"]):
+        for _ in range(this_month(rnd, TRADE_PER_YEAR["sanctions"])):
             tgt = pick([n for n in live if not n.get("sanctions")],
                        lambda n: (3 if n["coup_recent"] else 0) + (2 if n["conflict"] else 0) + (1.5 if n["gov"] in ("aut", "mil") else 0.05)
                        + (2 if n["crackdown"] else 0))
@@ -1321,7 +2586,7 @@ class World:
         for n in live:
             if n.get("sanctions") == 1:
                 say(n, "TRADE", f"Sanctions on {the(n['name'])} are lifted; trade starts to recover.")
-        if rnd.random() < monthly(TRADE_PER_YEAR["export_ban"]):
+        for _ in range(this_month(rnd, TRADE_PER_YEAR["export_ban"])):
             n = pick(live, lambda n: math.exp(3 * dz(n) + 1.2 * n["feat"]["pov"]) * math.sqrt(n["pop"]))
             if n:
                 say(n, "BAN", f"{the(n['name'])} bans exports of {rnd.choice(GOODS)} to keep prices down at home; buyers abroad scramble.")
@@ -1338,6 +2603,9 @@ class World:
         elif rnd.random() < monthly(ECON["food_spike"]):
             spike = rnd.uniform(0.8, 2.0)
             say(None, "ECONOMY", "Poor harvests send world food prices to their highest in years.")
+        elif rnd.random() < monthly(ECON["food_glut"]):
+            spike = -rnd.uniform(0.5, 1.2)
+            say(None, "ECONOMY", "Bumper harvests around the world bring food prices down; families' grocery bills ease.")
         hit_infl, news = {}, []
         for ev in events:
             if ev[2] and ev[4] in ("CONFLICT", "WAR", "COUP"):
@@ -1354,18 +2622,22 @@ class World:
             pull = 0.06 if n["gov"] == "dem" else 0.035                 # independent central banks pull it back faster
             # two parts: the underlying rate (slow to move, slow to come back) and price shocks that fade within a year or so
             base = ec.get("base", ec["infl"]); tmp = ec.get("tmp", 0.0)
-            persistent = (0.6 if n.get("sanctions") else 0) + (0.3 if n["conflict"] else 0)
+            # war keeps prices up only as far as it reaches: a minor conflict in a big country barely moves them
+            persistent = (0.6 if n.get("sanctions") else 0) + (0.3 * CONFLICT_WEIGHT[n.get("conflict_level", 1)] * self.reach(n) if n["conflict"] else 0)
             base = base + pull * (ec["anchor"] + 20 * persistent - base) + rnd.gauss(0, 0.15 + 0.25 * poor)
             tmp = tmp * 0.85 + shock - persistent
             infl = base + tmp
             # the central bank answers inflation with rates; high rates slow the economy a few months later
             rate = ec["anchor"] + 0.5 + 1.5 * (infl - ec["anchor"]) if n["gov"] == "dem" else ec["anchor"] + 0.5 + 0.8 * (infl - ec["anchor"])
             rate = max(0.0, min(60.0, rate))
-            g = ec["growth"] + 0.08 * (ec["usual"] - ec["growth"]) - 0.04 * max(0.0, rate - ec["anchor"] - 1.5) + rnd.gauss(0, 0.3)
-            g -= 0.4 if n["conflict"] else 0
-            g -= 0.3 if n.get("sanctions") else 0
-            g -= 0.15 * spike * (0.5 + poor)
-            g -= 0.2 if n["coup_recent"] else 0
+            dev = - 0.04 * max(0.0, rate - ec["anchor"] - 1.5) + rnd.gauss(0, 0.3)
+            dev -= 0.4 if n["conflict"] else 0
+            if n.get("damage", 0) > 0.005 and not n["conflict"]:         # rebuilding: the work itself lifts the economy
+                dev += 0.15 * n.get("rebuild_rate", 0.0) / REBUILD_M * min(1.0, n["damage"] * 4)
+            dev -= 0.3 if n.get("sanctions") else 0
+            dev -= 0.15 * spike * (0.5 + poor)
+            dev -= 0.2 if n["coup_recent"] else 0
+            g = ec["growth"] + 0.08 * (ec["usual"] - ec["growth"]) + TRAJECTORY * dev      # swings at TRAJECTORY strength
             infl, g = max(-3.0, min(400.0, infl)), max(-20.0, min(15.0, g))
             was = ec.get("stag", False)
             stag = infl >= max(ECON["stag_infl"], ec["anchor"] + 3) and g <= ECON["stag_growth"]
@@ -1377,8 +2649,37 @@ class World:
             elif g < -1.5 and ec["growth"] >= -1.5:
                 news.append((big, n, f"{cap(the(n['name']))} falls into recession."))
             ec.update(infl=round(infl, 2), growth=round(g, 2), rate=round(rate, 2), stag=stag, base=round(base, 3), tmp=round(tmp, 3))
+            if OWN_WORLD and GROWTH_MEMORY:      # the usual pace is the world's own from here on (see GROWTH_MEMORY)
+                ec["usual"] = round(max(-1.0, min(8.0, ec["usual"] + GROWTH_MEMORY * (g - ec["usual"]))), 3)
+            if ANCHOR_MEMORY:                    # the settling level is the world's own from here on (see ANCHOR_MEMORY)
+                # it follows the underlying rate, not passing price spikes: a one-off energy or food shock fades without
+                # raising where prices settle for good (only lasting inflation does)
+                ec["anchor"] = round(max(0.5, min(30.0, ec["anchor"] + ANCHOR_MEMORY * (base - ec["anchor"]))), 3)
+            f = n.get("fiscal")
+            if f:
+                # the budget: back toward the country's usual balance, minus reforms it borrowed for, worse in recessions
+                # and wars, and worse when interest rates climb (a quarter of the debt reprices at the new rate)
+                f["sb"] += FISCAL["back"] * (f["usual"] - f["sb"])
+                f["unf"] *= 1 - FISCAL["unfunded_fade"]          # over the years, borrowed-for programs get taxed for or trimmed
+                bal = (f["sb"] - f["unf"] + FISCAL["cyc"] * (g - ec["usual"]) - (FISCAL["war"] if n["conflict"] else 0)
+                       - 0.25 * f["debt"] / 100 * max(0.0, rate - f["rate0"]))
+                # debt: this month's deficit adds to it; growth and inflation shrink it as a share of the economy
+                f["debt"] = max(0.0, min(400.0, f["debt"] / (1 + max(-20.0, g + infl) / 1200) - bal / 12))
+                f.update(bal=round(bal, 2), debt=round(f["debt"], 2), sb=round(f["sb"], 3), unf=round(f["unf"], 3))
         for _, n, text in sorted(news, key=lambda x: -x[0])[:2]:     # the two biggest economies' news, not every country's
             say(n, "ECONOMY", text)
+        # debt crises: rare, and only far above the country's debt limit (rough: about 1-2 a year worldwide)
+        over = [(n, math.exp((n["fiscal"]["debt"] - debt_limit(n)) / 20) * (1.5 if n["fiscal"]["bal"] < -5 else 1.0))
+                for n in live if n.get("fiscal") and n["fiscal"]["debt"] > debt_limit(n) * 1.1 and not n.get("austerity")]
+        tot = sum(w for _, w in over) + 20.0                       # the 20: most indebted years pass without a crisis
+        for n, w in over:
+            if rnd.random() < monthly(FISCAL["crisis"] * w / tot):
+                f, ec = n["fiscal"], n["econ"]
+                f["debt"] = round(f["debt"] * (1 - FISCAL["haircut"]), 1); f["sb"] += FISCAL["cuts"]; f["unf"] *= 0.5
+                n["austerity"] = FISCAL["austerity"]; n["stab"] -= 0.05
+                ec["growth"] = round(ec["growth"] - 2.0, 2); ec["tmp"] = round(ec.get("tmp", 0.0) + 3.0 * (1 - n.get("rich", 0.5)), 3)
+                say(n, "DEBT", f"{cap(the(n['name']))} can't keep up the payments on its debt: it agrees a bailout and deep spending cuts, "
+                               f"and lenders write off part of what it owes.")
 
         # ---- the world market this month
         f = rnd.gauss(MKT["drift"], MKT["world_sd"])
@@ -1396,7 +2697,7 @@ class World:
         hit = {}
         for ev in events:                                # what happened in each country this month moves its market
             if ev[2]:
-                hit[ev[2]] = hit.get(ev[2], 0.0) + SHOCK.get(ev[4], 0.0) + (rnd.uniform(-0.02, 0.02) if ev[4] == "ELECTION" else 0)
+                hit[ev[2]] = hit.get(ev[2], 0.0) + TRAJECTORY * SHOCK.get(ev[4], 0.0) + (rnd.uniform(-0.02, 0.02) if ev[4] == "ELECTION" else 0)
         own, big_moves = {}, []
         for n in live:
             m = n["mkt"]
@@ -1469,6 +2770,30 @@ class World:
                         nations=rows, events=ev,
                         note="A simulated market: it moves with the simulated world's own events, not real prices.")
 
+    def anchor_now(self, N):
+        """This month's happiness with each country's stability anchor added (see STABILITY_ANCHOR); the simulation's
+        own number is kept as happy_raw."""
+        for n in N.values():
+            v = n.get("last")
+            if v and "happy" in v:
+                v["happy_raw"] = v["happy"]
+                v["happy"] = round(max(0.0, min(10.0, v["happy"] + n.get("anchor", 0.0))), 5)
+
+    def set_anchors(self, N):
+        """Once, at the end of the warm-up: each country's anchor is its survey happiness less what the simulation
+        computes (countries with no survey get none)."""
+        if not STABILITY_ANCHOR or self.w.get("anchored"):
+            return
+        for n in N.values():
+            v, s = n.get("last"), n["stats"].get("happiness")
+            if v and "happy_raw" in v and s is not None:
+                n["anchor"] = round(s - v["happy_raw"], 4)
+                v["happy"] = round(max(0.0, min(10.0, v["happy_raw"] + n["anchor"])), 5)
+        self.w["anchored"] = self.w["epoch"]
+        got = [n["anchor"] for n in N.values() if "anchor" in n]
+        if got:
+            print(f"Stability anchor set for {len(got)} countries (average gap {sum(abs(x) for x in got) / len(got):.2f} points)", flush=True)
+
     def apply_detail(self, N):
         """Each nation takes its finest level whose regions all finished this month (and have warmed up)."""
         if not self.djobs:
@@ -1501,14 +2826,16 @@ class World:
                 n["detail"] = k
                 n["detail_agents"] = tot
                 gregs = (self.w.get("gdl_regions") or {}).get(str(k), {})
+                tr = (self.w.get("town_regions") or {}).get(str(k), {})
                 if c != COUNTY_NATION and any(code in gregs for _, _, code in got):
                     self.w.setdefault("region_results", {})[c] = dict(level=k, epoch=self.w["epoch"], regions={
-                        code: dict(gdl=gregs.get(code, []), happy=round(r["happy"], 4), stress=round(r["stress"], 4), conn=round(r["conn"], 4))
+                        code: dict(gdl=gregs.get(code, []), happy=round(max(0.0, min(10.0, r["happy"] + N[c].get("anchor", 0.0))), 4), stress=round(r["stress"], 4), conn=round(r["conn"], 4),
+                                   **({"towns": tr[code]["towns"]} if code in tr else {}))
                         for r, a, code in got})
                 if c == COUNTY_NATION and (self.w.get("county_regions") or {}).get(str(k)):
                     regs = self.w["county_regions"][str(k)]
                     self.w["county_results"] = dict(level=k, epoch=self.w["epoch"], regions={
-                        code: dict(fips=regs.get(code, []), happy=round(r["happy"], 4), stress=round(r["stress"], 4), conn=round(r["conn"], 4))
+                        code: dict(fips=regs.get(code, []), happy=round(max(0.0, min(10.0, r["happy"] + N[c].get("anchor", 0.0))), 4), stress=round(r["stress"], 4), conn=round(r["conn"], 4))
                         for r, a, code in got})
                     self.fit_counties()
                 break
@@ -1521,6 +2848,37 @@ class World:
                                     len(self.w["layers"][kk - 1]["pieces"])] for kk in range(1, len(LAYERS))]
 
     # ------------------------------------------------------------------ happiness
+    def unruled(self, h):
+        """A world average on the survey ruler, back on the simulation's own scale (what the site shows)."""
+        if h is None or not SHOW_RAW:
+            return h
+        f = self.scale_now()
+        return round((h - f["a"]) / f["b"], 3) if f.get("b") else h
+
+    def scale_now(self):
+        """The happiness scale in use. Until the warm-up ends and the scale is set for good, a provisional one made
+        the same way (the simulation's spread matched to the surveys'), worked out each month and not kept. Before,
+        the warm-up months showed the simulation's raw numbers, with no scale at all, so right after a fresh start
+        rich countries read 8 and 9 for a few minutes and then dropped to their survey level (the US from 8 to 6.8)."""
+        f = self.w.get("happy_fit")
+        if f:
+            return f
+        prov = getattr(self, "_prov_fit", None)
+        if prov and prov[0] == self.w["epoch"]:
+            return prov[1]
+        pts = [(n["last"]["happy"], n["stats"].get("happiness"), math.sqrt(n["pop"])) for n in self.w["nations"].values()
+               if n.get("last") and "happy" in n["last"] and n["stats"].get("happiness") is not None]
+        f = dict(a=0.0, b=1.0)
+        if len(pts) >= 10:
+            sw = sum(w for _, _, w in pts)
+            mx = sum(x * w for x, _, w in pts) / sw; my = sum(y * w for _, y, w in pts) / sw
+            sxx = sum(w * (x - mx) ** 2 for x, _, w in pts); syy = sum(w * (y - my) ** 2 for _, y, w in pts)
+            sxy = sum(w * (x - mx) * (y - my) for x, y, w in pts)
+            b = math.sqrt(syy / sxx) if sxx > 0 and sxy > 0 else 1.0
+            f = dict(a=my - b * mx, b=b)
+        self._prov_fit = (self.w["epoch"], f)
+        return f
+
     def fit_happiness(self):
         """Line the simulation's happiness up with real life-satisfaction surveys (weighted least squares
         over every country with a survey), and keep how well they agree (r) to publish."""
@@ -1625,11 +2983,11 @@ class World:
     def region_public(self):
         """Every country's simulated regions (happiness on the survey scale) and how they compare with the OECD's."""
         with self.lock:
-            f = self.w.get("happy_fit") or dict(a=0.0, b=1.0)
+            f = self.scale_now()
             G = {r["code"]: r for rs in (self.regions or {}).values() for r in rs}
             out = {}
             for c, res in (self.w.get("region_results") or {}).items():
-                out[c] = [dict(regions=[G[g]["region"] for g in r["gdl"] if g in G], happiness=round(max(0.0, min(10.0, f["a"] + f["b"] * r["happy"])), 2))
+                out[c] = [dict(regions=[G[g]["region"] for g in r["gdl"] if g in G], happiness=round(r["happy"], 2) if SHOW_RAW else round(max(0.0, min(10.0, f["a"] + f["b"] * r["happy"])), 2))
                           for r in res["regions"].values()]
             return dict(date=self.date(), countries=out, fit=self.w.get("region_fit"),
                         source="Simulated; regional conditions from the Global Data Lab (https://globaldatalab.org/shdi/), checked against the OECD Regional Well-Being database")
@@ -1638,10 +2996,10 @@ class World:
         """Each US county's simulated happiness on the survey scale (0-10), from the finest level that ran this month."""
         with self.lock:
             R = (self.w.get("county_results") or {}).get("regions") or {}
-            f = self.w.get("happy_fit") or dict(a=0.0, b=1.0)
+            f = self.scale_now()
             out = {}
             for r in R.values():
-                h = round(max(0.0, min(10.0, f["a"] + f["b"] * r["happy"])), 2)
+                h = round(r["happy"], 2) if SHOW_RAW else round(max(0.0, min(10.0, f["a"] + f["b"] * r["happy"])), 2)
                 for fips in r["fips"]:
                     out[fips] = h
             C = self.counties
@@ -1651,7 +3009,7 @@ class World:
                         source="Simulated; county conditions from the U.S. Census Bureau ACS via CDC PLACES")
 
     def happiness(self, n):
-        f = self.w.get("happy_fit") or dict(a=0.0, b=1.0)
+        f = self.scale_now()
         return max(0.0, min(10.0, f["a"] + f["b"] * n["last"].get("happy", 5.0)))
 
     # ------------------------------------------------------------------ public view
@@ -1662,7 +3020,7 @@ class World:
             for n in N.values():
                 if not n["last"]:
                     continue
-                nations[n["num"]] = dict(name=n["name"], happiness=round(self.happiness(n), 2), survey=n["stats"].get("happiness"),
+                nations[n["num"]] = dict(name=n["name"], happiness=round(n["last"].get("happy", 0.0), 2) if SHOW_RAW else round(self.happiness(n), 2), survey=n["stats"].get("happiness"),
                                          survey_year=n["stats"].get("happiness_year"), gov=GOV_LABEL[n["gov"]],
                                          office=n["title"], ruling=n["ruling"], conflict=n["conflict"], protests=n["protests"] > 0,
                                          war_with=[N[c]["name"] for c in (n.get("conflict_with") or []) if c in N] if n["conflict"] else [],
@@ -1670,6 +3028,9 @@ class World:
                                          conflict_level=n.get("conflict_level", 1) if n["conflict"] else 0,
                                          groups=(n.get("conflict_groups") or []) if n["conflict"] else [],
                                          pop=round(n["pop"]), detail=LAYERS[n.get("detail", 0)]["name"],
+                                         attention=n.get("attention", 0), spotlight=bool(n.get("spotlight")), aid=n.get("aid", 0) > 0, mediation=n.get("mediation", 0) > 0,
+                                         debt=round((n.get("fiscal") or {}).get("debt", 0)), deficit=round(-(n.get("fiscal") or {}).get("bal", 0), 1),
+                                         debt_real=(n.get("fiscal") or {}).get("real", False), austerity=n.get("austerity", 0) > 0,
                                          netmig=n.get("mig_last"),
                                          netmig_real=round(n["netmig_real"] / n["pop"] * 1000, 2) if n.get("netmig_real") is not None and n["pop"] > 1000 else None)
             self.maybe_close()
@@ -1685,6 +3046,6 @@ class World:
             last = W["world_series"][-1] if W["world_series"] else None
             return dict(date=self.date(), warming=[W["epoch"], W["warmup"]] if W["epoch"] < W.get("warmup", 0) else None, epoch=W["epoch"], start=W.get("start"), version=W.get("version"), month_secs=self.month_secs, month_progress=[done, len(self.jobs)], scale=W["scale"],
                         people=round(sum(n["pop"] for n in N.values())), simulated=sum(n["agents"] for n in N.values()),
-                        happiness=last[1] if last else None, fit=W.get("happy_fit"), mig_fit=W.get("mig_fit"), conflicts=last[3] if last else 0, levels=levels,
+                        happiness=self.unruled(last[1]) if last else None, fit=W.get("happy_fit"), mig_fit=W.get("mig_fit"), conflicts=last[3] if last else 0, levels=levels,
                         simulated_detail=sum(n.get("detail_agents", n["agents"]) if n.get("detail") else n["agents"] for n in N.values()),
-                        nations=nations, events=ev, county_fit=W.get("county_fit"), region_fit=W.get("region_fit"), series=[[x[0], x[1], x[3], x[4]] for x in W["world_series"][-240:]], source=W.get("data", {}).get("source"))
+                        nations=nations, events=ev, county_fit=W.get("county_fit"), region_fit=W.get("region_fit"), series=[[x[0], self.unruled(x[1]), x[3], x[4]] for x in W["world_series"][-240:]], source=W.get("data", {}).get("source"))

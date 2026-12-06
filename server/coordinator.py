@@ -11,6 +11,7 @@ engine itself is only handed to workers that have joined the team (optionally wi
     python coordinator.py                 # http://127.0.0.1:7700
     python coordinator.py --port 7700 --public-url https://your-pc.ts.net
 """
+import windfield
 import argparse
 import gzip
 import hashlib
@@ -28,6 +29,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE = os.environ.get("SIM_ENGINE_DIR", os.path.join(HERE, "engine"))   # Sim Horde's own copy of the engine
 sys.path.insert(0, ENGINE)
+
+# the world's saved state lives in data\world_state; an older copy in the main folder is moved there when the
+# coordinator starts (before the engine is loaded, so the engine finds it in its new place)
+if __name__ == "__main__" and os.path.isdir(os.path.join(HERE, "world_state")) and not os.path.isdir(os.path.join(HERE, "data", "world_state")):
+    os.makedirs(os.path.join(HERE, "data"), exist_ok=True)
+    os.replace(os.path.join(HERE, "world_state"), os.path.join(HERE, "data", "world_state"))
 
 import calibrate as CAL                          # noqa: E402  (the engine's own calibration code)
 import world_engine                              # noqa: E402
@@ -53,7 +60,15 @@ def fresh(mod):
 from ca_region_gpu import COUNTIES, W_DEFAULT, MEET    # noqa: E402
 MEET_MODE = MEET["mode"]                         # how people meet, as the engine copy's trained weights say
 
-DB = os.path.join(HERE, "horde.db")
+DB = os.path.join(HERE, "data", "horde.db")          # (in its own folder: it changes every few seconds)
+if __name__ == "__main__":                            # moved from the main folder when the coordinator starts, once
+    os.makedirs(os.path.dirname(DB), exist_ok=True)
+    if not os.path.exists(DB) and os.path.exists(os.path.join(HERE, "horde.db")):
+        for _x in ("", "-wal", "-shm"):
+            if os.path.exists(os.path.join(HERE, "horde.db" + _x)):
+                os.replace(os.path.join(HERE, "horde.db" + _x), DB + _x)
+if not os.path.exists(DB) and os.path.exists(os.path.join(HERE, "horde.db")):
+    DB = os.path.join(HERE, "horde.db")
 WEB = os.path.join(HERE, "web")
 LOCK = threading.RLock()
 ONLINE_SECS = 180            # a worker seen in the last 3 minutes is online
@@ -61,6 +76,23 @@ ASSIGN_TIMEOUT = 45 * 60     # a job not returned in 45 minutes goes back in the
 VERIFY_SHARE = 0.10          # share of finished jobs re-run by a different worker
 VERIFY_TOL = 0.06            # two runs of the same job must agree within this on the fit score
 CAMPAIGN = dict(name="California calibration", explore=600, refine=2500, agents=400_000)
+CA_MODE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tuning_mode.txt")
+_ca_mode = [None, 0.0]
+
+
+def ca_every():
+    """How often a computer's job goes to the California tuning, from tuning_mode.txt (set by tune_california.bat
+    and back_to_world.bat; read again whenever it changes, so switching needs no restart).
+    all: every job; share: one in four; off: only when the world has nothing. Once all 3,100 runs are made, the
+    world gets everything again whatever the setting."""
+    try:
+        m = os.path.getmtime(CA_MODE_FILE)
+        if m != _ca_mode[1]:
+            _ca_mode[0] = open(CA_MODE_FILE).read().strip().lower(); _ca_mode[1] = m
+    except OSError:
+        _ca_mode[0] = "share"
+    return {"all": 1, "share": 4}.get(_ca_mode[0], 0)
+CA_TURN = {}
 NAMES = sorted(COUNTIES, key=lambda n: -COUNTIES[n][1])
 FIT, TEST = NAMES[0::2], NAMES[1::2]
 T, TMETA = None, None        # real county targets, loaded at start
@@ -93,9 +125,39 @@ def init_db():
         score_fit REAL, score_test REAL, civ REAL, secs REAL, verified INTEGER DEFAULT 0);
     CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status);
     CREATE TABLE IF NOT EXISTS signups(ip TEXT, t REAL);
+    CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
     """)
+    cols = {r["name"] for r in c.execute("PRAGMA table_info(workers)")}
+    for col, kind in (("season_jobs", "INTEGER DEFAULT 0"), ("season_secs", "REAL DEFAULT 0")):
+        if col not in cols:
+            c.execute(f"ALTER TABLE workers ADD COLUMN {col} {kind}")
+    new_season(c)
     SC.init(c)
     c.close()
+
+
+def model_hash():
+    """A fingerprint of the world model's code: any change to it is a model update."""
+    h = hashlib.sha256()
+    for f in ("world_engine.py", "world_kernel.py"):
+        try:
+            h.update(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f), "rb").read())
+        except OSError:
+            pass
+    return h.hexdigest()[:16]
+
+
+def new_season(c):
+    """The leaderboard starts over each time the model is updated (lifetime totals are kept for trust and kudos)."""
+    meta = {r["k"]: r["v"] for r in c.execute("SELECT k, v FROM meta")}
+    mh = model_hash()
+    if meta.get("model_hash") == mh:
+        return
+    n = int(meta.get("season", "0")) + 1
+    c.execute("UPDATE workers SET season_jobs=0, season_secs=0")
+    for k, v in (("model_hash", mh), ("season", str(n)), ("season_start", str(time.time()))):
+        c.execute("INSERT OR REPLACE INTO meta(k, v) VALUES(?, ?)", (k, v))
+    print(f"Model updated: leaderboard season {n} starts now", flush=True)
 
 
 def key_hash(k):
@@ -119,7 +181,9 @@ def finished_rows(c):
 
 def top_up_queue(c, want):
     """Keep enough jobs queued: the exploration design first, then fine-tuning around the best results."""
-    queued = c.execute("SELECT COUNT(*) FROM jobs WHERE status='queued'").fetchone()[0]
+    # count only new runs: spot-checks waiting for a second computer can't be done by the one that ran the original,
+    # and with only one computer they filled the queue, so no new runs were ever made (the tuning stalled at 46)
+    queued = c.execute("SELECT COUNT(*) FROM jobs WHERE status='queued' AND verify_of IS NULL").fetchone()[0]
     if queued >= want:
         return
     n = want - queued
@@ -193,7 +257,7 @@ def submit(c, w, job_id, out, secs):
     c.execute("""UPDATE jobs SET status='done', done_at=?, result=?, score_fit=?, score_test=?, civ=?, secs=? WHERE id=?""",
               (time.time(), json.dumps(out), s_fit, s_test, float(out["civ"]), float(secs), job_id))
     kd = SC.kudos_for(payload["agents"], CAL.BURN + CAL.MEASURE)
-    c.execute("UPDATE workers SET jobs_done=jobs_done+1, kudos=kudos+?, secs_total=secs_total+? WHERE id=?", (kd, float(secs), w["id"]))
+    c.execute("UPDATE workers SET jobs_done=jobs_done+1, kudos=kudos+?, secs_total=secs_total+?, season_jobs=season_jobs+1, season_secs=season_secs+? WHERE id=?", (kd, float(secs), float(secs), w["id"]))
     msg = None
     if j["verify_of"] is not None:
         orig = c.execute("SELECT * FROM jobs WHERE id=?", (j["verify_of"],)).fetchone()
@@ -322,13 +386,16 @@ def live_world():
 
 
 def leaderboard(c):
+    # everyone who has given time this season, plus every device online now with its hardware, even before its
+    # first piece (a device that never did any work drops off once it goes offline)
+    meta = {m["k"]: m["v"] for m in c.execute("SELECT k, v FROM meta")}
     rows = []
-    for r in c.execute("SELECT name, gpu, jobs_done, secs_total, last_seen, trust FROM workers WHERE flagged=0 AND jobs_done>0 "
-                       "ORDER BY secs_total DESC LIMIT 100"):
-        rows.append(dict(name=r["name"], gpu=r["gpu"], jobs=r["jobs_done"],
-                         hours=round(r["secs_total"] / 3600, 2), online=time.time() - (r["last_seen"] or 0) < ONLINE_SECS,
+    for r in c.execute("SELECT name, gpu, season_jobs, season_secs, last_seen, trust FROM workers WHERE flagged=0 "
+                       "AND (season_jobs>0 OR last_seen>=?) ORDER BY season_secs DESC, last_seen DESC LIMIT 100", (time.time() - ONLINE_SECS,)):
+        rows.append(dict(name=r["name"], gpu=r["gpu"], jobs=r["season_jobs"],
+                         hours=round(r["season_secs"] / 3600, 2), online=time.time() - (r["last_seen"] or 0) < ONLINE_SECS,
                          verified=r["trust"] > 0))
-    return dict(workers=rows)
+    return dict(workers=rows, season=int(meta.get("season", "1")), since=float(meta.get("season_start", "0")) or None)
 
 
 # ------------------------------------------------------------------ http
@@ -340,6 +407,10 @@ STATIC_TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": 
 _GZ = {}
 
 
+PEOPLE = None                  # identities.People, made on first use
+TALK_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs", "live", "talk.json")
+if not os.path.isdir(os.path.dirname(TALK_FILE)):
+    TALK_FILE = os.path.join(os.path.dirname(TALK_FILE), "..", "talk.json")
 TRAFFIC_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs", "traffic.json")
 _traffic = dict(mtime=0, raw=b"", gz=b"")
 
@@ -423,8 +494,42 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, dict(t=None, planes=[], ships=[], status=dict(planes="off", ships="off")))
             self._gz = body[1]
             return self._send(200, body[0], cache="public, max-age=20")
+        if path == "/api/v1/people":                   # the simulated people at a spot, with invented lives (identities.py)
+            from urllib.parse import parse_qs
+            q = parse_qs(self.path.partition("?")[2])
+            try:
+                c, la, lo = q["c"][0], float(q["lat"][0]), float(q["lon"][0])
+                n = max(1, min(6, int(q.get("n", ["3"])[0])))
+            except (KeyError, ValueError, IndexError):
+                return self._send(400, dict(error="needs c, lat and lon"))
+            global PEOPLE
+            if WORLD and PEOPLE is None:
+                import identities
+                PEOPLE = identities.People(WORLD)
+            return self._send(200, dict(people=PEOPLE.near(c, la, lo, n) if PEOPLE else []), cache="public, max-age=60")
+        if path == "/api/v1/talk":                     # conversations in the simulated world, written by talk.py on the 5070
+            try:
+                mt = os.path.getmtime(TALK_FILE)
+                body = open(TALK_FILE, "rb").read()
+                if time.time() - mt > 900:              # not running: keep showing the last ones, marked as stopped
+                    j = json.loads(body); j["stopped"] = True; body = json.dumps(j, ensure_ascii=False).encode()
+            except (OSError, ValueError):
+                return self._send(200, dict(items=[], stopped=True), cache="public, max-age=20")
+            if "gzip" in (self.headers.get("Accept-Encoding") or ""):
+                body = gzip.compress(body, 6); self._gz = True
+            return self._send(200, body, cache="public, max-age=4")
+        if path == "/api/v1/wind":                     # real winds for the globe's clouds (windfield.py, from Open-Meteo)
+            body = windfield.body("gzip" in (self.headers.get("Accept-Encoding") or ""))
+            if body is None:
+                return self._send(200, dict(t0=None))
+            self._gz = body[1]
+            return self._send(200, body[0], cache="public, max-age=600")
         if path == "/api/v1/regions":                 # every country's simulated regions, when the finer levels ran them
             return self._send(200, WORLD.region_public() if WORLD else dict(countries={}), cache="public, max-age=60")
+        if path == "/api/v1/nuclear":                 # where nuclear weapons fell: destroyed cities and closed fallout rings
+            return self._send(200, WORLD.nuclear_public() if WORLD else dict(zones=[]), cache="public, max-age=60")
+        if path == "/api/v1/towns":                   # each town's simulated happiness, when the finest level ran it
+            return self._send(200, WORLD.town_public() if WORLD else dict(pts=[]), cache="public, max-age=60")
         if path == "/api/v1/us_counties":             # each US county's simulated happiness, when the finer levels ran it
             return self._send(200, WORLD.county_public() if WORLD else dict(counties={}), cache="public, max-age=60")
         if path == "/api/v1/counties":
@@ -528,6 +633,13 @@ class H(BaseHTTPRequestHandler):
                     j = None
                     if not browser and d.get("scenarios") and cap is None and (not WORLD or WORLD.low_done()):
                         j = SC.pop(c, w)                                  # someone's scenario, paid for with kudos
+                    # California tuning gets every CA_EVERY-th job a computer asks for. (Before, the shared world always
+                    # came first, and it always has another month waiting, so the tuning sat at 46 runs for days.)
+                    if j is None and not browser and cap is None:
+                        CA_TURN[w["id"]] = CA_TURN.get(w["id"], 0) + 1
+                        every = ca_every()
+                        if every and CA_TURN[w["id"]] % every == 0:
+                            j = pop_job(c, w)
                     if j is None:
                         j = WORLD.job_for(w["id"], cap) if WORLD else None  # the shared world comes first
                     if j is None and not browser:                       # California tuning needs the full engine
@@ -539,8 +651,8 @@ class H(BaseHTTPRequestHandler):
                     body, code = WORLD.submit(w["id"], str(d.get("job", "")), d.get("out"))
                     if code == 200:
                         kd = SC.kudos_for(WORLD.job_agents(str(d.get("job", ""))), world_engine.EPOCH_DAYS)
-                        c.execute("UPDATE workers SET jobs_done=jobs_done+1, kudos=kudos+?, secs_total=secs_total+? WHERE id=?",
-                                  (kd, float(d.get("secs") or 0), w["id"]))
+                        c.execute("UPDATE workers SET jobs_done=jobs_done+1, kudos=kudos+?, secs_total=secs_total+?, season_jobs=season_jobs+1, season_secs=season_secs+? WHERE id=?",
+                                  (kd, float(d.get("secs") or 0), float(d.get("secs") or 0), w["id"]))
                         body["kudos"] = kd
                         for wid, dt in (body.pop("trust", None) or {}).items():   # spot-checks: agree +1, disagree -2
                             c.execute("UPDATE workers SET trust=trust+?, flagged=CASE WHEN trust+?<=-4 THEN 1 ELSE flagged END WHERE id=?",

@@ -10,6 +10,7 @@ under the GNU AGPL.
 | `coordinator.py` | Hands out work, accepts results, spot-checks them against other volunteers, keeps track of each device's trust and kudos, serves the public numbers. |
 | `scenarios.py` | Kudos, link codes between devices, and personal scenarios that volunteers' graphics cards run for kudos. |
 | `world_engine.py` | The shared world: splits it into pieces, closes each month, runs elections, conflicts, markets, trade and inflation. |
+| `identities.py` | The simulated people you can meet on the globe: an invented name, age, work and home town for each one, drawn from their country's real figures. |
 | `horde_status.py` | A local status page for the person running the server. |
 | `trade_data.py` | Downloads trade, inflation and growth figures from the World Bank. |
 

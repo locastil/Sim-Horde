@@ -73,6 +73,14 @@
   {
    "date": "2026-11-29",
    "text": "People are born and die. Until now a country's population only changed when people moved, so after fourteen simulated years the world still had 8.2 billion people (the UN expects about 9 billion by 2041) and migration had emptied Nigeria, Ethiopia and DR Congo into their small neighbours. Now each country grows or shrinks every month by its real births minus deaths: measured figures up to today, then the UN's medium projection (UN World Population Prospects 2024, via Our World in Data), so growth slows the way the UN expects. Income per person uses the same rate."
+  },
+  {
+   "date": "2026-12-05",
+   "text": "A stability anchor: every country starts at its real happiness survey score. The gap between the survey and what the simulation works out from the country's real conditions (what the model can't see: culture, faith, how people answer surveys) is kept as the country's anchor, set once at the end of the warm-up and never changed; every rise and fall after that is the simulation's own. Starting accuracy against the surveys is exact by design, so accuracy now means tracking how countries change."
+  },
+  {
+   "date": "2026-12-05",
+   "text": "Good news for health and technology was being counted wrongly: in the poorest countries the weights went negative, and the two came up about 34 and 30 times a year instead of 4 and 5. Fixed."
   }
  ],
  "items": [
@@ -626,6 +634,25 @@
    "why": "Mostly in line: about 1.7 coups a year (real: 2 to 6 attempts), 5 new conflicts (real: about 5 to 10 onsets), 33 waves of protest, 40 elections, 3 to 9 sanctions, tariffs and deals. The exception was nuclear use: two in the first eight months (India and Pakistan, then Israel and Syria), from odds running near 17% a year with four hot wars, 10 to 15 times the published estimates. Tuned in December 2026: wars where one side has nuclear weapons from 3% to 0.5% a year, and capped at a single tactical strike (a full exchange needs two nuclear sides); wars between nuclear powers from 8% to 2%. Today's world now sits near 3 to 4% a year, about one use in 25 to 30 years: still above expert estimates, which fits a world with several hot wars. The two uses that already happened stay in this world's history."
   },
   {
+   "id": "strength",
+   "name": "Every variable at half strength",
+   "what": "One setting for how hard everything moves the world once it starts from the real data: everything that weighs on people or eases things for them (conflict, prices, good news, aid, sanctions, healthy life, working hours, exclusion), education and wealth, who leaves and why, refugees fleeing, births falling with income, swings in growth, what headlines do to markets, and jobs lost to automation. How often things happen is unchanged.",
+   "source": "Strength test: the same real world and random seed run ten simulated years at full strength and at half; the order of countries by happiness compared with the real life-satisfaction surveys on each half of the countries, after one, five and ten years, plus the usual stability checks.",
+   "quick": {
+    "note": "Survey match, half A / half B. Full: 0.820 / 0.828 (year 1), 0.793 / 0.807 (year 5), 0.814 / 0.806 (year 10). Half: 0.806 / 0.813, 0.799 / 0.818, 0.804 / 0.805. After ten years: 33 against 28 countries in conflict, 3.9 against 3.6 coups a year, 8.944 against 8.949 billion people."
+   },
+   "status": "kept",
+   "why": "Added December 5, 2026, after a twenty-year run at full strength grew Bhutan sixty-fold and emptied 79% of Pakistan. Half strength matched the surveys about as well (every difference within about 0.01), and the world ran a little calmer; both passed the stability checks."
+  },
+  {
+   "id": "laws",
+   "name": "Immigration and asylum laws",
+   "what": "No fixed limits on who a country takes in. Each country has a migration law and an asylum law, both starting at the same level. Now and then a government tightens one (likelier after many recent arrivals, and when its people are stressed) or loosens one (likelier with an ageing population, few out of work and few recent arrivals). The migration law sets how strongly a country draws migrants; the asylum law sets its share of the refugees from a neighbour's war. Laws show in the headlines.",
+   "source": "Rates set roughly (6 tightenings and 4 loosenings of each law a year worldwide). Everyone starts at the same level: real immigration-policy figures are a next step.",
+   "status": "next",
+   "why": "Added December 5, 2026 in place of fixed caps on how many people a country takes in. It runs in the world now; the full test against real migration is next."
+  },
+  {
    "id": "un",
    "name": "The United Nations",
    "what": "One body acting on the world's crises, on rules taken from how the real one works. Emergency appeals for the countries in most need (war, a nuclear strike, refugees arriving, runaway prices, war damage, a collapse in happiness), the neediest and poorest first, at most 40 at once and about half funded, so they bring half the relief of full aid; refugee hosts with an appeal feel half the strain. Special envoys to wars, which make a ceasefire likelier. Peacekeeping missions sent by the Security Council, about one new mission a year and at most 11 at once, to wars and to countries just out of one; a permanent member vetoes any mission against itself or a close ally. With peacekeepers a war ends about twice as fast and a new one is about 60% less likely to start. After a nuclear strike, emergency sessions and envoys to both sides.",
@@ -1023,13 +1050,13 @@
     [
      "Happiness (0-10)",
      "10 × logistic(0.55 − 1.6 × (stress − 0.5) + 1.3 × (connection − 0.5) − 0.7 × irritation − 3 × (hostile share − 0.12) − 0.9 × poverty − 0.3 × unemployment − 1.2 × event stress)",
-     "How people would rate their lives, the scale the surveys use; then lined up with the surveys by one straight line each year."
+     "How people would rate their lives, the scale the surveys use. Since December 5, 2026 each country also carries a stability anchor, set once at the start: the gap between its real survey score and what the simulation works out from its real conditions. From then on only the simulation moves happiness."
     ]
    ]
   },
   {
    "title": "What events do to people",
-   "note": "Added to a country's stress, irritation, wish to leave and rudeness while the event lasts.",
+   "note": "Added to a country's stress, irritation, wish to leave and rudeness while the event lasts. Since December 5, 2026 every effect here runs at half the strength shown (see \"Every variable at half strength\" above), and so do the most people fleeing a war: 6% a year.",
    "cols": [
     "Event",
     "Effect",
@@ -1149,7 +1176,7 @@
     ],
     [
      "Who leaves (migration)",
-     "× e^(1.2 × money sent home + 1.5 × immigrants already there), capped at e^±3",
+     "× e^(0.6 × money sent home + 0.75 × immigrants already there), capped at e^±3 (half the tested 1.2 and 1.5, since December 5, 2026)",
      "Tested on 2015-2023"
     ],
     [
