@@ -45,12 +45,10 @@ function fillGpuHelp(box, current) {
     const exe = edge ? "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
       : firefox ? "C:\\Program Files\\Mozilla Firefox\\firefox.exe"
       : "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-    li(`<a class="gh-btn" href="ms-settings:display-advancedgraphics">Open Windows graphics settings</a> (allow it if your browser asks).`);
-    li(`If ${browser} isn't listed, click <b>Browse</b> next to <i>Add desktop app</i> and paste this path: ` +
-       `<span class="gh-path"><code>${exe}</code><button type="button" class="gh-copy">Copy</button></span>`);
-    li(`Click <b>${browser}</b> in the list. Set <b>GPU preference</b> to <b>Specific GPU</b> and pick your card. ` +
-       `If you only see <i>Power saving</i> and <i>High performance</i>, Windows is choosing for you: plugging your monitor into the card you want is the way to switch.`);
-    li(`Quit ${browser} completely and open sim-horde.org again. The top left should name the new card instead of ${current}.`);
+    const restart = edge ? "edge://restart" : firefox ? null : "chrome://restart";
+    li(`<a class="gh-btn" href="ms-settings:display-advancedgraphics">Open Windows graphics settings</a>, click <b>${browser}</b> and pick your card. ` +
+       `<small>Not listed? <i>Add desktop app</i> &rarr; <b>Browse</b>, and paste <span class="gh-path"><code>${exe}</code><button type="button" class="gh-copy">Copy</button></span></small>`);
+    li(restart ? `Restart ${browser}: type <code>${restart}</code> in the address bar and press Enter.` : `Quit ${browser} completely and open it again.`);
     const cp = box.querySelector(".gh-copy");
     if (cp) cp.addEventListener("click", async () => {
       try { await navigator.clipboard.writeText(exe); cp.textContent = "Copied"; } catch { cp.textContent = "Select and copy it"; }
