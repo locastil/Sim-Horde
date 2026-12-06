@@ -236,29 +236,13 @@ def load_from_coordinator(server, key):
     return K, data
 
 
-def switch_asked(card, secs=8):
-    """At each start on a PC with more than one card: say which one is in use, and give a few seconds to press C
-    to pick another (Windows)."""
-    try:
-        import msvcrt
-    except ImportError:
-        return False
-    print(f"\nUsing {card}. Press C in the next {secs} seconds to choose another graphics card.", flush=True)
-    end = time.time() + secs
-    while time.time() < end:
-        if msvcrt.kbhit() and msvcrt.getwch().lower() == "c":
-            return True
-        time.sleep(0.05)
-    return False
-
-
 def main():
     ap = argparse.ArgumentParser(description="Lend your GPU to the Sim Horde")
     ap.add_argument("--name", default=None, help="name shown on the leaderboard")
     ap.add_argument("--server", default=None, help="coordinator address (normally found automatically)")
     ap.add_argument("--device", default=None, help="cuda, cuda:1, cpu, or part of a GPU name such as 5070 (default: the GPU with the most memory)")
     ap.add_argument("--invite", default="", help="invite code, if the coordinator asks for one")
-    ap.add_argument("--choose-gpu", action="store_true", help="pick which graphics card to use again (asked once, then remembered)")
+    ap.add_argument("--choose-gpu", action="store_true", help="(kept for old shortcuts: the card is now asked at every start)")
     ap.add_argument("--once", action="store_true", help="run a single job, then stop")
     ap.add_argument("--max-agents", type=int, default=0, help="skip jobs bigger than this (for small GPUs)")
     ap.add_argument("--pause", type=float, default=0.0, help="seconds to rest between pieces, so the computer stays smooth to use")
@@ -272,20 +256,19 @@ def main():
         name = (input("Name: ").strip()[:32] if sys.stdin and sys.stdin.isatty() else "") or platform.node()[:24]
 
     import torch
-    choice = a.device or (None if a.choose_gpu else cfg.get("device"))
+    choice = a.device or cfg.get("device")
     multi = torch.cuda.is_available() and torch.cuda.device_count() > 1 and sys.stdin.isatty()
-    if choice and multi and not a.device and switch_asked(choice):
-        choice = None
-    if not choice and multi:
-        # more than one card (say a laptop GPU and an external one): ask once, remember it
+    if multi and not a.device:
+        # more than one card (say a laptop GPU and an external one): ask at every start; Enter keeps the last one
         cards = [(torch.cuda.get_device_name(i), torch.cuda.get_device_properties(i).total_memory / 2**30) for i in range(torch.cuda.device_count())]
-        best = max(range(len(cards)), key=lambda i: cards[i][1])
+        last = next((k for k, (nm, _) in enumerate(cards) if choice and choice.lower() in nm.lower()), None)
+        best = last if last is not None else max(range(len(cards)), key=lambda i: cards[i][1])
         print("\nThis PC has more than one graphics card. Which one should power the world?")
         for i, (nm, gb) in enumerate(cards):
-            print(f"  {i + 1}) {nm} ({gb:.0f} GB){'   <- most memory' if i == best else ''}")
+            print(f"  {i + 1}) {nm} ({gb:.0f} GB){('   <- last time' if last is not None else '   <- most memory') if i == best else ''}")
         while True:
-            # the number on the list, or part of the card's name (5070, 4080...); Enter for the suggested one
-            pick = input(f"Type its number or name [{best + 1}]: ").strip()
+            # the number on the list, or part of the card's name (5070, 4080...); Enter for the marked one
+            pick = input(f"Type its number or name, or press Enter for {best + 1}: ").strip()
             if not pick:
                 i = best
                 break
@@ -301,7 +284,7 @@ def main():
         cfg["device"] = cards[i][0]                       # remembered by name, so it survives cards being re-ordered
         if os.path.exists(CONFIG):
             json.dump(cfg, open(CONFIG, "w"), indent=1)
-        say(f"Using {cards[i][0]}. To switch later, start with --choose-gpu.")
+        say(f"Using {cards[i][0]}.")
     dev = pick_device(torch, choice, strict=bool(a.device))
     gpu, vram = gpu_info(torch, dev)
 
