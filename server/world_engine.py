@@ -100,6 +100,16 @@ HOLD_SECS = 45              # at the start of a month, a detail piece waits this
 # headlines do to markets, and jobs lost to automation. 1.0 = full strength; 0.5 = half (Dec 2026: at full strength a
 # twenty-year run grew Bhutan sixty-fold and emptied 79% of Pakistan). How often things happen is unchanged.
 TRAJECTORY = 0.5
+# Universal basic income (ubi_month): now and then a government pays every adult the same monthly amount, funded by a
+# flat tax on income. With a tax of t (a share of everyone's income) paying everyone t of the average income, the
+# arithmetic is exact: inequality (Gini) falls to (1 - t) of what it was, and the income most people feel moves toward
+# the average. The tax is the funding, so the budget stays where it was. Measured effects of real cash programmes, put
+# in at half strength like every other variable (TRAJECTORY): less stress (Finland's 2017-18 experiment: recipients
+# rated their lives about 0.5 points higher, with no fall in work; Kenya's long-term trial), and a small drag on growth
+# from the higher tax. No country has a full national UBI today; the nearest were Iran's (2010) and Mongolia's (2010-12)
+# near-universal cash payments, so it is rare: about one adoption every five years worldwide, likelier in democracies,
+# in unequal countries and where automation has taken jobs; a debt crisis or a change of government can end it.
+UBI = dict(per_year=0.2, size=(0.08, 0.20), stress=0.06, growth=0.15, repeal_per_year=0.03, repeal_austerity=0.5)
 # Immigration and asylum laws: no fixed limits on who a country takes in. Each country has two laws, one for
 # migrants and one for refugees (1.0 = as it starts; lower is stricter). Now and then a government tightens one,
 # likelier the more newcomers have arrived lately and the more stressed its people are; or loosens one, likelier
@@ -304,12 +314,35 @@ AUTO_WHAT = ["warehouses switch to robots and self-driving forklifts", "banks re
 # share of protest waves where the government gives in to the main demand (Mass Mobilization "accommodation")
 CONCEDE = dict(dem=0.15, hyb=0.10, aut=0.06, mil=0.05)
 REFORMS = [  # what it does, and a rough yearly cost to the government as % of GDP (0: a law that costs the budget little)
-    ("expands public health coverage to millions more people", 1.0), ("raises the minimum wage", 0.0),
-    ("makes school free through secondary", 0.8), ("introduces paid parental leave", 0.3), ("expands pensions for older people", 1.0),
-    ("passes new protections for workers", 0.0), ("launches a national affordable-housing program", 0.5),
-    ("guarantees equal pay for women and men", 0.0), ("expands child benefits", 0.6), ("makes it easier for workers to form unions", 0.0),
-    ("passes stronger laws against domestic violence", 0.05), ("expands free school meals", 0.2),
-    ("widens unemployment support", 0.4), ("funds free job training for young people", 0.2)]
+    ("health", "expands public health coverage to millions more people", 1.0), ("min_wage", "raises the minimum wage", 0.0),
+    ("free_school", "makes school free through secondary", 0.8), ("parental_leave", "introduces paid parental leave", 0.3),
+    ("pensions", "expands pensions for older people", 1.0), ("worker_rights", "passes new protections for workers", 0.0),
+    ("housing", "launches a national affordable-housing program", 0.5), ("equal_pay", "guarantees equal pay for women and men", 0.0),
+    ("child_benefits", "expands child benefits", 0.6), ("unions", "makes it easier for workers to form unions", 0.0),
+    ("dv_law", "passes stronger laws against domestic violence", 0.05), ("school_meals", "expands free school meals", 0.2),
+    ("unemp_support", "widens unemployment support", 0.4), ("job_training", "funds free job training for young people", 0.2),
+    ("four_day", "moves to a four-day working week in the public sector and encourages it everywhere", 0.0),
+    ("wealth_tax", "brings in a tax on the largest fortunes", 0.0), ("job_guarantee", "guarantees a public job to anyone who wants work", 1.5),
+    ("childcare", "makes childcare free for every family", 0.5), ("decriminalize", "decriminalizes drug use, treating it as a health issue", 0.0),
+    ("land_reform", "redistributes farmland from the largest estates to families who work the land", 0.2)]
+# What each reform does beyond the news (which eases stress for two years, like all good news): a lasting change to the
+# lever it really moves, using the levers that passed the accuracy tests where there is one. Each country passes each
+# reform once; it builds up over two years (education over ten). Sizes are rough first settings, put in at the same
+# half strength as every other variable (TRAJECTORY). Levers:
+#   income: the income most people feel, % more   unemp: share of unemployment taken away   hours: working hours, in
+#   standard units between countries   edu / wealth: the education and wealth drivers, in standard units   gini: points
+#   off inequality   dens: crowding   hale: years of healthy life   stress: everyday stress (negative is less)
+REFORM_FX = dict(
+    health=dict(hale=1.0, stress=-0.01), min_wage=dict(income=1.0), free_school=dict(edu=0.3), parental_leave=dict(stress=-0.01),
+    pensions=dict(income=2.0), worker_rights=dict(stress=-0.01), housing=dict(dens=-0.05, stress=-0.01), equal_pay=dict(income=0.5),
+    child_benefits=dict(income=1.5), unions=dict(wealth=-0.1), dv_law=dict(stress=-0.01), school_meals=dict(income=0.5),
+    unemp_support=dict(stress=-0.015), job_training=dict(edu=0.1, unemp=0.05), four_day=dict(hours=-0.5),
+    wealth_tax=dict(wealth=-0.3), job_guarantee=dict(unemp=0.5), childcare=dict(income=1.0, stress=-0.01),
+    decriminalize=dict(stress=-0.005), land_reform=dict(gini=2.0))
+REFORM_SLOW = {"edu"}                      # levers that take ten years to build up (the others: two)
+# places that aren't sovereign countries can't pass national laws of their own (reforms, a basic income)
+TERRITORIES = {"ABW", "BMU", "CYM", "FRO", "GUF", "PYF", "GRL", "GLP", "GUM", "GGY", "HKG", "JEY", "MAC", "IMN", "MTQ", "MYT",
+               "NCL", "PRI", "REU", "ESH", "PSE", "SCG"}
 # Government money (world/debt.json, IMF World Economic Outlook). A reform is affordable when the budget can carry its cost
 # (the deficit stays within 3% of GDP and debt under the country's limit): then it's paid for with taxes. If not, it's
 # paid for with new borrowing, which adds to the deficit and the debt. Deficits drift back toward the country's own usual
@@ -532,13 +565,26 @@ class World:
         print(f"Drivers: education {len(out['edu'])}, wealth {len(out['wealth'])}, exclusion {len(out['excl'])} countries", flush=True)
         return out
 
+    def reform_fx(self, n):
+        """The lasting effects of the reforms a country has passed (see REFORM_FX), built up over time."""
+        out = {}
+        e = self.w["epoch"]
+        for key, since in (n.get("reforms") or {}).items():
+            for lever, v in REFORM_FX.get(key, {}).items():
+                ramp = min(1.0, max(0.0, (e - since) / (120 if lever in REFORM_SLOW else 24)))
+                out[lever] = out.get(lever, 0.0) + v * ramp
+        return out
+
     def drive(self, c, f):
         """A country's conditions with education and wealth laid on (see DRIVERS)."""
-        Z = getattr(self, "drivers", None)
-        if not Z:
-            return f
+        Z = getattr(self, "drivers", None) or dict(wealth={}, edu={}, excl={})
         f = dict(f)
         clip = lambda v, lo, hi: max(lo, min(hi, v))
+        rf = self.reform_fx(self.w["nations"][c]) if c in self.w["nations"] else {}
+        if rf.get("edu"):                              # reforms: schooling raises education, a wealth tax or unions spread wealth
+            f["pov"] = clip(f["pov"] - DRIVERS["edu"] * rf["edu"], -1.0, 1.0)
+        if rf.get("wealth"):
+            f["ineq"] = clip(f["ineq"] + DRIVERS["wealth"] * rf["wealth"], -2.0, 3.0)
         if c in Z["wealth"]:
             f["ineq"] = clip((1 - DRIVERS["wealth"]) * f["ineq"] + DRIVERS["wealth"] * clip(Z["wealth"][c], -1.0, 1.5), -2.0, 3.0)
         if c in Z["edu"]:
@@ -1308,7 +1354,13 @@ class World:
         for n in draw("reform", lambda n: free[n["gov"]] * (2.0 if n["protests"] else 1.0) * (0.5 + n["stab"]) * (1.0 if room(n) else 0.6),
                       fresh("reform")):
             mark(n, "reform"); n["stab"] += 0.02
-            what, cost = rnd.choice(REFORMS)
+            done = n.setdefault("reforms", {})
+            fits = [x for x in REFORMS if x[0] not in done and n["code"] not in TERRITORIES
+                    and (x[0] != "land_reform" or (((n.get("life") or {}).get("gini") or 0) > 40 and ((n.get("life") or {}).get("urban") or 100) < 60))]
+            if not fits:
+                continue
+            key, what, cost = rnd.choice(fits)
+            done[key] = self.w["epoch"]
             f = n.get("fiscal")
             how = ""
             if f and cost > 0:
@@ -1438,6 +1490,39 @@ class World:
                         m["mediation"] = 12
                     say(a, "UN", f"The UN Security Council and General Assembly meet in emergency session after the nuclear strike; "
                                  f"envoys fly to {the(a['name'])} and {the(b['name'])} to press for a ceasefire.")
+
+    def ubi_month(self, e, live, say):
+        """Universal basic income (see UBI). Its own random numbers, so the rest of the month is unchanged."""
+        rnd = random.Random(self.w["seed"] * 86028121 + e)
+        for n in live:
+            u = n.get("ubi")
+            if not u:
+                continue
+            p = monthly(UBI["repeal_per_year"]) + (monthly(UBI["repeal_austerity"]) if n.get("austerity", 0) > 0 else 0.0)
+            if rnd.random() < p:
+                n["ubi"] = None
+                yrs = max(1, (e - u["since"]) // 12)
+                say(n, "UBI", f"{cap(the(n['name']))} ends its basic income after {yrs} year{'s' if yrs != 1 else ''}"
+                              + (", one of the cuts in its bailout deal." if n.get("austerity", 0) > 0 else ", saying the tax that pays for it is too high."))
+        if rnd.random() >= monthly(UBI["per_year"]):
+            return
+        gov = dict(dem=1.0, hyb=0.4, aut=0.15, mil=0.05)
+        cands = [(n, gov[n["gov"]] * (0.5 + n.get("rich", 0.5)) * max(0.05, n["stab"]) ** 2 * (0.5 + ((n.get("life") or {}).get("gini") or 36) / 40)
+                  * (1 + 30 * ((n.get("tech") or {}).get("gap", 0.0) or 0.0) / 100) * (0.2 if n["conflict"] else 1.0))
+                 for n in live if not n.get("ubi") and n["code"] not in TERRITORIES]
+        tot = sum(w for _, w in cands)
+        if tot <= 0:
+            return
+        x = rnd.random() * tot
+        for n, w in cands:
+            x -= w
+            if x <= 0:
+                break
+        t = round(rnd.uniform(*UBI["size"]), 3)
+        gdp = (n.get("life") or {}).get("gdp") or n["stats"].get("gdp") or 10000
+        n["ubi"] = dict(t=t, since=e)
+        say(n, "UBI", f"{cap(the(n['name']))} passes a universal basic income: every adult gets the same payment each month, "
+                      f"about {int(round(t * 100))}% of the average income, paid for by a flat {int(round(t * 100))}% tax on all income.")
 
     def laws_month(self, e, live, say):
         """Immigration and asylum laws (see LAW_PER_YEAR). Its own random numbers, so the rest of the month is unchanged."""
@@ -1904,6 +1989,10 @@ class World:
             p["stress"] -= UN["funded"] * AID_RELIEF["stress"]; p["leave"] -= UN["funded"] * AID_RELIEF["leave"]
             if n["refugees_in"] > 0.002:
                 p["stress"] -= 0.5 * min(0.08, n["refugees_in"] * 10)
+        rf = self.reform_fx(n)                         # reforms: healthier lives, and the everyday stress some of them ease
+        p["stress"] += rf.get("stress", 0.0) - HAPPY_PUSH.get("life_expectancy", 0.0) * rf.get("hale", 0.0) / LE_SD
+        if n.get("ubi"):                               # a basic income: the security of a floor under everyone
+            p["stress"] -= UBI["stress"] * n["ubi"]["t"] / 0.15
         if n.get("un_pk", 0) > 0:                      # peacekeepers: safer roads and markets
             p["stress"] -= UN["pk_stress"]
         if n.get("sanctions", 0) > 0:                  # sanctions: shortages, lost jobs, people looking to leave
@@ -2395,6 +2484,7 @@ class World:
                 say(n, "OPENING", f"Courts and press in {the(n['name'])} win new independence; observers call it a full democracy.")
         self.good_news(rnd, live, dz, say)
         self.laws_month(e, live, say)
+        self.ubi_month(e, live, say)
         self.tech_month(e, live, say)
         self.markets_tick(e, date, rnd, live, dz, say, events)
         self.grow()
@@ -2501,8 +2591,15 @@ class World:
                 L["urban"] += (90.0 - L["urban"]) * 0.008 / 12
                 L["young"] += (63.0 - L["young"]) * 0.02 / 12
             unemp = max(1.0, min(40.0, L["unemp"] + (0 if usual else 0.3 * (ec.get("usual", 2.0) - ec.get("growth", 2.0)))))
-            n["feat"] = WK.features(dict(gdp=L["felt"], urban=L["urban"], unemp=unemp, gini=L["gini"], young=L["young"], net=L["net"],
-                                         emp=self.work_share(n["code"], L["young"], unemp), hours=(getattr(self, "hv_hours", None) or {}).get(n["code"], 0.0)))
+            u = (n.get("ubi") or {}).get("t", 0.0)            # a basic income: everyone gets u of the average, paid by a flat tax of u
+            rf = {k: v * TRAJECTORY for k, v in self.reform_fx(n).items()}     # reforms (see REFORM_FX), at TRAJECTORY strength
+            unemp = max(1.0, unemp - rf.get("unemp", 0.0) * max(0.0, unemp - 3.0))   # a job guarantee: down toward 3%
+            n["feat"] = WK.features(dict(gdp=(L["felt"] * (1 - u) + u * L["gdp"]) * (1 + rf.get("income", 0.0) / 100), urban=L["urban"], unemp=unemp,
+                                         gini=max(15.0, L["gini"] - rf.get("gini", 0.0)) * (1 - u), young=L["young"], net=L["net"],
+                                         emp=self.work_share(n["code"], L["young"], unemp),
+                                         hours=(getattr(self, "hv_hours", None) or {}).get(n["code"], 0.0) + rf.get("hours", 0.0)))
+            if rf.get("dens"):
+                n["feat"]["dens"] = round(max(-1.0, n["feat"]["dens"] + rf["dens"]), 4)
             n["gdp_now"] = round(L["gdp"])
 
     # ------------------------------------------------------------------ markets and trade
@@ -2637,6 +2734,7 @@ class World:
             dev -= 0.3 if n.get("sanctions") else 0
             dev -= 0.15 * spike * (0.5 + poor)
             dev -= 0.2 if n["coup_recent"] else 0
+            dev -= UBI["growth"] * (n.get("ubi") or {}).get("t", 0.0) / 0.15     # the tax that pays for a basic income
             g = ec["growth"] + 0.08 * (ec["usual"] - ec["growth"]) + TRAJECTORY * dev      # swings at TRAJECTORY strength
             infl, g = max(-3.0, min(400.0, infl)), max(-20.0, min(15.0, g))
             was = ec.get("stag", False)
