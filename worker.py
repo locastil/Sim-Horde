@@ -264,8 +264,20 @@ def main():
         print("\nThis PC has more than one graphics card. Which one should power the world?")
         for i, (nm, gb) in enumerate(cards):
             print(f"  {i + 1}) {nm} ({gb:.0f} GB){'   <- most memory' if i == best else ''}")
-        pick = input(f"Number [{best + 1}]: ").strip()
-        i = int(pick) - 1 if pick.isdigit() and 1 <= int(pick) <= len(cards) else best
+        while True:
+            # the number on the list, or part of the card's name (5070, 4080...); Enter for the suggested one
+            pick = input(f"Type its number or name [{best + 1}]: ").strip()
+            if not pick:
+                i = best
+                break
+            if pick.isdigit() and 1 <= int(pick) <= len(cards):
+                i = int(pick) - 1
+                break
+            named = [k for k, (nm, _) in enumerate(cards) if pick.lower() in nm.lower()]
+            if len(named) == 1:
+                i = named[0]
+                break
+            print(f"  No single card matches '{pick}'. Type 1 to {len(cards)}, or part of the name, like {cards[0][0].split()[-1]}.")
         choice = f"cuda:{i}"
         cfg["device"] = cards[i][0]                       # remembered by name, so it survives cards being re-ordered
         if os.path.exists(CONFIG):
