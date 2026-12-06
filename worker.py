@@ -236,6 +236,22 @@ def load_from_coordinator(server, key):
     return K, data
 
 
+def switch_asked(card, secs=8):
+    """At each start on a PC with more than one card: say which one is in use, and give a few seconds to press C
+    to pick another (Windows)."""
+    try:
+        import msvcrt
+    except ImportError:
+        return False
+    print(f"\nUsing {card}. Press C in the next {secs} seconds to choose another graphics card.", flush=True)
+    end = time.time() + secs
+    while time.time() < end:
+        if msvcrt.kbhit() and msvcrt.getwch().lower() == "c":
+            return True
+        time.sleep(0.05)
+    return False
+
+
 def main():
     ap = argparse.ArgumentParser(description="Lend your GPU to the Sim Horde")
     ap.add_argument("--name", default=None, help="name shown on the leaderboard")
@@ -257,7 +273,10 @@ def main():
 
     import torch
     choice = a.device or (None if a.choose_gpu else cfg.get("device"))
-    if not choice and torch.cuda.is_available() and torch.cuda.device_count() > 1 and sys.stdin.isatty():
+    multi = torch.cuda.is_available() and torch.cuda.device_count() > 1 and sys.stdin.isatty()
+    if choice and multi and not a.device and switch_asked(choice):
+        choice = None
+    if not choice and multi:
         # more than one card (say a laptop GPU and an external one): ask once, remember it
         cards = [(torch.cuda.get_device_name(i), torch.cuda.get_device_properties(i).total_memory / 2**30) for i in range(torch.cuda.device_count())]
         best = max(range(len(cards)), key=lambda i: cards[i][1])
