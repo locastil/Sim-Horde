@@ -3,7 +3,7 @@ rem Sim Horde for Windows. Double-click to start.
 setlocal
 cd /d "%~dp0"
 title Sim Horde
-if exist horde_env\Scripts\python.exe goto run
+if exist horde_env\Lib\site-packages\torch goto run
 
 rem ---- Find Python 3.10 or newer ----
 set "PY="

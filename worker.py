@@ -245,6 +245,7 @@ def main():
     ap.add_argument("--choose-gpu", action="store_true", help="pick which graphics card to use again (asked once, then remembered)")
     ap.add_argument("--once", action="store_true", help="run a single job, then stop")
     ap.add_argument("--max-agents", type=int, default=0, help="skip jobs bigger than this (for small GPUs)")
+    ap.add_argument("--pause", type=float, default=0.0, help="seconds to rest between pieces, so the computer stays smooth to use")
     a = ap.parse_args()
 
     cfg = json.load(open(CONFIG)) if os.path.exists(CONFIG) else {}
@@ -313,6 +314,8 @@ def main():
             idle = min(idle * 2, 120)
             continue
         idle = 5
+        if a.pause > 0:
+            time.sleep(a.pause)
         if job.get("kind") == "scenario":
             import world_kernel as WK
             p = job.get("payload") or {}

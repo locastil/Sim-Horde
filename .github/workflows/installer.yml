@@ -12,6 +12,9 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
+      # keep every file byte for byte as it is in the repo: Windows would otherwise turn line endings into CRLF,
+      # which changes the kernel's fingerprint and the coordinator turns the app away as out of date
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - name: Install Inno Setup if missing
         shell: pwsh
