@@ -252,8 +252,8 @@ def main():
     server = a.server or cfg.get("server") or find_server()
     name = a.name or cfg.get("name")
     if not name:
-        print("\nWelcome to the Sim Horde. Pick a name for the leaderboard (anything, not your real name if you'd rather not).")
-        name = (input("Name: ").strip()[:32] if sys.stdin and sys.stdin.isatty() else "") or platform.node()[:24]
+        print("\nWelcome to the Sim Horde. Type a name for the volunteers list, or just press Enter to stay anonymous.")
+        name = (input("Name (Enter for anonymous): ").strip()[:32] if sys.stdin and sys.stdin.isatty() else "") or "Anonymous desktop"
 
     import torch
     choice = a.device or cfg.get("device")
