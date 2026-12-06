@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-04",
+ "updated": "2026-12-05",
  "baseline": {
   "happiness": 0.78,
   "happiness_note": "the simulation's match with real happiness surveys in its own 2015-2023 run",
@@ -624,6 +624,17 @@
    },
    "status": "kept",
    "why": "Mostly in line: about 1.7 coups a year (real: 2 to 6 attempts), 5 new conflicts (real: about 5 to 10 onsets), 33 waves of protest, 40 elections, 3 to 9 sanctions, tariffs and deals. The exception was nuclear use: two in the first eight months (India and Pakistan, then Israel and Syria), from odds running near 17% a year with four hot wars, 10 to 15 times the published estimates. Tuned in December 2026: wars where one side has nuclear weapons from 3% to 0.5% a year, and capped at a single tactical strike (a full exchange needs two nuclear sides); wars between nuclear powers from 8% to 2%. Today's world now sits near 3 to 4% a year, about one use in 25 to 30 years: still above expert estimates, which fits a world with several hot wars. The two uses that already happened stay in this world's history."
+  },
+  {
+   "id": "un",
+   "name": "The United Nations",
+   "what": "One body acting on the world's crises, on rules taken from how the real one works. Emergency appeals for the countries in most need (war, a nuclear strike, refugees arriving, runaway prices, war damage, a collapse in happiness), the neediest and poorest first, at most 40 at once and about half funded, so they bring half the relief of full aid; refugee hosts with an appeal feel half the strain. Special envoys to wars, which make a ceasefire likelier. Peacekeeping missions sent by the Security Council, about one new mission a year and at most 11 at once, to wars and to countries just out of one; a permanent member vetoes any mission against itself or a close ally. With peacekeepers a war ends about twice as fast and a new one is about 60% less likely to start. After a nuclear strike, emergency sessions and envoys to both sides.",
+   "source": "Number of appeals and how much of them gets funded: UN OCHA, 2019-2024. Number of peacekeeping missions: UN Department of Peace Operations (11 today). What peacekeepers do: Fortna (2008); Hultman, Kathman & Shannon (2014). The veto: the UN Charter (Article 27).",
+   "quick": {
+    "note": "Two simulated years on a copy of the current world: appeals for Somalia, Mali and Pakistan first, 27 open by the end; envoys for Sudan, Myanmar, Russia and Ukraine, Yemen and others; peacekeepers to Mali and Indonesia; a mission to Pakistan blocked by China's veto"
+   },
+   "status": "next",
+   "why": "Added in December 2026, after the first month of a new world brought a tactical nuclear strike between India and Pakistan and pulled South Asia and much of Africa down. It runs in the world now, set from the real figures above; the full test against real changes in happiness is next."
   }
  ],
  "migration_baseline": {
