@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06",
+ "updated": "2026-12-07",
  "baseline": {
   "happiness": 0.78,
   "happiness_note": "the simulation's match with real happiness surveys in its own 2015-2023 run",
@@ -81,6 +81,10 @@
   {
    "date": "2026-12-05",
    "text": "Good news for health and technology was being counted wrongly: in the poorest countries the weights went negative, and the two came up about 34 and 30 times a year instead of 4 and 5. Fixed."
+  },
+  {
+   "date": "2026-12-07",
+   "text": "The first version of the real-pace swings also tripled the steady drag from wars, sanctions and high interest rates, so 35 countries lost more than 30% of their income in fourteen years and 23 got stuck at the lowest growth allowed. Only the random good and bad years are larger now, and price jumps fade instead of building up for good."
   }
  ],
  "items": [
@@ -636,13 +640,24 @@
   {
    "id": "strength",
    "name": "Every variable at half strength",
-   "what": "One setting for how hard everything moves the world once it starts from the real data: everything that weighs on people or eases things for them (conflict, prices, good news, aid, sanctions, healthy life, working hours, exclusion), education and wealth, who leaves and why, refugees fleeing, births falling with income, swings in growth, what headlines do to markets, and jobs lost to automation. How often things happen is unchanged.",
+   "what": "One setting for how hard everything moves the world once it starts from the real data: everything that weighs on people or eases things for them (conflict, prices, good news, aid, sanctions, healthy life, working hours, exclusion), education and wealth, who leaves and why, refugees fleeing, births falling with income, what wars, sanctions and interest rates do to growth, what headlines do to markets, and jobs lost to automation. How often things happen is unchanged. Since December 7, the random good and bad years in growth and prices, and how many people emigrate, run at the real pace instead (see Real-pace trajectories).",
    "source": "Strength test: the same real world and random seed run ten simulated years at full strength and at half; the order of countries by happiness compared with the real life-satisfaction surveys on each half of the countries, after one, five and ten years, plus the usual stability checks.",
    "quick": {
     "note": "Survey match, half A / half B. Full: 0.820 / 0.828 (year 1), 0.793 / 0.807 (year 5), 0.814 / 0.806 (year 10). Half: 0.806 / 0.813, 0.799 / 0.818, 0.804 / 0.805. After ten years: 33 against 28 countries in conflict, 3.9 against 3.6 coups a year, 8.944 against 8.949 billion people."
    },
    "status": "kept",
    "why": "Added December 5, 2026, after a twenty-year run at full strength grew Bhutan sixty-fold and emptied 79% of Pakistan. Half strength matched the surveys about as well (every difference within about 0.01), and the world ran a little calmer; both passed the stability checks."
+  },
+  {
+   "id": "trajectories",
+   "name": "Real-pace trajectories",
+   "what": "Every path the world follows was measured against how the real world moved from 2011 to 2024, and set to the real pace. Growth's good and bad years are now about three times what they were (about ±3 points around a country's usual pace, as in real life), and prices jump around about two and a half times as much, fading within a year or so. Unemployment, which used to stand still, now rises about 0.4 points for every point growth runs below a country's usual pace and drifts back over about five years (Okun's law). Internet spreads a little slower (closing 6.7% of the gap a year instead of 8%), and emigration is back to full strength. Wars, sanctions and interest rates still weigh on growth at half strength.",
+   "source": "World Bank: GDP per person growth (NY.GDP.PCAP.KD.ZG), inflation (FP.CPI.TOTL.ZG), unemployment (SL.UEM.TOTL.ZS), internet use (IT.NET.USER.ZS), urban population (SP.URB.TOTL.IN.ZS), net migration (SM.POP.NETM), population; healthy life expectancy (WHO). 2011-2024, compared with the simulated world after about twelve years. No happiness data used.",
+   "quick": {
+    "note": "Already at the real pace: long-run income growth (median 1.5% a year real, 1.9% simulated), city growth, healthy-life gains and population growth. Changed: growth swings (±1 simulated against ±3 real), price swings (-0.7 to +1.7 against -2.4 to +5), unemployment (frozen against about half a point a year), internet (8% against 6.7% of the gap a year), emigration (top losers -2.0 against -3.9 per 1,000 a year). After fourteen simulated years, countries' happiness moved 0.51 points on average, close to the real 0.53 over a decade."
+   },
+   "status": "next",
+   "why": "Added December 7, 2026. Still open: a few small countries next to wars (Djibouti, Eritrea, the Central African Republic) grow 7-9% a year from arriving refugees, against a real top of about 3%."
   },
   {
    "id": "laws",

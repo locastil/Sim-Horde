@@ -75,6 +75,26 @@ def sim_version():
 STATE_DIR = os.path.join(HERE, "data", "world_state")
 if not os.path.isdir(STATE_DIR) and os.path.isdir(os.path.join(HERE, "world_state")):
     STATE_DIR = os.path.join(HERE, "world_state")
+# A world started in the past, for checking the simulation against what really happened (hindcast_tune.py): its
+# figures come from another folder (SIM_WORLD_DIR, e.g. world_2014), file by file, falling back to world\ for any
+# file it doesn't have; SIM_START ("2014-12") sets its first month. Unset, the world starts today as always.
+def wfile(name):
+    o = os.environ.get("SIM_WORLD_DIR")
+    if o:
+        p = os.path.join(o if os.path.isabs(o) else os.path.join(HERE, o), name)
+        if os.path.exists(p):
+            return p
+    return os.path.join(HERE, "world", name)
+
+
+def start_month():
+    s = os.environ.get("SIM_START")
+    if s:
+        y, m = s.split("-")
+        return time.struct_time((int(y), int(m), 1, 0, 0, 0, 0, 1, -1))
+    return time.localtime()
+
+
 EPOCH_DAYS = 30
 SHARD_AGENTS = 40_000       # one piece of the world: small enough for a phone to run a month in seconds
 NATION_MAX = 40_000         # the most simulated people any one nation gets (so every piece fits a phone)
@@ -100,6 +120,29 @@ HOLD_SECS = 45              # at the start of a month, a detail piece waits this
 # headlines do to markets, and jobs lost to automation. 1.0 = full strength; 0.5 = half (Dec 2026: at full strength a
 # twenty-year run grew Bhutan sixty-fold and emptied 79% of Pakistan). How often things happen is unchanged.
 TRAJECTORY = 0.5
+# FLOW: the same for people moving between countries and for births: who leaves and why, people emigrating, refugees
+# fleeing a war, births falling as incomes rise (split from TRAJECTORY Dec 6, 2026, so the two can be tuned apart:
+# tune_strengths.py). 0.5 = half strength.
+FLOW = 0.5
+# The world's own trajectories, set from how the real world moved in 2011-2024 (World Bank figures via Our World in
+# Data; Dec 7, 2026), so each condition changes at a real pace. Measured against a world run twelve years:
+#   SWING       the year-to-year ups and downs of growth: real ones are about three times what the world had at half
+#               strength (middle 80% of years within -3.2 to +2.8 points of a country's usual pace; the world: -1 to +0.4)
+#   INFL_SWING  the same for prices (real: -2.4 to +5 points around a country's usual inflation; the world: -0.7 to +1.7)
+#   OKUN        unemployment now follows the economy and stays there (Okun's law: about 0.4 points more unemployment a
+#               year for each point of growth below the usual pace), drifting back toward the country's own level over
+#               about five years (real: a typical country's unemployment moves about half a point from year to year;
+#               the world had held it still)
+#   NET_SPREAD  internet use closes this share of the gap to 98% a year (real: 6.7%; was 8%)
+#   MIG_FLOW    people emigrating, at full strength (real: the 10% of countries losing the most lose 3.9 per 1,000 a
+#               year; the world at half strength lost 2.0). Refugees stay at FLOW.
+# Income's long-run growth (real: median 1.5% a year, middle 80% -1.1 to +3.9; the world: 1.9, -1.2 to +3.9),
+# cities' growth and healthy-life gains already move at the real pace.
+SWING = 1.5
+INFL_SWING = 2.5
+OKUN = dict(per_point=0.4, back=0.2)
+NET_SPREAD = 0.067
+MIG_FLOW = 1.0
 # Universal basic income (ubi_month): now and then a government pays every adult the same monthly amount, funded by a
 # flat tax on income. With a tax of t (a share of everyone's income) paying everyone t of the average income, the
 # arithmetic is exact: inequality (Gini) falls to (1 - t) of what it was, and the income most people feel moves toward
@@ -339,7 +382,12 @@ REFORM_FX = dict(
     unemp_support=dict(stress=-0.015), job_training=dict(edu=0.1, unemp=0.05), four_day=dict(hours=-0.5),
     wealth_tax=dict(wealth=-0.3), job_guarantee=dict(unemp=0.5), childcare=dict(income=1.0, stress=-0.01),
     decriminalize=dict(stress=-0.005), land_reform=dict(gini=2.0))
-REFORM_SLOW = {"edu"}                      # levers that take ten years to build up (the others: two)
+REFORM_SLOW = {"edu"}
+# A delayed answer to hard times (reform_test.py and reform_followup.py, Dec 2026, OECD social spending and the World
+# Happiness Report): social spending rises about two years after people were unhappier than their own usual level.
+# REFORM_GRIEF: how much likelier a reform is per point a country's happiness was below its usual level two years ago
+# (x e^(GRIEF x dip)). 0 until the reform timing test (reform_timing_test.py) shows it helps.
+REFORM_GRIEF = 0.0                      # levers that take ten years to build up (the others: two)
 # places that aren't sovereign countries can't pass national laws of their own (reforms, a basic income)
 TERRITORIES = {"ABW", "BMU", "CYM", "FRO", "GUF", "PYF", "GRL", "GLP", "GUM", "GGY", "HKG", "JEY", "MAC", "IMN", "MTQ", "MYT",
                "NCL", "PRI", "REU", "ESH", "PSE", "SCG"}
@@ -464,7 +512,7 @@ class World:
         self.towns = self.load_local()
         self.drivers = self.load_drivers()
         try:
-            self.county_edu = json.load(open(os.path.join(HERE, "world", "us_county_edu.json"), encoding="utf-8"))["counties"]
+            self.county_edu = json.load(open(wfile("us_county_edu.json"), encoding="utf-8"))["counties"]
             print(f"US county education and inequality: {len(self.county_edu)} counties", flush=True)
         except (OSError, ValueError, KeyError):
             self.county_edu = {}
@@ -510,11 +558,11 @@ class World:
         self.theta = self.load_theta()
         self.load_trade()
         try:
-            self.mig_vars = json.load(open(os.path.join(HERE, "world", "migration_vars.json")))
+            self.mig_vars = json.load(open(wfile("migration_vars.json")))
         except (OSError, ValueError):
             self.mig_vars = {}
         try:
-            hv = json.load(open(os.path.join(HERE, "world", "happiness_vars.json")))
+            hv = json.load(open(wfile("happiness_vars.json")))
             self.hard = {c: sum(b * hv.get(k, {}).get(c, 0.0) for k, b in HAPPY_PUSH.items()) for c in self.w["nations"]}
             self.hv_le = hv.get("life_expectancy", {})
             self.hv_hours = hv.get("working_hours", {})
@@ -530,7 +578,7 @@ class World:
         the country's own unemployment after day one. Without the figure: 60% of those 15+ who aren't unemployed."""
         if not hasattr(self, "_emp"):
             try:
-                self._emp = {k: v[0] for k, v in json.load(open(os.path.join(HERE, "world", "employment.json")))["ratio"].items()}
+                self._emp = {k: v[0] for k, v in json.load(open(wfile("employment.json")))["ratio"].items()}
             except (OSError, ValueError, KeyError):
                 self._emp = {}
             self._emp_u0 = {}
@@ -551,7 +599,7 @@ class World:
     def load_drivers(self):
         """Education, wealth and exclusion z-scores by country (see DRIVERS); empty if world/drivers.json is missing."""
         try:
-            D = json.load(open(os.path.join(HERE, "world", "drivers.json"), encoding="utf-8"))["countries"]
+            D = json.load(open(wfile("drivers.json"), encoding="utf-8"))["countries"]
         except (OSError, ValueError, KeyError):
             return {}
         def z(key):
@@ -564,6 +612,11 @@ class World:
         out = dict(edu=z("lays"), wealth=z("top10_wealth"), excl=z("excluded"))
         print(f"Drivers: education {len(out['edu'])}, wealth {len(out['wealth'])}, exclusion {len(out['excl'])} countries", flush=True)
         return out
+
+    def dip(self, n):
+        """How far below its own usual level a country's happiness was two years ago (0 if above, or not yet known)."""
+        hh, u = n.get("hh") or [], n.get("happy_usual")
+        return max(0.0, u - hh[0]) if u is not None and len(hh) >= 25 else 0.0
 
     def reform_fx(self, n):
         """The lasting effects of the reforms a country has passed (see REFORM_FX), built up over time."""
@@ -593,11 +646,11 @@ class World:
 
     def load_local(self):
         try:
-            d = json.load(open(os.path.join(HERE, "world", "local.json"), encoding="utf-8"))
+            d = json.load(open(wfile("local.json"), encoding="utf-8"))
         except (OSError, ValueError):
             return {}
         try:
-            gdl = json.load(open(os.path.join(HERE, "world", "town_gdl.json"), encoding="utf-8"))["codes"]
+            gdl = json.load(open(wfile("town_gdl.json"), encoding="utf-8"))["codes"]
         except (OSError, ValueError, KeyError):
             gdl = []
         T = {}
@@ -756,7 +809,7 @@ class World:
 
     def load_counties(self):
         """US county figures (world/us_counties_cdc.json); fetched once if missing (needs internet)."""
-        path = os.path.join(HERE, "world", "us_counties_cdc.json")
+        path = wfile("us_counties_cdc.json")
         if not os.path.exists(path):
             try:
                 sys.path.insert(0, os.path.join(HERE, "world"))
@@ -775,7 +828,7 @@ class World:
 
     def load_regions(self):
         """Regions of every country (world/regions.json); fetched once if missing (needs internet)."""
-        path = os.path.join(HERE, "world", "regions.json")
+        path = wfile("regions.json")
         if not os.path.exists(path):
             try:
                 sys.path.insert(0, os.path.join(HERE, "world"))
@@ -799,7 +852,7 @@ class World:
 
     def reload_oecd(self):
         """The OECD check can arrive after a restart (world/regions.json re-downloaded): pick it up when the file changes."""
-        path = os.path.join(HERE, "world", "regions.json")
+        path = wfile("regions.json")
         try:
             m = os.path.getmtime(path)
         except OSError:
@@ -816,7 +869,7 @@ class World:
         """Conflicts the world started with get who's fighting from world/today.json (re-read each start, so a
         fresher download adds the armed groups); any other conflict without it is taken as fighting at home."""
         try:
-            today = json.load(open(os.path.join(HERE, "world", "today.json"), encoding="utf-8")).get("conflicts", {})
+            today = json.load(open(wfile("today.json"), encoding="utf-8")).get("conflicts", {})
         except (OSError, ValueError):
             today = {}
         N = self.w["nations"]
@@ -993,7 +1046,7 @@ class World:
         """Once, for worlds made before conflicts had a size: today's real conflicts take their UCDP size
         (major at 1,000+ battle deaths a year); conflicts the simulation started count as minor."""
         try:
-            today = json.load(open(os.path.join(HERE, "world", "today.json"), encoding="utf-8")).get("conflicts", {})
+            today = json.load(open(wfile("today.json"), encoding="utf-8")).get("conflicts", {})
         except (OSError, ValueError):
             today = {}
         for c, n in self.w["nations"].items():
@@ -1006,7 +1059,7 @@ class World:
         """Once, for worlds made before refugee flows were capped: an uncapped flight from war zones had emptied
         some countries (and overfilled their neighbours) far beyond anything real. Put every country back to its
         real share of today's simulated world population, keeping the world total."""
-        src = os.path.join(self.engine_dir, "sim_data", "world", "nations.json")
+        src = (wfile("nations.json") if os.path.exists(wfile("nations.json")) else os.path.join(self.engine_dir, "sim_data", "world", "nations.json"))
         try:
             d = json.load(open(src, encoding="utf-8"))
         except (OSError, ValueError):
@@ -1026,7 +1079,7 @@ class World:
         print(f"Population repaired after the refugee-flow fix: {moved / 2 / 1e6:,.0f} million people put back where they belong")
 
     def create(self, target_agents, seed):
-        src = os.path.join(self.engine_dir, "sim_data", "world", "nations.json")
+        src = (wfile("nations.json") if os.path.exists(wfile("nations.json")) else os.path.join(self.engine_dir, "sim_data", "world", "nations.json"))
         if not os.path.exists(src):
             raise SystemExit("No world data yet: run  python world/world_data.py  first.")
         d = json.load(open(src, encoding="utf-8"))
@@ -1056,10 +1109,10 @@ class World:
         # a copy of the real world today: countries in armed conflict now start in conflict (world/today.json)
         today = {}
         try:
-            today = json.load(open(os.path.join(HERE, "world", "today.json"), encoding="utf-8"))
+            today = json.load(open(wfile("today.json"), encoding="utf-8"))
         except (OSError, ValueError):
             print("No world/today.json: the world starts with every country at peace (run world/today_data.py).")
-        start = time.localtime()
+        start = start_month()
         for c, x in today.get("conflicts", {}).items():
             if c in N:
                 N[c].update(conflict=True, conflict_since=-12 * max(0, start.tm_year - int(x.get("since", start.tm_year))),
@@ -1156,12 +1209,12 @@ class World:
         got = {}
         for f in ("trade.json", "economy.json"):
             try:
-                for c, v in json.load(open(os.path.join(self.engine_dir, "sim_data", "world", f))).get("countries", {}).items():
+                for c, v in json.load(open(wfile(f) if os.path.exists(wfile(f)) else os.path.join(self.engine_dir, "sim_data", "world", f))).get("countries", {}).items():
                     got.setdefault(c, {}).update(v)
             except (OSError, ValueError):
                 pass
         try:
-            typical = json.load(open(os.path.join(HERE, "world", "inflation.json"), encoding="utf-8"))["countries"]
+            typical = json.load(open(wfile("inflation.json"), encoding="utf-8"))["countries"]
         except (OSError, ValueError, KeyError):
             typical = {}
         for c, n in self.w["nations"].items():
@@ -1194,7 +1247,7 @@ class World:
                                  usual_real=g is not None, rate=round(anchor + 0.5, 2), stag=False, real=infl is not None,
                                  anchor_set=bool(INFL_REAL_ANCHOR and c in typical))
         try:
-            debt = json.load(open(os.path.join(HERE, "world", "debt.json"), encoding="utf-8"))["countries"]
+            debt = json.load(open(wfile("debt.json"), encoding="utf-8"))["countries"]
         except (OSError, ValueError, KeyError):
             debt = {}
             print("world/debt.json is missing: debts are estimated (run update_debt.bat)")
@@ -1266,7 +1319,7 @@ class World:
         richer countries, nearby ones, and the places migrants already go."""
         real_in = sum(max(0.0, n.get("netmig_real") or 0.0) for n in live)
         month_total = (real_in or 0.0007 * sum(n["pop"] for n in live)) / 12
-        push = lambda c: math.exp(max(-3.0, min(3.0, TRAJECTORY * sum(b * self.mig_vars.get(k, {}).get(c, 0.0) for k, b in MIG_PUSH.items()))))
+        push = lambda c: math.exp(max(-3.0, min(3.0, FLOW * sum(b * self.mig_vars.get(k, {}).get(c, 0.0) for k, b in MIG_PUSH.items()))))
         want = {n["code"]: n["pop"] * n["last"]["leave"] / 1000 / 12 * push(n["code"]) for n in live if n["last"] and not (n["conflict"] and n.get("conflict_level", 1) == 2)}
         if OWN_WORLD:
             # the real world's total only sets the scale, once; after that, more people wanting to leave means more go
@@ -1294,7 +1347,7 @@ class World:
             n["migrants_in"] = 0.0
             n.setdefault("mig_year", 0.0)
         for o in live:
-            out = min(want.get(o["code"], 0.0) * k, o["pop"] * 0.002) * TRAJECTORY
+            out = min(want.get(o["code"], 0.0) * k, o["pop"] * 0.002) * MIG_FLOW
             if out <= 0:
                 continue
             nb = set(o["borders"])
@@ -1351,7 +1404,8 @@ class World:
         room = lambda n, cost=0.5: (n.get("fiscal") or {}).get("bal", -3) - cost >= -FISCAL["max_deficit"] and \
             (n.get("fiscal") or {}).get("debt", 50) <= debt_limit(n)
         # social reforms: likelier in freer countries, after people have protested for them, and when there's money
-        for n in draw("reform", lambda n: free[n["gov"]] * (2.0 if n["protests"] else 1.0) * (0.5 + n["stab"]) * (1.0 if room(n) else 0.6),
+        for n in draw("reform", lambda n: free[n["gov"]] * (2.0 if n["protests"] else 1.0) * (0.5 + n["stab"]) * (1.0 if room(n) else 0.6)
+                      * math.exp(REFORM_GRIEF * self.dip(n)),
                       fresh("reform")):
             mark(n, "reform"); n["stab"] += 0.02
             done = n.setdefault("reforms", {})
@@ -1693,7 +1747,7 @@ class World:
     def nuke_lat(self, c):
         if not hasattr(self, "_latlng"):
             try:
-                self._latlng = {x["iso3"]: x.get("latlng") or [0, 0] for x in json.load(open(os.path.join(HERE, "world", "base_nations.json"), encoding="utf-8"))["nations"]}
+                self._latlng = {x["iso3"]: x.get("latlng") or [0, 0] for x in json.load(open(wfile("base_nations.json"), encoding="utf-8"))["nations"]}
             except (OSError, ValueError, KeyError):
                 self._latlng = {}
         return (self._latlng.get(c) or [0, 0])[0]
@@ -1822,7 +1876,7 @@ class World:
         if not hasattr(self, "_nuke_towns"):
             T = {}
             try:
-                for t in json.load(open(os.path.join(HERE, "world", "local.json"), encoding="utf-8"))["towns"]:
+                for t in json.load(open(wfile("local.json"), encoding="utf-8"))["towns"]:
                     if t[4]:
                         T.setdefault(t[4], []).append((t[1], t[2], t[3], t[0]))
             except (OSError, ValueError, KeyError):
@@ -1840,7 +1894,7 @@ class World:
         """The country's capital among its towns (world/capitals.json, matched by name), or None."""
         if not hasattr(self, "_capitals"):
             try:
-                d = json.load(open(os.path.join(HERE, "world", "capitals.json"), encoding="utf-8"))
+                d = json.load(open(wfile("capitals.json"), encoding="utf-8"))
                 al = d.get("also", {})
                 self._capitals = {k: al.get(v, v) for k, v in d["capitals"].items()}
             except (OSError, ValueError, KeyError):
@@ -2410,7 +2464,7 @@ class World:
             n.setdefault("mig_year", 0.0)
         for n in live:
             if n["conflict"]:
-                out = n["pop"] * min(n["last"]["leave"], REFUGEE_CAP[n.get("conflict_level", 1)]) / 1000 / 12 * TRAJECTORY
+                out = n["pop"] * min(n["last"]["leave"], REFUGEE_CAP[n.get("conflict_level", 1)]) / 1000 / 12 * FLOW
                 nb = [N[b] for b in n["borders"] if b in N]
                 if nb and out > 0:
                     n["pop"] -= out; n["mig_year"] = n.get("mig_year", 0.0) - out
@@ -2491,6 +2545,10 @@ class World:
         for n in live:
             n["stab"] = max(0.02, min(0.98, n["stab"]))
             n["series"] = (n["series"] + [[e, round(n["last"]["civ"], 4), round(n["last"]["stress"], 3)]])[-240:]
+            h = n["last"].get("happy")                  # happiness memory: the last two years, and the usual level (about five years)
+            if h is not None:
+                n["hh"] = ((n.get("hh") or []) + [round(h, 3)])[-25:]
+                n["happy_usual"] = round(h if n.get("happy_usual") is None else n["happy_usual"] + (h - n["happy_usual"]) / 60, 4)
         if not W.get("warmup") and not W.get("scale_fix") and (e % 12 == 0 or "happy_fit" not in W):
             self.fit_happiness()          # worlds from before 1.6 still refit yearly; newer ones keep the scale set at day one
         if e % 12 == 0:
@@ -2508,7 +2566,7 @@ class World:
     def raw_nations(self):
         if not getattr(self, "_raw", None):
             try:
-                d = json.load(open(os.path.join(self.engine_dir, "sim_data", "world", "nations.json"), encoding="utf-8"))
+                d = json.load(open((wfile("nations.json") if os.path.exists(wfile("nations.json")) else os.path.join(self.engine_dir, "sim_data", "world", "nations.json")), encoding="utf-8"))
                 self._raw = {r["iso3"]: r for r in (d["nations"] if isinstance(d, dict) else d)}
             except (OSError, ValueError, KeyError):
                 self._raw = {}
@@ -2527,7 +2585,7 @@ class World:
         """Births minus deaths, percent a year, for a country in a year (nearest year the data has)."""
         if not hasattr(self, "_births"):
             try:
-                self._births = json.load(open(os.path.join(HERE, "world", "births.json"), encoding="utf-8"))["rates"]
+                self._births = json.load(open(wfile("births.json"), encoding="utf-8"))["rates"]
             except (OSError, ValueError, KeyError):
                 self._births = {}
                 print("world/births.json is missing: populations only change by migration (run update_births.bat)")
@@ -2559,7 +2617,7 @@ class World:
                         n["gdp0"] = (n.get("life") or {}).get("gdp")
                     if n.get("nat0") is not None:
                         g0, g1 = n.get("gdp0"), (n.get("life") or {}).get("gdp")
-                        drop = TRAJECTORY * BIRTH_TRANSITION * math.log(g1 / g0) if g0 and g1 else 0.0
+                        drop = FLOW * BIRTH_TRANSITION * math.log(g1 / g0) if g0 and g1 else 0.0
                         nat = max(-2.0, min(4.0, n["nat0"] - max(0.0, drop)))
                 else:
                     nat = self.natural_rate(c, year)
@@ -2587,10 +2645,17 @@ class World:
                 rate = (g - L["natinc"]) / 100
                 L["gdp"] *= (1 + rate) ** (1 / 12)
                 L["felt"] *= (1 + (rate * share if rate > 0 else rate)) ** (1 / 12)
-                L["net"] += (98.0 - L["net"]) * 0.08 / 12
+                L["net"] += (98.0 - L["net"]) * NET_SPREAD / 12
                 L["urban"] += (90.0 - L["urban"]) * 0.008 / 12
                 L["young"] += (63.0 - L["young"]) * 0.02 / 12
-            unemp = max(1.0, min(40.0, L["unemp"] + (0 if usual else 0.3 * (ec.get("usual", 2.0) - ec.get("growth", 2.0)))))
+            # unemployment follows the economy (see OKUN): up when growth runs below the usual pace, down when above,
+            # drifting back toward the country's own level
+            L.setdefault("unemp0", L["unemp"])
+            if not usual:
+                for _ in range(months):
+                    L["unemp"] += (OKUN["per_point"] * (ec.get("usual", 2.0) - ec.get("growth", 2.0)) - OKUN["back"] * (L["unemp"] - L["unemp0"])) / 12
+                L["unemp"] = max(1.0, min(40.0, L["unemp"]))
+            unemp = L["unemp"]
             u = (n.get("ubi") or {}).get("t", 0.0)            # a basic income: everyone gets u of the average, paid by a flat tax of u
             rf = {k: v * TRAJECTORY for k, v in self.reform_fx(n).items()}     # reforms (see REFORM_FX), at TRAJECTORY strength
             unemp = max(1.0, unemp - rf.get("unemp", 0.0) * max(0.0, unemp - 3.0))   # a job guarantee: down toward 3%
@@ -2721,13 +2786,15 @@ class World:
             base = ec.get("base", ec["infl"]); tmp = ec.get("tmp", 0.0)
             # war keeps prices up only as far as it reaches: a minor conflict in a big country barely moves them
             persistent = (0.6 if n.get("sanctions") else 0) + (0.3 * CONFLICT_WEIGHT[n.get("conflict_level", 1)] * self.reach(n) if n["conflict"] else 0)
+            # the extra swing (INFL_SWING) goes into the short-lived part, so prices jump around a year but don't wander off for good
             base = base + pull * (ec["anchor"] + 20 * persistent - base) + rnd.gauss(0, 0.15 + 0.25 * poor)
-            tmp = tmp * 0.85 + shock - persistent
+            tmp = tmp * 0.85 + shock - persistent + rnd.gauss(0, (INFL_SWING - 1) * (0.15 + 0.25 * poor))
             infl = base + tmp
             # the central bank answers inflation with rates; high rates slow the economy a few months later
             rate = ec["anchor"] + 0.5 + 1.5 * (infl - ec["anchor"]) if n["gov"] == "dem" else ec["anchor"] + 0.5 + 0.8 * (infl - ec["anchor"])
             rate = max(0.0, min(60.0, rate))
-            dev = - 0.04 * max(0.0, rate - ec["anchor"] - 1.5) + rnd.gauss(0, 0.3)
+            noise = rnd.gauss(0, 0.3)        # only this random part gets SWING; wars, sanctions and rates keep TRAJECTORY
+            dev = - 0.04 * max(0.0, rate - ec["anchor"] - 1.5)
             dev -= 0.4 if n["conflict"] else 0
             if n.get("damage", 0) > 0.005 and not n["conflict"]:         # rebuilding: the work itself lifts the economy
                 dev += 0.15 * n.get("rebuild_rate", 0.0) / REBUILD_M * min(1.0, n["damage"] * 4)
@@ -2735,7 +2802,7 @@ class World:
             dev -= 0.15 * spike * (0.5 + poor)
             dev -= 0.2 if n["coup_recent"] else 0
             dev -= UBI["growth"] * (n.get("ubi") or {}).get("t", 0.0) / 0.15     # the tax that pays for a basic income
-            g = ec["growth"] + 0.08 * (ec["usual"] - ec["growth"]) + TRAJECTORY * dev      # swings at TRAJECTORY strength
+            g = ec["growth"] + 0.08 * (ec["usual"] - ec["growth"]) + TRAJECTORY * dev + SWING * noise   # real-pace swings (see SWING)
             infl, g = max(-3.0, min(400.0, infl)), max(-20.0, min(15.0, g))
             was = ec.get("stag", False)
             stag = infl >= max(ECON["stag_infl"], ec["anchor"] + 3) and g <= ECON["stag_growth"]
