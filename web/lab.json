@@ -1171,6 +1171,41 @@
      "Shorter healthy life",
      "stress +0.1 per standard unit (about ±0.25 at the extremes)",
      "Added after testing."
+    ],
+    [
+     "Unemployment rising or falling",
+     "about +0.4 points of unemployment for every point growth runs below a country's usual pace (and down when above), drifting back over about five years",
+     "Okun's law. Unemployment feeds stress, rudeness and happiness through the weights above. Added December 7, 2026."
+    ],
+    [
+     "UN peacekeepers",
+     "a war ends about twice as fast; a new one about 60% less likely; stress +0.03 while they're there",
+     "Fortna 2008; Hultman, Kathman & Shannon 2014. Missions run 5-15 years."
+    ],
+    [
+     "UN humanitarian appeal",
+     "half the relief of full aid (stress −0.20, leaving −1.0 at full); refugee hosts feel half the strain",
+     "Appeals are about half funded (OCHA, 2019-2024). A year at a time."
+    ],
+    [
+     "UN envoy, or mediators",
+     "a ceasefire 3 times likelier each month",
+     "Talks last a year."
+    ],
+    [
+     "Universal basic income",
+     "inequality × (1 − the tax rate); the income most people feel moves toward the average; stress −0.06 and growth −0.15 points at a 15% rate",
+     "Paid for by a flat tax of the same rate, so the budget is unchanged."
+    ],
+    [
+     "A reform passes",
+     "less stress for two years, plus a lasting effect on its own lever, built up over two years (education over ten): for example pensions +2% to the income most people feel, a job guarantee halfway from unemployment to 3%, a four-day week −0.5 units of working hours, land reform −2 points of inequality",
+     "Each country passes each reform once. Sizes are first settings."
+    ],
+    [
+     "Tighter or looser immigration and asylum laws",
+     "how many migrants or refugees a country lets in × 0.75 per tightening (÷ 0.75 per loosening), between a quarter and twice its usual intake",
+     "Replaced fixed caps on December 5, 2026."
     ]
    ]
   },
@@ -1226,6 +1261,36 @@
     [
      "World price spikes",
      "energy and food spikes a few times a decade",
+     "Rough historical rate"
+    ],
+    [
+     "Social reforms",
+     "about 14 a year, likelier in freer and stabler countries and after protests; paid with taxes if the budget has room, borrowing if not",
+     "Rough historical rate"
+    ],
+    [
+     "Universal basic income",
+     "about one adoption every five years worldwide; about 3% of schemes ended a year, more under spending cuts",
+     "Rough, from the few real schemes"
+    ],
+    [
+     "Immigration and asylum laws",
+     "6 tightenings and 4 loosenings a year worldwide, of each law; likelier to tighten after many arrivals",
+     "Rough historical rate"
+    ],
+    [
+     "UN appeals",
+     "every country in serious need, neediest first, at most 40 at once",
+     "OCHA"
+    ],
+    [
+     "UN peacekeeping missions",
+     "about 1 new mission a year, at most 11 at once; a permanent member vetoes one against itself or a close ally",
+     "UN Department of Peace Operations"
+    ],
+    [
+     "UN envoys",
+     "about 0.4 a year per war; after a nuclear strike, an emergency session and envoys to both sides",
      "Rough historical rate"
     ]
    ]
