@@ -462,7 +462,7 @@
    "what": "The World Bank's Women, Business and the Law index.",
    "source": "World Bank (SG.LAW.INDX)",
    "quick": null,
-   "status": "next",
+   "status": "set_aside",
    "why": "Not tested yet: too few countries came back from the download. To try again with the full yearly file."
   },
   {
@@ -501,7 +501,7 @@
   {
    "id": "wealth",
    "name": "Wealth: concentration and a cushion against shocks",
-   "status": "next",
+   "status": "set_aside",
    "quick": null,
    "what": "The top 10%'s share of wealth (who captures gains from rising asset prices) and typical household wealth (a cushion in recessions and price spikes).",
    "source": "World Inequality Database; UBS Global Wealth Report",
@@ -510,7 +510,7 @@
   {
    "id": "climate",
    "name": "Weather and climate: droughts, floods and storms",
-   "status": "next",
+   "status": "set_aside",
    "quick": null,
    "what": "Disasters hitting crops and homes, then food insecurity, then people moving: mostly within their own country, short-distance and temporary, and rarely across a border. Later, the warming and rainfall changes projected for each country.",
    "source": "Disaster displacement: IDMC. Food insecurity: FAO. Disasters by country and year: EM-DAT. Projections: World Bank Climate Change Knowledge Portal (CMIP6)",
