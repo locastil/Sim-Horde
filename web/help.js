@@ -66,18 +66,25 @@
     if (navigator.getBattery) {
       try {
         const b = await navigator.getBattery();
-        if (!b.charging && b.level < 0.3) { setStatus("Paused: battery under 30%. Plug in to keep helping."); return false; }
+        if (!b.charging && b.level < 0.3) { keepAwake(false); setStatus("Paused: battery under 30%. Plug in to keep helping."); return false; }
       } catch (e) {}
     }
+    keepAwake(true);
+    store.set("simhorde.helpingAt", String(Date.now()));
     return true;
   }
 
+  // Phones freeze a page when the screen goes off or another app comes to the front, and may kill its worker; a piece
+  // caught in that is dropped (and the worker started fresh) when the page comes back, instead of waiting forever.
+  let abortPiece = null;
   function runPiece(job) {
     return new Promise((resolve, reject) => {
+      abortPiece = () => { abortPiece = null; if (worker) worker.terminate(); worker = new Worker("/worker/runner.js"); reject(new Error("The phone paused this page")); };
       worker.onmessage = (ev) => {
         const m = ev.data;
         if (m.id !== job.id) return;
         if (m.progress != null) { setBar(m.progress); return; }
+        abortPiece = null;
         if (m.error) reject(new Error(m.error)); else resolve(m);
       };
       worker.postMessage({ id: job.id, payload: job.payload });
@@ -136,12 +143,14 @@
     try { kernel = kernel || (await fingerprint()); } catch (e) { setStatus("Couldn't load the world model. Check your connection."); stop(); return; }
     worker = worker || new Worker("/worker/runner.js");
     store.set("simhorde.helping", "1");
+    keepAwake(true);
     loop();
   }
   function stop() {
     piece_("idle");
     running = false; btn.textContent = "Start helping"; btn.setAttribute("aria-pressed", "false"); window.dispatchEvent(new CustomEvent("simhorde:helping", { detail: false }));
     store.set("simhorde.helping", "0");
+    keepAwake(false);
     if (worker && busy) { worker.terminate(); worker = null; }
     setBar(0);
     if (!status.textContent.startsWith("A newer")) setStatus(done ? "Stopped in this browser. Thanks for helping." : "This browser isn't helping. (The Sim Horde app, if it's running on this computer, helps on its own.)");
@@ -152,7 +161,29 @@
   const p0 = store.get("simhorde.pace"); if (p0) { pace.value = p0; pace.dispatchEvent(new Event("change")); }
   const nm = store.get("simhorde.browserName"); if (nm) $("helpName").value = nm;
   $("helpDevice").textContent = device === "browser" ? "computer" : device;
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && running) setStatus(background ? "Running in the background. You can switch tabs or minimize this window; just leave the tab open." : "Back on screen: carrying on."); });
+  // Keeping the screen on: while helping on a phone or tablet, the screen stays awake (as a video does), so the phone
+  // doesn't sleep and freeze the page. It still dims and locks normally once helping stops or the battery runs low.
+  let wake = null;
+  async function keepAwake(on) {
+    try {
+      if (on && !wake && "wakeLock" in navigator && (phone || device === "tablet") && !document.hidden) {
+        wake = await navigator.wakeLock.request("screen");
+        wake.addEventListener("release", () => { wake = null; });
+      } else if (!on && wake) { await wake.release(); wake = null; }
+    } catch (e) { wake = null; }
+  }
+  // a frozen page: timers stop, so a long gap between ticks means the phone paused it
+  let lastTick = Date.now(), frozen = false;
+  setInterval(() => { if (Date.now() - lastTick > 20000) frozen = true; lastTick = Date.now(); }, 2000);
+  function backOnScreen() {
+    if (document.hidden || !running) return;
+    keepAwake(true);
+    if (frozen && abortPiece) abortPiece();
+    frozen = false;
+    setStatus(background ? "Running in the background. You can switch tabs or minimize this window; just leave the tab open." : "Back on screen: carrying on.");
+  }
+  document.addEventListener("visibilitychange", backOnScreen);
+  document.addEventListener("resume", () => { frozen = true; backOnScreen(); });     // Chrome's own signal after a freeze
 
   // "Run in background": keep going while the person does other things. Ticking it starts helping if it isn't already.
   if (bg) {
@@ -167,5 +198,8 @@
       } else if (running && document.hidden) setStatus("Will pause when this page is out of sight.");
     });
   }
+  // a phone that closed this tab to save memory reloads it when the person comes back: carry on where it left off
+  if (store.get("simhorde.helping") === "1" && (phone || device === "tablet")
+      && (document.wasDiscarded || Date.now() - Number(store.get("simhorde.helpingAt") || 0) < 30 * 60000)) start();
   addEventListener("beforeunload", (e) => { if (running && background) { e.preventDefault(); e.returnValue = ""; } });
 })();
