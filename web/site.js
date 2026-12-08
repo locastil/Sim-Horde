@@ -28,7 +28,8 @@
     }
     const on = s.workers_online;
     const gpus = on ? `<b>${plural(on, "device is", "devices are")}</b> powering the world right now` + (s.vram_online ? `, with ${s.vram_online} GB of memory between them` : "") : "No devices are powering the world this minute";
-    el.innerHTML = `<span class="live-dot${on ? "" : " off"}"></span>${gpus}. Together volunteers have finished <b>${fmt.format(s.runs_done)}</b> of ${fmt.format(s.runs_goal)} runs for the ${esc(s.campaign)}, simulating <b>${big(s.person_days)}</b> person-days.`;
+    el.innerHTML = `<span class="live-dot${on ? "" : " off"}"></span>${gpus}.`
+      + (s.hours_total != null ? ` Together volunteers have given <b>${fmt.format(Math.round(s.hours_total))} hours</b> of computing time.` : "");
     if (s.avg_secs) $("avgTime").textContent = `${Math.round(s.avg_secs)} seconds on average so far, across everyone's hardware for California tuning jobs`;
   }
 

@@ -317,7 +317,9 @@ def stats(c):
         best=None if best is None else dict(fit=round(best["score_fit"], 3), test=round(best["score_test"], 3),
                                             worker=best["name"], gpu=best["gpu"], ago=round(now - best["done_at"])),
         recent=recent, server_time=now, agents=CAMPAIGN["agents"], days=days,
-        avg_secs=round(done[1] / done[0], 1) if done[0] else None)
+        avg_secs=round(done[1] / done[0], 1) if done[0] else None,
+        # every hour volunteers have ever given, California tuning and world jobs alike
+        hours_total=round(c.execute("SELECT COALESCE(SUM(secs_total),0) FROM workers WHERE flagged=0").fetchone()[0] / 3600, 1))
 
 
 def progress(c):
