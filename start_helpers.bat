@@ -5,12 +5,13 @@ rem To stop them all, close their windows.
 setlocal EnableDelayedExpansion
 cd /d "%~dp0"
 title Sim Horde - several helpers
-if not exist horde_env\Scripts\python.exe (
+set PY=horde_env\Scripts\python.exe
+if not exist horde_env\Lib\site-packages\torch if exist ..\LA-Sim\sim_env\Scripts\python.exe set PY=..\LA-Sim\sim_env\Scripts\python.exe
+if not exist "%PY%" (
   echo Run start_sim_horde.bat once first: it sets up Python and PyTorch.
   pause
   exit /b 1
 )
-set PY=horde_env\Scripts\python.exe
 
 echo.
 echo Graphics cards on this PC:
