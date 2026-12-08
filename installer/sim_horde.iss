@@ -32,6 +32,7 @@ Source: "..\sim_kernel.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\world_kernel.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\start_sim_horde.bat"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\switch_gpu.bat"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\start_helpers.bat"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\coordinator.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
@@ -39,6 +40,7 @@ Source: "sim_horde.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\Sim Horde"; Filename: "{app}\start_sim_horde.bat"; WorkingDir: "{app}"; IconFilename: "{app}\sim_horde.ico"
+Name: "{userprograms}\Sim Horde - several helpers on one card"; Filename: "{app}\start_helpers.bat"; WorkingDir: "{app}"; IconFilename: "{app}\sim_horde.ico"
 Name: "{userprograms}\Sim Horde - choose graphics card"; Filename: "{app}\switch_gpu.bat"; WorkingDir: "{app}"; IconFilename: "{app}\sim_horde.ico"
 Name: "{userdesktop}\Sim Horde"; Filename: "{app}\start_sim_horde.bat"; WorkingDir: "{app}"; IconFilename: "{app}\sim_horde.ico"; Tasks: desktopicon
 
@@ -52,3 +54,4 @@ Filename: "{app}\start_sim_horde.bat"; WorkingDir: "{app}"; Description: "Start 
 Type: filesandordirs; Name: "{app}\horde_env"
 Type: filesandordirs; Name: "{app}\pieces"
 Type: filesandordirs; Name: "{app}\__pycache__"
+Type: files; Name: "{app}\worker_config_*.json"

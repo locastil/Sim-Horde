@@ -4,7 +4,7 @@ name: Windows installer
 on:
   push:
     branches: [main]
-    paths: [worker.py, sim_kernel.py, world_kernel.py, start_sim_horde.bat, switch_gpu.bat, coordinator.json, installer/**, .github/workflows/installer.yml]
+    paths: [worker.py, sim_kernel.py, world_kernel.py, start_sim_horde.bat, start_helpers.bat, switch_gpu.bat, coordinator.json, installer/**, .github/workflows/installer.yml]
   workflow_dispatch:
 permissions:
   contents: write
