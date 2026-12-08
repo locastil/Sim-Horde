@@ -31,7 +31,7 @@ if "!CARD!"=="0" (set DEV=--device cpu) else (set /a IDX=CARD-1 2>nul & set DEV=
 
 :howmany
 set N=
-set /p N=How many helpers on it (1-10)? 
+set /p N=How many extra helpers on it, besides the one already running (1-10)? 
 set /a N=N 2>nul
 if !N! LSS 1 goto howmany
 if !N! GTR 10 goto howmany
@@ -40,11 +40,13 @@ set NAME=
 set /p NAME=Name for the volunteers list (Enter for anonymous): 
 if not defined NAME set NAME=Anonymous desktop
 
-for /l %%i in (1,1,!N!) do (
-  if %%i==1 (set HN=!NAME!) else (set HN=!NAME! %%i)
+rem numbered from 2: number 1 is this PC's own helper (the app or the background service), with the usual key
+set /a LAST=N+1
+for /l %%i in (2,1,!LAST!) do (
+  set HN=!NAME! %%i
   start "Sim Horde helper %%i" /min cmd /c ""%PY%" !W! --helper %%i !DEV! --name "!HN!" || pause"
   timeout /t 3 >nul
 )
 echo.
-echo !N! helper(s) started, minimized on the taskbar. Close their windows to stop them.
+echo !N! extra helper(s) started, minimized on the taskbar. Close their windows to stop them.
 pause
