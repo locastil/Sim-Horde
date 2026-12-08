@@ -259,9 +259,10 @@ def main():
     ap.add_argument("--pause", type=float, default=0.0, help="seconds to rest between pieces, so the computer stays smooth to use")
     ap.add_argument("--helper", type=int, default=1, help="helper number, for several helpers on one PC (start_helpers.bat): each keeps its own key")
     a = ap.parse_args()
-    global CONFIG
-    if a.helper > 1:                                  # helper 2, 3...: its own key, so it shows as its own device
+    global CONFIG, PIECES
+    if a.helper > 1:                                  # helper 2, 3...: its own key, so it shows as its own device,
         CONFIG = os.path.join(HERE, f"worker_config_{a.helper}.json")
+        PIECES = os.path.join(HERE, f"pieces_{a.helper}")   # and its own pieces (sharing one folder crashed them, Dec 8)
 
     cfg = json.load(open(CONFIG)) if os.path.exists(CONFIG) else {}
     server = a.server or cfg.get("server") or find_server()
@@ -419,8 +420,11 @@ def main():
                 out = dict(nations=out["nations"], resumed=resumed)
                 for f in os.listdir(PIECES):              # forget pieces not run for a few months
                     fp = os.path.join(PIECES, f)
-                    if time.time() - os.path.getmtime(fp) > 3 * 3600:
-                        os.remove(fp)
+                    try:
+                        if time.time() - os.path.getmtime(fp) > 3 * 3600:
+                            os.remove(fp)
+                    except OSError:
+                        pass
             code, r = hand_in(server, "/api/v1/world/result", dict(key=key, job=job["id"], out=out, secs=secs), timeout=300)
             if code == 200:
                 done += 1
