@@ -44,9 +44,10 @@ rem numbered from 2: number 1 is this PC's own helper (the app or the background
 set /a LAST=N+1
 for /l %%i in (2,1,!LAST!) do (
   set HN=!NAME! %%i
-  start "Sim Horde helper %%i" /min cmd /c ""%PY%" !W! --helper %%i !DEV! --name "!HN!" || pause"
+  start "Sim Horde helper %%i" /min cmd /c helper_loop.bat %%i "%PY%" !W! "!DEV!" "!HN!"
   timeout /t 3 >nul
 )
 echo.
-echo !N! extra helper(s) started, minimized on the taskbar. Close their windows to stop them.
+echo !N! extra helper(s) started, minimized on the taskbar. Each starts itself again if it stops; close its window to stop it.
+echo What each one does is written to logs\helper_N.log.
 pause
