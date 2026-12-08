@@ -431,6 +431,44 @@ def live_traffic_body(gz):
     return (_traffic["gz"], True) if gz else (_traffic["raw"], False)
 
 
+# What the globe shows on first load, kept ready by a background thread (public_views), so a visitor never waits while
+# the world is busy taking in volunteers' pieces or turning the month. Refreshed every few seconds; gzipped once.
+PUB = {}
+PUB_SECS = 8
+
+
+def pub_views():
+    return {"/api/v1/globe": WORLD.public, "/api/v1/regions": WORLD.region_public,
+            "/api/v1/towns": WORLD.town_public, "/api/v1/us_counties": WORLD.county_public}
+
+
+def pub_refresh(path=None):
+    for k, fn in pub_views().items():
+        if path and k != path:
+            continue
+        try:
+            raw = json.dumps(fn(), separators=(",", ":")).encode()
+            PUB[k] = (raw, gzip.compress(raw, 6))
+        except Exception as e:                       # keep showing the last good copy
+            print(f"public view {k} failed: {e}", file=sys.stderr)
+
+
+def public_views():
+    while True:
+        time.sleep(PUB_SECS)
+        pub_refresh()
+
+
+def pub_send(h, path, cache):
+    if path not in PUB:
+        pub_refresh(path)
+    raw, gz = PUB[path]
+    if "gzip" in (h.headers.get("Accept-Encoding") or ""):
+        h._gz = True
+        return h._send(200, gz, cache=cache)
+    return h._send(200, raw, cache=cache)
+
+
 def gzip_cached(path, body):
     import gzip
     key = (path, os.path.getmtime(path))
@@ -483,7 +521,7 @@ class H(BaseHTTPRequestHandler):
             finally:
                 c.close()
         if path == "/api/v1/globe":
-            return self._send(200, WORLD.public() if WORLD else dict(date=None))
+            return pub_send(self, path, "public, max-age=8") if WORLD else self._send(200, dict(date=None))
         if path == "/api/v1/markets":
             body = json.dumps(WORLD.markets() if WORLD else dict(date=None), separators=(",", ":")).encode()
             if "gzip" in (self.headers.get("Accept-Encoding") or ""):
@@ -527,13 +565,13 @@ class H(BaseHTTPRequestHandler):
             self._gz = body[1]
             return self._send(200, body[0], cache="public, max-age=600")
         if path == "/api/v1/regions":                 # every country's simulated regions, when the finer levels ran them
-            return self._send(200, WORLD.region_public() if WORLD else dict(countries={}), cache="public, max-age=60")
+            return pub_send(self, path, "public, max-age=60") if WORLD else self._send(200, dict(countries={}))
         if path == "/api/v1/nuclear":                 # where nuclear weapons fell: destroyed cities and closed fallout rings
             return self._send(200, WORLD.nuclear_public() if WORLD else dict(zones=[]), cache="public, max-age=60")
         if path == "/api/v1/towns":                   # each town's simulated happiness, when the finest level ran it
-            return self._send(200, WORLD.town_public() if WORLD else dict(pts=[]), cache="public, max-age=60")
+            return pub_send(self, path, "public, max-age=60") if WORLD else self._send(200, dict(pts=[]))
         if path == "/api/v1/us_counties":             # each US county's simulated happiness, when the finer levels ran it
-            return self._send(200, WORLD.county_public() if WORLD else dict(counties={}), cache="public, max-age=60")
+            return pub_send(self, path, "public, max-age=60") if WORLD else self._send(200, dict(counties={}))
         if path == "/api/v1/counties":
             return self._send(200, COUNTY_SHAPES, cache="public, max-age=86400")
         if path == "/":
@@ -749,6 +787,9 @@ def main():
     if INVITE:
         print("Joining needs the invite code.")
     print(f"Sim Horde coordinator: http://127.0.0.1:{a.port}  (campaign: {CAMPAIGN['name']}, targets: {', '.join(T)})")
+    if WORLD:
+        pub_refresh()
+        threading.Thread(target=public_views, daemon=True).start()
     ThreadingHTTPServer((a.host, a.port), H).serve_forever()
 
 
