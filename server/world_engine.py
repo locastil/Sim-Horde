@@ -503,6 +503,7 @@ def this_month(rnd, per_year):
 class World:
     def __init__(self, engine_dir, target_agents=1_200_000, seed=1, month_secs=120):
         self.lock = threading.RLock()
+        self.born = time.time()               # when this coordinator started (see adopt)
         self.month_secs = month_secs          # the world's pace: at least this long between months
         self.opened = 0.0
         self.engine_dir = engine_dir
@@ -2188,10 +2189,17 @@ class World:
         except Exception:
             return 0
 
+    def adopt(self):
+        """Just after a restart the coordinator has forgotten who was working on which piece of this month, so a volunteer
+        who finishes a piece it was handed before the restart can still hand it in (for as long as a piece may take)."""
+        return time.time() - self.born < STALE_SECS
+
     def submit_detail(self, worker_id, e, k, p, out):
         if (k, p) not in self.djobs:
             return dict(error="no such piece"), 400
         j = self.djobs[(k, p)]
+        if j["result"] is None and worker_id not in j["assigned"] and not j["assigned"] and self.adopt():
+            j["assigned"][worker_id] = time.time()
         if j["result"] is not None or worker_id not in j["assigned"]:
             return dict(error="that piece isn't assigned to you (it may have timed out)"), 409
         codes = [c for c, _ in self.piece_nations(k, p)]
@@ -2251,6 +2259,9 @@ class World:
             if self.jobs[i]["status"] == "done" and i in self.recheck:
                 return self.submit_recheck(worker_id, i, out)
             j = self.jobs[i]
+            if (j["status"] != "done" and worker_id not in j["assigned"] and self.adopt() and not any(w == worker_id for w, _ in j["done"])
+                    and len(j["done"]) + len(j["assigned"]) < j["need"]):
+                j["assigned"][worker_id] = time.time()
             if j["status"] == "done" or worker_id not in j["assigned"]:
                 return dict(error="that piece isn't assigned to you (it may have timed out)"), 409
             codes = self.w["shards"][i]

@@ -131,6 +131,17 @@ def call(server, path, body, timeout=60, raw=False):
         return 0, {"error": str(getattr(e, "reason", e))}
 
 
+def hand_in(server, path, body, timeout):
+    """Hands in finished work; if the server is restarting, keeps trying for up to 5 minutes so the work isn't lost."""
+    t0 = time.time()
+    while True:
+        code, r = call(server, path, body, timeout=timeout)
+        if not transient(code) or time.time() - t0 > 300:
+            return code, r
+        say(f"  (the server isn't answering; holding the finished piece and trying again in 10 s)")
+        time.sleep(10)
+
+
 def offline_wait(n, why):
     """The world's server (or this PC's internet) is down: wait and try again instead of giving up."""
     secs = min(15 * 2 ** n, 300)
@@ -311,7 +322,7 @@ def main():
         say(f"Kudos: this computer earns kudos you can spend on your own scenarios. To use them on sim-horde.org,"
             f" enter the code {r['code']} on the scenario page (it works for {r.get('hours', 24)} hours; a new one appears each start).")
 
-    idle, done = 5, 0
+    idle, done, away = 5, 0, False
     if os.path.exists(STOP):
         os.remove(STOP)
     while not os.path.exists(STOP):
@@ -322,11 +333,21 @@ def main():
             sys.exit(f"The coordinator turned this worker away: {r.get('error')}")
         job = r.get("job") if code == 200 else None
         if not job:
-            if code != 200:
-                say(f"The world's server isn't answering ({r.get('error', code)}); trying again in {idle}s")
+            if code != 200:             # the server is restarting (or the internet blinked): keep asking every 10 s
+                if not away:
+                    say(f"The world's server isn't answering ({r.get('error', code)}); this window keeps trying and carries on by itself")
+                away = True
+                time.sleep(10)
+                continue
+            if away:
+                say("The world's server is back.")
+                away = False
             time.sleep(idle)
             idle = min(idle * 2, 120)
             continue
+        if away:
+            say("The world's server is back.")
+            away = False
         idle = 5
         if a.pause > 0:
             time.sleep(a.pause)
@@ -396,7 +417,7 @@ def main():
                     fp = os.path.join(PIECES, f)
                     if time.time() - os.path.getmtime(fp) > 3 * 3600:
                         os.remove(fp)
-            code, r = call(server, "/api/v1/world/result", dict(key=key, job=job["id"], out=out, secs=secs), timeout=300)
+            code, r = hand_in(server, "/api/v1/world/result", dict(key=key, job=job["id"], out=out, secs=secs), timeout=300)
             if code == 200:
                 done += 1
                 adv = f" The world moved on to the next month." if r.get("world_advanced") else ""
@@ -428,7 +449,7 @@ def main():
             continue
         secs = time.time() - t0
         out = {k: out[k] for k in ("log_rude", "stress", "irr", "leave", "civ")}
-        code, r = call(server, f"/api/v1/jobs/{job['id']}/result", dict(key=key, out=out, secs=secs), timeout=120)
+        code, r = hand_in(server, f"/api/v1/jobs/{job['id']}/result", dict(key=key, out=out, secs=secs), timeout=120)
         if code == 200:
             done += 1
             note = f" ({r['note']})" if r.get("note") else ""

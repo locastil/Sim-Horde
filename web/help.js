@@ -10,6 +10,17 @@
   const post = (path, body) => fetch("/api/v1/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
     .then(async (r) => ({ code: r.status, body: await r.json().catch(() => ({})) }));
 
+  // hands in a finished piece; if the server is restarting, keeps trying for up to 5 minutes so the work isn't lost
+  async function handIn(body) {
+    const t0 = Date.now();
+    for (;;) {
+      const s = await post("world/result", body).catch(() => ({ code: 0, body: {} }));
+      if ((s.code !== 0 && s.code < 500 && s.code !== 429) || Date.now() - t0 > 300000) return s;
+      setStatus("The world's server is restarting; holding the finished piece and trying again in 10 s...");
+      await sleep(10000);
+    }
+  }
+
   const phone = matchMedia("(pointer: coarse)").matches;
   const device = /iPad|Tablet|Android(?!.*Mobile)/i.test(navigator.userAgent) ? "tablet" : phone ? "phone" : "browser";
   // people per piece this device will take: phones and tablets get phone-sized pieces, computers bigger ones
@@ -101,7 +112,7 @@
           while (pieces.size > 8) pieces.delete(pieces.keys().next().value);
           res.out = { nations: res.out.nations, resumed };
         }
-        const s = await post("world/result", { key, kernel, client: "browser", job: job.id, out: res.out, secs: res.secs });
+        const s = await handIn({ key, kernel, client: "browser", job: job.id, out: res.out, secs: res.secs });
         if (s.code === 200) {
           done++; kudos += s.body.kudos || 0; showStats(); piece_("done", { advanced: !!s.body.world_advanced });
           setStatus(`Done in ${res.secs.toFixed(1)}s` + (s.body.world_advanced ? ". The world moved on to the next month." : ". Getting the next piece..."));
