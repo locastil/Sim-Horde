@@ -1,0 +1,43 @@
+# Builds the Android app (SimHorde.apk) whenever its files change, and puts it on the "android" release:
+# https://github.com/locastil/Sim-Horde/releases/download/android/SimHorde.apk
+# Signing: the secrets ANDROID_KEYSTORE_B64 (the keystore, base64) and ANDROID_KEYSTORE_PASSWORD, so every version
+# installs over the last. Without them it's signed with a throwaway key.
+name: Android app
+on:
+  push:
+    branches: [main]
+    paths: [android/**, .github/workflows/android.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.9" }
+      - name: The signing key
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"; fi
+      - name: Build
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+        run: gradle -p android assembleRelease --no-daemon
+      - run: cp android/app/build/outputs/apk/release/app-release.apk SimHorde.apk
+      - name: Publish it
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android
+          name: Sim Horde for Android
+          make_latest: false
+          body: "Download SimHorde.apk on an Android phone and open it. Android asks once to allow installing apps from your browser."
+          files: SimHorde.apk
+          overwrite_files: true
