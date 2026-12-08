@@ -688,18 +688,21 @@
    "what": "Now and then a government pays every adult the same monthly amount, 8-20% of the average income, funded by a flat tax of the same rate on all income, so the budget stays where it was. The arithmetic is exact: inequality falls to (1 - the tax rate) of what it was, and the income most people feel moves toward the average. On top of that, at half strength like everything else: less stress, and a small drag on growth from the tax. Rare (about one adoption every five years worldwide), likelier in stable democracies, in unequal and richer countries, and where automation has taken jobs; only sovereign countries. A debt crisis, or a government deciding the tax is too high, can end it.",
    "source": "Kela, Finland's basic income experiment (2017-18): recipients rated their lives higher, with no fall in work. Long-term cash trials in Kenya. The nearest real national schemes: Iran's (2010) and Mongolia's (2010-12) near-universal cash payments.",
    "quick": {
-    "note": "Twenty simulated years on a copy of the current world: Romania, Hungary, Brunei and Iceland adopted one; Iceland ended its after three years"
+    "note": "Policy size test: a basic income of 15% switched on everywhere, everything else held still for a year, raises happiness by +0.22 points on average (0.61 in the country it helps most). Kenya's village-wide cash transfers (Egger, Haushofer, Miguel, Niehaus & Walker 2022) give about +0.1 to +0.3. Twenty simulated years on a copy of the world: Romania, Hungary, Brunei and Iceland adopted one; Iceland ended its after three years."
    },
    "status": "next",
-   "why": "Added December 6, 2026. It runs in the world now; the sizes of the stress and growth effects are first settings, not yet tested."
+   "why": "Added December 6, 2026. Its effect on happiness is inside the real range (policy size test, December 7, 2026); its drag on growth is a first setting, not tested: no country has had one in the years the surveys cover."
   },
   {
    "id": "reform_levers",
    "name": "Reforms that move their own lever",
    "what": "Until now every reform (health coverage, free schooling, pensions, child benefits and the rest) did the same thing: a little less stress for two years. Each now also leaves a lasting effect on the lever it really moves, built up over two years (education over ten), once per country, at half strength: health coverage adds healthy years of life; free schooling and job training raise education; pensions, child benefits, the minimum wage, equal pay and school meals raise the income most people feel; housing eases crowding; unions and a wealth tax spread wealth; parental leave, worker protections, domestic-violence laws and unemployment support ease everyday stress. New reforms: a four-day working week (fewer hours), a wealth tax, a job guarantee (unemployment pulled halfway toward 3%), free childcare, drug decriminalization, and land reform (in unequal, mostly rural countries). Costs go through the budget as before: taxes if there's room, borrowing if not.",
-   "source": "The levers are the model's own; healthy life, working hours, education and wealth passed the accuracy tests. The size of each reform's effect is a rough first setting.",
+   "source": "The levers are the model's own; healthy life, working hours, education and wealth passed the accuracy tests. The size of each reform's effect is a rough first setting. Reform size test: OECD social spending as a share of GDP (via Our World in Data) against the World Happiness Report surveys. Policy size test: income and happiness, Stevenson & Wolfers 2008 and Deaton 2008 (about 0.2-0.5 points per doubling); unemployment, Di Tella, MacCulloch & Oswald 2003.",
    "status": "next",
-   "why": "Added December 6, 2026. It runs in the world now; the sizes of the effects are next to test."
+   "why": "Added December 6, 2026. Tested December 7, 2026: kept at the size they are. Laws that cost little (minimum wage, unions, the four-day week, equal pay) don't show up in spending figures, so only the policy size test checks them.",
+   "quick": {
+    "note": "Reform size test (OECD social spending 2015-2023, 42 countries): with the reforms' effects, real spending changes line up better with how happiness really rose and fell than without them (year-to-year match 0.533 → 0.611 and 0.462 → 0.474 on the two halves of the countries). Double was better on one half only, so the size stays. Without 2020-21 it's mixed (0.590 → 0.636 on one half, 0.521 → 0.508 on the other). Policy size test (each reform switched on everywhere, everything else held still for a year): pensions +0.011, child benefits +0.008, minimum wage +0.005, equal pay and school meals +0.003, job guarantee +0.051, all inside the ranges real evidence gives; the reforms with no published size are small (free school +0.083 and health +0.050 the largest)."
+   }
   }
  ],
  "migration_baseline": {
