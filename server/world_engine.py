@@ -306,16 +306,22 @@ SHOCK = dict(PROTEST=-0.03, CRACKDOWN=-0.015, COUP=-0.12, CONFLICT=-0.10, WAR=-0
 ECON = dict(energy_spike=0.15, food_spike=0.2, stag_infl=6.0, stag_growth=0.5)
 GOODS = ["rice", "wheat", "fertilizer", "cooking oil", "steel", "rare earth metals", "natural gas", "medical supplies",
          "sugar", "computer chips", "lithium", "corn"]
-CONFLICT_END = 0.10          # chance a civil conflict ends in a given year... per month below
-CONFLICT_END_M = 1 - (1 - 0.10) ** (1 / 12)
+CONFLICT_END = 0.075         # chance a civil conflict ends in a given year... per month below
+CONFLICT_END_M = 1 - (1 - 0.075) ** (1 / 12)
 # Good news. Things go right too, not only wrong: governments pass social reforms, protests win concessions,
 # corruption gets cleaned up, economies boom, harvests are good, debts are forgiven, sanctions are lifted after
 # talks, rivals make up, health campaigns and new technology reach people. World totals a year below are rough
 # first settings (not yet fitted to data, see the Model lab); each one eases stress (and the wish to leave) for a while.
-GOOD_PER_YEAR = dict(reform=14.0, anticorruption=4.0, boom=4.0, relief=1.5, lift=1.5, rapprochement=1.0, health=4.0, tech=5.0)
+# anticorruption: 2 a year (Dec 8, 2026): countries whose Transparency International score rose 5+ points and held,
+# 2012-2023, about 2 a year (it was 4)
+GOOD_PER_YEAR = dict(reform=14.0, anticorruption=2.0, boom=4.0, relief=1.5, lift=1.5, rapprochement=1.0, health=4.0, tech=5.0)
 GOOD_EFFECT = dict(                # months, stress eased, wish to leave eased
     reform=(24, 0.03, 0.15), concession=(12, 0.02, 0.05), anticorruption=(24, 0.015, 0.05), boom=(18, 0.03, 0.2),
     relief=(24, 0.02, 0.1), health=(36, 0.015, 0.05), tech=(24, 0.01, 0.05), rapprochement=(12, 0.01, 0.0))
+# GOOD_RELIEF: how much of the relief above people feel. 1.0: at full relief, ten years of the world with the UN on
+# moved world happiness +0.17, near the real 2014-2024 change (+0.07, population-weighted, World Happiness Report);
+# half relief (tried Dec 8, 2026) sent it down 0.33
+GOOD_RELIEF = 1.0
 # Technology (tech_month): how it spreads and what it does to people's lives. Not tested against real data yet.
 #  - automation: each country's level of automation climbs every year, faster where people are richer; each step
 #    takes some jobs (more where much of the work is in factories) and people find new work slowly (retraining)
@@ -429,6 +435,8 @@ AID_RELIEF = dict(stress=0.20, leave=1.0, stab=0.05)
 #    against itself or a close ally (the veto). With peacekeepers, a war ends about twice as fast and a new one is
 #    about 60% less likely to start (Fortna 2008; Hultman, Kathman & Shannon 2014). Missions run for years.
 #  - A nuclear strike: an emergency session of the Security Council and the General Assembly, envoys to both sides.
+# Dec 8, 2026, war test (war_test.py: 13 simulated years against the real UCDP record 2012-2024, two seeds): wars came
+# closest to the real pace without the UN's envoys and peacekeepers, but they stay on by the project's choice.
 UN = dict(appeals=40, funded=0.5, need=1.0, missions=11, missions_per_year=1.0, envoys_per_year=0.4,
           pk_end=2.0, pk_onset=0.4, pk_stress=0.03, pk_months=(60, 180))
 UN_P5 = {"USA", "RUS", "CHN", "GBR", "FRA"}
@@ -2039,7 +2047,7 @@ class World:
             p["stress"] += 0.04; p["leave"] += 0.15
         for k, m in (n.get("good") or {}).items():    # good news eases things for a while
             if m > 0:
-                p["stress"] -= GOOD_EFFECT[k][1]; p["leave"] -= GOOD_EFFECT[k][2]
+                p["stress"] -= GOOD_RELIEF * GOOD_EFFECT[k][1]; p["leave"] -= GOOD_RELIEF * GOOD_EFFECT[k][2]
         if n.get("aid", 0) > 0:                        # international aid: food, shelter and money ease the hardship
             p["stress"] -= AID_RELIEF["stress"]; p["leave"] -= AID_RELIEF["leave"]
         if n.get("un_aid", 0) > 0:                     # a UN appeal, about half funded (see UN)
@@ -2477,15 +2485,20 @@ class World:
             n.setdefault("mig_year", 0.0)
         for n in live:
             if n["conflict"]:
-                out = n["pop"] * min(n["last"]["leave"], REFUGEE_CAP[n.get("conflict_level", 1)]) / 1000 / 12 * FLOW
+                # only the people living with the fighting flee (see CONFLICT_REACH): before Dec 8, 2026 all of a country
+                # counted, so India's local conflicts sent millions a year to Bhutan (+42% a year; the real top is about 3%)
+                out = n["pop"] * self.reach(n) * min(n["last"]["leave"], REFUGEE_CAP[n.get("conflict_level", 1)]) / 1000 / 12 * FLOW
                 nb = [N[b] for b in n["borders"] if b in N]
                 if nb and out > 0:
                     n["pop"] -= out; n["mig_year"] = n.get("mig_year", 0.0) - out
                     abroad = n.setdefault("abroad", {})                # who is sheltering this war's refugees, for when they go home
-                    # shared by each neighbor's asylum law (see LAW_PER_YEAR); everyone who flees finds somewhere
-                    tw = sum(m.get("law_asylum", 1.0) for m in nb)
+                    # shared by each neighbor's asylum law (see LAW_PER_YEAR) and size (bigger neighbors take more, as with
+                    # Sudan's refugees in Egypt, Chad and South Sudan: by the square root of their population); everyone
+                    # who flees finds somewhere
+                    share = lambda m: m.get("law_asylum", 1.0) * math.sqrt(max(1.0, m["pop"]))
+                    tw = sum(share(m) for m in nb)
                     for m in nb:
-                        x = out * m.get("law_asylum", 1.0) / tw
+                        x = out * share(m) / tw
                         abroad[m["code"]] = abroad.get(m["code"], 0.0) + x
                         m["pop"] += x; m["refugees_in"] += x / max(1, m["pop"])
                         m["mig_year"] = m.get("mig_year", 0.0) + x

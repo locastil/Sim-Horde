@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-07",
+ "updated": "2026-12-08",
  "baseline": {
   "happiness": 0.78,
   "happiness_note": "the simulation's match with real happiness surveys in its own 2015-2023 run",
@@ -536,7 +536,7 @@
    "name": "Things going right: social reforms, protest wins, booms, debt relief, attention and aid",
    "status": "next",
    "quick": {
-    "note": "Added as game rules on 2026-11-29; rates are rough first settings, not yet checked against data"
+    "note": "Corruption clean-ups: 2 a year (was 4), from Transparency International's scores 2012-2023 (countries up 5+ points and holding it: about 2 a year). Drift test (Dec 8, 2026, ten years with and without good news): wars, protests, coups, stability and every region's drift from its surveys within limits. World happiness weighted by population swung between -0.35 and +0.17 from run to run, depending on wars landing on China, India or Russia, so a single run can't judge it; the next version averages several seeds."
    },
    "what": "Until now the world mostly broke: protests, coups, wars, sanctions, price spikes and crashes, and the good news was mostly the bad news ending. We added things that go right on their own: social reforms (health coverage, minimum wage, free school, parental leave, pensions, workers' rights, housing, equal pay and more), protests that win their demands, anti-corruption drives, economic booms, good world harvests, debt relief, sanctions lifted after talks, rivals pulling back from a border, health campaigns and new technology reaching people. Each one eases stress and the wish to leave for one to three years. Volunteers' computing power also stands for the world's attention, as a spotlight: each device that works on the world this month shines one spotlight on a country rated 7.5 or below (nearly everywhere), picked at random. A country in the spotlight usually draws international help: emergency aid in a crisis, mediators if there's fighting, and otherwise money for schools, clinics and jobs. That help lasts a year and is strong enough to show (Nov 29: we doubled it and made it last twice as long, after measuring only a small dent). One out of the spotlight rarely does. So the more volunteers are online, the more of the world gets help. The globe shows each spotlight as a soft beam of light. Reforms have to be paid for: each country starts from its real public debt, deficit and revenue (IMF figures; countries without them are estimated). If the budget can carry a reform's cost (the deficit stays within 3% of GDP and debt under the country's limit), taxes cover it; if not, it's borrowed, adding to the deficit and the debt. Debt grows with deficits, shrinks as the economy grows, and far above the limit it can end in a debt crisis: a bailout, spending cuts people feel, and part of the debt written off.",
    "source": "Protest wins: share of protests the government accommodates, Mass Mobilization data (Clark and Regan). Other rates are rough yearly world totals we set by hand for now. Public debt, budget balance and revenue: IMF, from the World Economic Outlook or, where the IMF's site won't serve it, its Government Finance Statistics via the World Bank. Reform costs and the debt-crisis rate are rough first settings.",
@@ -661,7 +661,7 @@
     "note": "Already at the real pace: long-run income growth (median 1.5% a year real, 1.9% simulated), city growth, healthy-life gains and population growth. Changed: growth swings (±1 simulated against ±3 real), price swings (-0.7 to +1.7 against -2.4 to +5), unemployment (frozen against about half a point a year), internet (8% against 6.7% of the gap a year), emigration (top losers -2.0 against -3.9 per 1,000 a year). After fourteen simulated years, countries' happiness moved 0.51 points on average, close to the real 0.53 over a decade."
    },
    "status": "next",
-   "why": "Added December 7, 2026. Still open: a few small countries next to wars (Djibouti, Eritrea, the Central African Republic) grow 7-9% a year from arriving refugees, against a real top of about 3%."
+   "why": "Added December 7, 2026. Fixed December 8, 2026: small countries next to wars grew 7-42% a year from refugees (Bhutan from India's conflicts), because a whole country counted as living with its fighting and refugees were split equally among neighbors. Now only the people a conflict reaches flee, and bigger neighbors take more (by the square root of their population): the fastest-growing host is under 1.5% a year (real top about 3%)."
   },
   {
    "id": "laws",
@@ -677,10 +677,10 @@
    "what": "One body acting on the world's crises, on rules taken from how the real one works. Emergency appeals for the countries in most need (war, a nuclear strike, refugees arriving, runaway prices, war damage, a collapse in happiness), the neediest and poorest first, at most 40 at once and about half funded, so they bring half the relief of full aid; refugee hosts with an appeal feel half the strain. Special envoys to wars, which make a ceasefire likelier. Peacekeeping missions sent by the Security Council, about one new mission a year and at most 11 at once, to wars and to countries just out of one; a permanent member vetoes any mission against itself or a close ally. With peacekeepers a war ends about twice as fast and a new one is about 60% less likely to start. After a nuclear strike, emergency sessions and envoys to both sides.",
    "source": "Number of appeals and how much of them gets funded: UN OCHA, 2019-2024. Number of peacekeeping missions: UN Department of Peace Operations (11 today). What peacekeepers do: Fortna (2008); Hultman, Kathman & Shannon (2014). The veto: the UN Charter (Article 27).",
    "quick": {
-    "note": "Two simulated years on a copy of the current world: appeals for Somalia, Mali and Pakistan first, 27 open by the end; envoys for Sudan, Myanmar, Russia and Ukraine, Yemen and others; peacekeepers to Mali and Indonesia; a mission to Pakistan blocked by China's veto"
+    "note": "War test (Dec 8, 2026; 13 simulated years from today's world, three seeds, against the real UCDP record 2012-2024): the war rules had been set to match the real world, which already has a UN, so the UN on top counted it twice and wars ended too fast (as few as 14-19 countries at war, against a real 25-39). With the UN fully on, the chance a war ends without it was lowered from 10% to 7.5% a year: wars now end about 10% a year (real 11%), 27-34 countries are at war on average (real 34), and 63-70% of wars are still going four years on (real 83%)."
    },
    "status": "next",
-   "why": "Added in December 2026, after the first month of a new world brought a tactical nuclear strike between India and Pakistan and pulled South Asia and much of Africa down. It runs in the world now, set from the real figures above; the full test against real changes in happiness is next."
+   "why": "Added in December 2026, after the first month of a new world brought a tactical nuclear strike between India and Pakistan and pulled South Asia and much of Africa down. It runs in the world now, set from the real figures above; the full test against real changes in happiness is next. Tested December 8, 2026: kept fully on, with the world's own chance of a war ending lowered to 7.5% a year so the two together match the real record. Still open: wars restart a little too often after ending."
   },
   {
    "id": "ubi",
