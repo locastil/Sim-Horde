@@ -22,7 +22,11 @@ jobs:
       - name: The signing key
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-        run: if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"; fi
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"; fi
+          echo "keystore secret: $([ -n "$KS" ] && echo present || echo MISSING); password secret: $([ -n "$PW" ] && echo present || echo MISSING)"
+          if [ -n "$KS" ] && [ -n "$PW" ]; then keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$PW" >/dev/null && echo "the key opens with the password: signing with the release key"; fi
       - name: Build
         env:
           KEYSTORE_FILE: ${{ runner.temp }}/release.jks
