@@ -4,7 +4,7 @@
 "use strict";
 
 const WORLD_DEFAULT = { base: -2.6, w_trait: 0.9, w_stress: 1.0, w_irr: 1.2, hit: 0.45, social: 0.02, w_pov: 0.8, w_dens: 0.3,
-  w_unemp: 0.6, w_ineq: 0.5, w_young: 0.2, w_net: 0.1 };
+  w_unemp: 0.6, w_ineq: 0.5, w_young: 0.2, w_net: -0.5 };   // w_net: weights test, Dec 2026 (was a 0.1 guess)
 const WORLD_RANGES = { base: [-3.6, -1.6], w_trait: [0.3, 1.6], w_stress: [0.2, 2.2], w_irr: [0.1, 2.6], hit: [0.1, 0.9],
   social: [0.0, 0.06], w_pov: [0.0, 2.5], w_dens: [-1.0, 1.5], w_unemp: [0.0, 2.0], w_ineq: [-1.0, 2.0], w_young: [-1.0, 1.5], w_net: [-1.0, 1.5] };
 const FEATURES = ["pov", "dens", "unemp", "ineq", "young", "net", "emp", "hours"];
@@ -178,7 +178,7 @@ function runShard(job, onProgress) {
     const k = nat[i];
     const hostile = rudeN[k] / Math.max(1, kindN[k] + rudeN[k]);
     // hardships add up, and each further one weighs a little less (k = 1, adopted Nov 30, 2026: the happiness shape test)
-    let hard = 1.6 * (stress[i] - 0.5) + 0.7 * irr[i] + 3.0 * (hostile - 0.12) + 0.9 * F.pov[k] + 0.3 * F.unemp[k] + 1.2 * P.stress[k];
+    let hard = 1.6 * (stress[i] - 0.5) + 0.7 * irr[i] + 3.0 * (hostile - 0.12) + 0.9 * F.pov[k] + 1.2 * P.stress[k];   // no separate unemployment term (weights test, Dec 2026)
     if (hard > 0) hard = Math.log1p(hard);
     const h = 10 * sig(0.55 + 1.3 * (conn[i] - 0.5) - hard);
     sS[k] += stress[i]; sI[k] += irr[i]; sC[k] += conn[i]; sH[k] += h;

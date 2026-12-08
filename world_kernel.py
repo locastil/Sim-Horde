@@ -26,7 +26,7 @@ WORLD_RANGES = dict(base=(-3.6, -1.6), w_trait=(0.3, 1.6), w_stress=(0.2, 2.2), 
                     social=(0.0, 0.06), w_pov=(0.0, 2.5), w_dens=(-1.0, 1.5), w_unemp=(0.0, 2.0), w_ineq=(-1.0, 2.0),
                     w_young=(-1.0, 1.5), w_net=(-1.0, 1.5))
 WORLD_DEFAULT = dict(base=-2.6, w_trait=0.9, w_stress=1.0, w_irr=1.2, hit=0.45, social=0.02, w_pov=0.8, w_dens=0.3,
-                     w_unemp=0.6, w_ineq=0.5, w_young=0.2, w_net=0.1)
+                     w_unemp=0.6, w_ineq=0.5, w_young=0.2, w_net=-0.5)   # w_net: weights test, Dec 2026 (was a 0.1 guess)
 FEATURES = ("pov", "dens", "unemp", "ineq", "young", "net", "emp", "hours")   # each nation's conditions, scaled to about -1..1
 FEAT_DEFAULT = dict(emp=0.45, hours=0.0)                       # emp: share of everyone who works; hours: working hours, scaled
 # PLACES: where each day's encounters happen (being tested, off in the live world until it passes). On a weekday a
@@ -153,7 +153,7 @@ def run_shard(job, dev):
     hostile = (rude_n / (kind_n + rude_n).clamp(min=1))[nat]
     # hardships first add up as they always have; SHAPE (being tested, off in the live world) can make each further
     # hardship weigh a little less (k) and let connection hold people up more the harder things are (g)
-    hard = 1.6 * (stress - 0.5) + 0.7 * irr + 3.0 * (hostile - 0.12) + 0.9 * F["pov"][nat] + 0.3 * F["unemp"][nat] + 1.2 * P["stress"][nat]
+    hard = 1.6 * (stress - 0.5) + 0.7 * irr + 3.0 * (hostile - 0.12) + 0.9 * F["pov"][nat] + 1.2 * P["stress"][nat]   # no separate unemployment term (weights test, Dec 2026): it counts through stress, rudeness and connection
     k, gp = SHAPE["k"], SHAPE["g"]
     if k > 0:
         hard = torch.where(hard > 0, torch.log1p(k * hard.clamp(min=0)) / k, hard)

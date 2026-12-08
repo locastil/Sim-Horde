@@ -85,6 +85,10 @@
   {
    "date": "2026-12-07",
    "text": "The first version of the real-pace swings also tripled the steady drag from wars, sanctions and high interest rates, so 35 countries lost more than 30% of their income in fourteen years and 23 got stuck at the lowest growth allowed. Only the random good and bad years are larger now, and price jumps fade instead of building up for good."
+  },
+  {
+   "date": "2026-12-07",
+   "text": "Weights test: the three weights that were never tuned (inequality, young population, life online) and the economy's stresses were checked against real conditions and surveys 2015-2023. Life online changed from 0.1 to −0.5 and the separate unemployment term in happiness was removed (it was counted twice); inequality, young population, price and recession stresses stayed. Survey match on countries the choice never saw: 0.848 → 0.856 and 0.793 → 0.807 for the unemployment change."
   }
  ],
  "items": [
@@ -983,7 +987,7 @@
  "weights": [
   {
    "title": "How a day goes: the behaviour weights",
-   "note": "Tuned in the California simulation (3,191 runs against county figures for distress, disconnection, people leaving and assaults; correlation 0.71 on the counties it was tuned on, 0.54 on counties it never saw; checked again on Nov 30, 2026 against a fresh 3,100-run search on the horde, and held at 0.71 and 0.53), then used unchanged for every country. Each simulated person meets 2-5 people a day (more in crowded countries); each meeting goes kindly or rudely, with the chance of rudeness = logistic(sum of the terms below). Weights marked default weren't in the California tuning.",
+   "note": "Tuned in the California simulation (3,191 runs against county figures for distress, disconnection, people leaving and assaults; correlation 0.71 on the counties it was tuned on, 0.54 on counties it never saw; checked again on Nov 30, 2026 against a fresh 3,100-run search on the horde, and held at 0.71 and 0.53), then used unchanged for every country. Each simulated person meets 2-5 people a day (more in crowded countries); each meeting goes kindly or rudely, with the chance of rudeness = logistic(sum of the terms below). Inequality, a young population and life online weren't in the California tuning; they were checked in the weights test (Dec 2026) against real happiness surveys 2015-2023.",
    "cols": [
     "Weight",
     "Value",
@@ -1037,18 +1041,18 @@
     ],
     [
      "w_ineq",
-     "0.5 (default)",
-     "Inequality."
+     "0.5",
+     "Inequality. Kept after the weights test, Dec 2026: nothing tried did better."
     ],
     [
      "w_young",
-     "0.2 (default)",
-     "A younger, working-age population."
+     "0.2",
+     "A younger, working-age population. Kept after the weights test, Dec 2026: every value scored about the same."
     ],
     [
      "w_net",
-     "0.1 (default)",
-     "Life online."
+     "−0.5",
+     "Life online: makes rude run-ins a little less likely. Weights test, Dec 2026 (was a 0.1 guess)."
     ]
    ]
   },
@@ -1083,8 +1087,8 @@
     ],
     [
      "Happiness (0-10)",
-     "10 × logistic(0.55 − 1.6 × (stress − 0.5) + 1.3 × (connection − 0.5) − 0.7 × irritation − 3 × (hostile share − 0.12) − 0.9 × poverty − 0.3 × unemployment − 1.2 × event stress)",
-     "How people would rate their lives, the scale the surveys use. Since December 5, 2026 each country also carries a stability anchor, set once at the start: the gap between its real survey score and what the simulation works out from its real conditions. From then on only the simulation moves happiness."
+     "10 × logistic(0.55 − 1.6 × (stress − 0.5) + 1.3 × (connection − 0.5) − 0.7 × irritation − 3 × (hostile share − 0.12) − 0.9 × poverty − 1.2 × event stress)",
+     "How people would rate their lives, the scale the surveys use. Since December 5, 2026 each country also carries a stability anchor, set once at the start: the gap between its real survey score and what the simulation works out from its real conditions. From then on only the simulation moves happiness. Since December 7, 2026 unemployment has no separate term here: the weights test found it was counted twice, and it still lowers happiness through stress, rudeness and connection."
     ]
    ]
   },
