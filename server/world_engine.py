@@ -119,7 +119,9 @@ HOLD_SECS = 45              # at the start of a month, a detail piece waits this
 # education and wealth, people leaving and why, refugees fleeing, births falling with income, swings in growth, what
 # headlines do to markets, and jobs lost to automation. 1.0 = full strength; 0.5 = half (Dec 2026: at full strength a
 # twenty-year run grew Bhutan sixty-fold and emptied 79% of Pakistan). How often things happen is unchanged.
-TRAJECTORY = 0.5
+# Dec 7, 2026: 0.75 after the strength check (strength_check.py): on real 2015-2023 conditions every strength matched the
+# surveys about equally; 0.75 moved happiness year to year at the real pace (0.130 a year against a real 0.131).
+TRAJECTORY = 0.75
 # FLOW: the same for people moving between countries and for births: who leaves and why, people emigrating, refugees
 # fleeing a war, births falling as incomes rise (split from TRAJECTORY Dec 6, 2026, so the two can be tuned apart:
 # tune_strengths.py). 0.5 = half strength.
