@@ -89,6 +89,18 @@
   {
    "date": "2026-12-07",
    "text": "Weights test: the three weights that were never tuned (inequality, young population, life online) and the economy's stresses were checked against real conditions and surveys 2015-2023. Life online changed from 0.1 to −0.5 and the separate unemployment term in happiness was removed (it was counted twice); inequality, young population, price and recession stresses stayed. Survey match on countries the choice never saw: 0.848 → 0.856 and 0.793 → 0.807 for the unemployment change."
+  },
+  {
+   "date": "2026-12-08",
+   "text": "Refugee hosts: small countries next to wars grew 7-42% a year (Bhutan from India's conflicts) because a whole country counted as living with its fighting and refugees were split equally among neighbours. Now only the people a conflict reaches flee, and bigger neighbours take more: the fastest-growing host is under 1.5% a year (real top about 3%)."
+  },
+  {
+   "date": "2026-12-08",
+   "text": "Wars and the UN: the war rules matched the real world, which already has a UN, so the UN on top counted it twice and wars ended too fast. With the UN fully on, a war's own chance of ending is now 7.5% a year (was 10%), closest to the real record over three seeds."
+  },
+  {
+   "date": "2026-12-08",
+   "text": "Corruption clean-ups: 2 a year (was 4), from Transparency International's real scores 2012-2023."
   }
  ],
  "items": [
@@ -1163,6 +1175,11 @@
      "Grows with the share arriving that month."
     ],
     [
+     "People fleeing a war",
+     "only the people a conflict reaches (about 3 million for a minor one, 25 million for a major one, or everyone in a smaller country), up to 12% of them a year at half strength; shared among neighbours by their asylum laws and the square root of their population",
+     "Dec 8, 2026: before, a whole country counted as living with its fighting and neighbours took equal shares, so Bhutan grew 42% a year from India's conflicts."
+    ],
+    [
      "Inflation above 4%",
      "stress +1.2 × (inflation − 4%), at most +0.12",
      ""
@@ -1221,6 +1238,36 @@
      "Tighter or looser immigration and asylum laws",
      "how many migrants or refugees a country lets in × 0.75 per tightening (÷ 0.75 per loosening), between a quarter and twice its usual intake",
      "Replaced fixed caps on December 5, 2026."
+    ],
+    [
+     "Spotlight aid",
+     "stress −0.20, leaving −1.0 and stability +0.05 for a year; with mediators if there's fighting",
+     "A game rule, not fitted to data."
+    ],
+    [
+     "Spotlight program: cash transfers",
+     "income most people feel +2%, inequality −0.5 points, a little less stress, for two years",
+     "Haushofer & Shapiro 2016; Egger et al. 2022"
+    ],
+    [
+     "Spotlight program: counselling",
+     "stress −0.01 for three years",
+     "Chibanda et al. 2016 (Friendship Bench)"
+    ],
+    [
+     "Spotlight program: election observers",
+     "in a mixed regime the opposition's chance at the next vote doubles, from a quarter of a fair race's to half",
+     "Hyde 2007"
+    ],
+    [
+     "Spotlight program: debt relief",
+     "debt −30%, stress −0.01 for two years",
+     "IMF and World Bank HIPC"
+    ],
+    [
+     "Spotlight program: philanthropy",
+     "+0.3 years of healthy life and a little less stress for three years",
+     "Gavi, the Global Fund"
     ]
    ]
   },
@@ -1240,8 +1287,8 @@
     ],
     [
      "New civil conflicts",
-     "3.5 a year; each ends with about a 10% chance a year",
-     "UCDP/PRIO"
+     "3.5 a year; each ends on its own with about a 7.5% chance a year, more with UN envoys or peacekeepers",
+     "UCDP/PRIO Dec 8, 2026: 7.5% (was 10%), so that together with the UN the world matches the real record (war test, UCDP 2012-2024)."
     ],
     [
      "Protest waves",
@@ -1295,18 +1342,33 @@
     ],
     [
      "UN appeals",
-     "every country in serious need, neediest first, at most 40 at once",
+     "every country in serious need, neediest first, at most 40 at once; a spotlit country in need comes first, even when all 40 are taken",
      "OCHA"
     ],
     [
      "UN peacekeeping missions",
-     "about 1 new mission a year, at most 11 at once; a permanent member vetoes one against itself or a close ally",
+     "about 1 new mission a year, at most 11 at once; a permanent member vetoes one against itself or a close ally; a spotlit country is three times likelier to be picked",
      "UN Department of Peace Operations"
     ],
     [
      "UN envoys",
-     "about 0.4 a year per war; after a nuclear strike, an emergency session and envoys to both sides",
+     "about 0.4 a year per war, 6 a year for a spotlit war (about two months); after a nuclear strike, an emergency session and envoys to both sides",
      "Rough historical rate"
+    ],
+    [
+     "Good news",
+     "a year worldwide: about 14 social reforms, 2 corruption clean-ups, 4 booms, 1.5 debt reliefs, 1.5 sanctions lifted, 1 rapprochement, 4 health and 5 technology advances",
+     "Corruption clean-ups: 2 a year from Transparency International's scores 2012-2023 (Dec 8, 2026; was 4). The rest are rough historical rates."
+    ],
+    [
+     "The spotlight",
+     "one per volunteer device, at most 12, on a country rated 7.5 or below, picked at random each month; a spotlit crisis gets aid 60% of the time a month (1% without the spotlight)",
+     "A game rule: the world's attention follows the volunteers."
+    ],
+    [
+     "Spotlight programs",
+     "one per spotlit country while none is running: observers before a vote in a mixed regime, debt relief past the debt limit in a poorer country, counselling where people are most stressed, cash transfers where poverty is deep, otherwise philanthropy",
+     "Added Dec 8, 2026; see Spotlight programs above."
     ]
    ]
   }
