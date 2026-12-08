@@ -438,7 +438,12 @@ AID_RELIEF = dict(stress=0.20, leave=1.0, stab=0.05)
 # Dec 8, 2026, war test (war_test.py: 13 simulated years against the real UCDP record 2012-2024, two seeds): wars came
 # closest to the real pace without the UN's envoys and peacekeepers, but they stay on by the project's choice.
 UN = dict(appeals=40, funded=0.5, need=1.0, missions=11, missions_per_year=1.0, envoys_per_year=0.4,
-          pk_end=2.0, pk_onset=0.4, pk_stress=0.03, pk_months=(60, 180))
+          pk_end=2.0, pk_onset=0.4, pk_stress=0.03, pk_months=(60, 180),
+          spot_envoys_per_year=6.0, spot_pk=3.0)
+# The spotlight speeds the UN up (Dec 8, 2026, the project's choice; a game rule like the spotlight itself): a spotlit
+# country in need gets its appeal first, even when the UN's appeals are full; a spotlit war gets an envoy within about
+# two months (6 a year instead of 0.4); and the Security Council is three times likelier to pick a spotlit country for
+# a peacekeeping mission.
 UN_P5 = {"USA", "RUS", "CHN", "GBR", "FRA"}
 UN_SHIELD = dict(USA={"ISR"}, RUS={"SYR", "BLR"}, CHN={"PRK", "MMR", "PAK"})   # close allies a permanent member shields
 MEDIATION = 3.0              # a mediated conflict is this many times likelier to end each month
@@ -1498,17 +1503,17 @@ class World:
                 if n.get(k, 0) > 0:
                     n[k] -= 1
         # humanitarian appeals: the neediest first
-        need = sorted(((self.un_need(n), n) for n in live), key=lambda x: -x[0])
+        need = sorted(((self.un_need(n), n) for n in live), key=lambda x: (not x[1].get("spotlight"), -x[0]))
         active = sum(1 for n in live if n.get("un_aid", 0) > 0)
         told = 0                                                      # headlines for the three neediest new appeals a month
         for v, n in need:
             if v < UN["need"]:
-                break
+                continue                                              # (spotlit countries come first, so keep looking)
             if n.get("un_aid", 0) > 0:
                 if n["un_aid"] <= 1:
                     n["un_aid"] = 12                                  # still in need: the appeal is renewed quietly
                 continue
-            if active >= UN["appeals"]:
+            if active >= UN["appeals"] and not n.get("spotlight"):
                 break
             n["un_aid"] = 12; active += 1
             told += 1
@@ -1520,7 +1525,7 @@ class World:
             say(n, "UN", f"The United Nations launches an emergency appeal for {the(n['name'])} {what}; food and medical teams arrive.")
         # envoys to wars
         for n in live:
-            if n["conflict"] and not n.get("mediation") and rnd.random() < monthly(UN["envoys_per_year"]):
+            if n["conflict"] and not n.get("mediation") and rnd.random() < monthly(UN["spot_envoys_per_year"] if n.get("spotlight") else UN["envoys_per_year"]):
                 n["mediation"] = 12
                 foes = [N_["name"] for c in n.get("conflict_with") or [] for N_ in [self.w["nations"].get(c)] if N_]
                 say(n, "UN", f"The UN Secretary-General names a special envoy for {the(n['name'])}"
@@ -1528,7 +1533,7 @@ class World:
         # peacekeeping: the Security Council
         nmiss = sum(1 for n in live if n.get("un_pk", 0) > 0)
         if nmiss < UN["missions"] and rnd.random() < monthly(UN["missions_per_year"]):
-            cands = [(self.un_need(n) + (1.0 if n["conflict"] else 0.5), n) for n in live if not n.get("un_pk")
+            cands = [((self.un_need(n) + (1.0 if n["conflict"] else 0.5)) * (UN["spot_pk"] if n.get("spotlight") else 1.0), n) for n in live if not n.get("un_pk")
                      and (n["conflict"] or (n.get("peace_since") is not None and e - n["peace_since"] < 24))]
             if cands:
                 tot = sum(w for w, _ in cands); x = rnd.random() * tot
