@@ -6,6 +6,9 @@ setlocal EnableDelayedExpansion
 cd /d "%~dp0"
 title Sim Horde - several helpers
 set PY=horde_env\Scripts\python.exe
+rem the worker runs from where the model files are: here in an installed app, public\ in the project folder
+set W=worker.py
+if not exist sim_kernel.py if exist public\sim_kernel.py set W=public\worker.py
 if not exist horde_env\Lib\site-packages\torch if exist ..\LA-Sim\sim_env\Scripts\python.exe set PY=..\LA-Sim\sim_env\Scripts\python.exe
 if not exist "%PY%" (
   echo Run start_sim_horde.bat once first: it sets up Python and PyTorch.
@@ -39,7 +42,7 @@ if not defined NAME set NAME=Anonymous desktop
 
 for /l %%i in (1,1,!N!) do (
   if %%i==1 (set HN=!NAME!) else (set HN=!NAME! %%i)
-  start "Sim Horde helper %%i" /min "%PY%" worker.py --helper %%i !DEV! --name "!HN!"
+  start "Sim Horde helper %%i" /min cmd /c ""%PY%" !W! --helper %%i !DEV! --name "!HN!" || pause"
   timeout /t 3 >nul
 )
 echo.
