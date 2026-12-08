@@ -19,7 +19,10 @@ echo.
 set CARD=
 set /p CARD=Which card (its number, or press Enter for the one with the most memory)? 
 set DEV=
-if not defined CARD for /f %%b in ('"%PY%" -c "import torch; print(max(range(torch.cuda.device_count()), key=lambda i: torch.cuda.get_device_properties(i).total_memory) + 1 if torch.cuda.is_available() else 0)"') do set CARD=%%b
+if not defined CARD (
+  "%PY%" -c "import torch; print(max(range(torch.cuda.device_count()), key=lambda i: torch.cuda.get_device_properties(i).total_memory) + 1 if torch.cuda.is_available() else 0)" > "%TEMP%\simhorde_card.txt"
+  set /p CARD=<"%TEMP%\simhorde_card.txt"
+)
 if "!CARD!"=="0" (set DEV=--device cpu) else (set /a IDX=CARD-1 2>nul & set DEV=--device cuda:!IDX!)
 
 :howmany
