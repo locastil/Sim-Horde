@@ -683,6 +683,14 @@
    "why": "Added in December 2026, after the first month of a new world brought a tactical nuclear strike between India and Pakistan and pulled South Asia and much of Africa down. It runs in the world now, set from the real figures above; the full test against real changes in happiness is next. Tested December 8, 2026: kept fully on, with the world's own chance of a war ending lowered to 7.5% a year so the two together match the real record. Still open: wars restart a little too often after ending."
   },
   {
+   "id": "spotlight_programs",
+   "name": "Spotlight programs: cash, counselling, observers, debt relief and philanthropy",
+   "what": "On top of the aid, a spotlit country now gets one real program, picked by what it needs most: international observers before an election in a mixed regime (the opposition's chance doubles, from a quarter of a fair race's to half); debt relief for a poorer country past its debt limit (debt cut by 30%, the money going to services); community talk therapy where people are most stressed; cash transfers to the poorest families where poverty is deep (income most people feel +2%, inequality -0.5 points); and otherwise foundations' vaccination and disease programs (+0.3 years of healthy life while they run). Programs last two to three years, or until the vote.",
+   "source": "Cash transfers: Haushofer & Shapiro 2016; Egger, Haushofer, Miguel, Niehaus & Walker 2022. Counselling: Chibanda et al. 2016 (Friendship Bench). Observers: Hyde 2007. Debt relief: the IMF and World Bank HIPC initiative. Philanthropy: Gavi and the Global Fund. Sizes are national: each program reaches part of a country.",
+   "status": "next",
+   "why": "Added December 8, 2026, so volunteers' spotlights deliver programs that really work, at the size research found. Not yet tested against real data."
+  },
+  {
    "id": "ubi",
    "name": "Universal basic income",
    "what": "Now and then a government pays every adult the same monthly amount, 8-20% of the average income, funded by a flat tax of the same rate on all income, so the budget stays where it was. The arithmetic is exact: inequality falls to (1 - the tax rate) of what it was, and the income most people feel moves toward the average. On top of that, at the shared strength like everything else (0.75 since December 7): less stress, and a small drag on growth from the tax. Rare (about one adoption every five years worldwide), likelier in stable democracies, in unequal and richer countries, and where automation has taken jobs; only sovereign countries. A debt crisis, or a government deciding the tax is too high, can end it.",

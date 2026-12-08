@@ -425,6 +425,31 @@ SPOT = dict(per_device=1, max=12, aid=0.6, base=0.01, watch=7.5)   # watch: the 
 AID_M = SPOT["aid"]
 AID_MONTHS = 12             # help lasts a year (aid, and mediators' talks)
 AID_RELIEF = dict(stress=0.20, leave=1.0, stab=0.05)
+# Spotlight programs (Dec 8, 2026): on top of the aid, a spotlit country gets one real program, picked by what it needs
+# most (spotlight_program): election observers before a vote in a mixed regime, debt relief past its debt limit,
+# mental-health care where people are most stressed, cash transfers where poverty is deep, and otherwise philanthropy
+# (foundations' health programs). Sizes are national: a program reaches part of a country, so its effect on the whole is
+# a share of what the trials found for the people reached. Effects use the reform levers (see REFORM_FX), at
+# TRAJECTORY strength, for as long as the program runs.
+#  cash:        GiveDirectly-style transfers to the poorest fifth, about 1% of GDP: recipients' well-being +0.2 standard
+#               deviations (Haushofer & Shapiro 2016; Egger et al. 2022, village-wide +0.09): income most people feel
+#               +2%, inequality -0.5 points, a little less stress. Two years.
+#  mental:      community talk therapy by trained lay counsellors (Friendship Bench, StrongMinds), depression down by
+#               about half for those treated (Chibanda et al. 2016), reaching a few percent of adults: small national
+#               stress relief. Three years.
+#  observers:   international observers at the next election: observed polling stations showed less fraud (Hyde 2007,
+#               about 6 points less for the incumbent): in a mixed regime the opposition's chance doubles (from a quarter
+#               of a fair race's to half). Until the vote.
+#  debt:        relief like the HIPC initiative: debt cut by 30%, and the freed money goes to services (poverty-reducing
+#               spending rose about 2 points of GDP under HIPC): less stress for two years.
+#  philanthropy: foundations' vaccination and disease programs (Gavi, the Global Fund): healthier lives, +0.3 years of
+#               healthy life while it runs, and a little less stress. Three years.
+PROGRAMS = dict(
+    cash=dict(months=24, fx=dict(income=2.0, gini=0.5, stress=-0.005)),
+    mental=dict(months=36, fx=dict(stress=-0.01)),
+    observers=dict(months=72, fx={}),
+    debt=dict(months=24, fx=dict(stress=-0.01), cut=0.3),
+    philanthropy=dict(months=36, fx=dict(hale=0.3, stress=-0.005)))
 # The United Nations (un_month): one body acting on the world's crises, on rules taken from how the real one works.
 #  - Humanitarian appeals (OCHA, WFP, UNHCR): every country in serious need gets an appeal, a year at a time, the
 #    neediest first, at most UN["appeals"] at once (about 40 in recent years); appeals are only about half funded
@@ -642,7 +667,35 @@ class World:
             for lever, v in REFORM_FX.get(key, {}).items():
                 ramp = min(1.0, max(0.0, (e - since) / (120 if lever in REFORM_SLOW else 24)))
                 out[lever] = out.get(lever, 0.0) + v * ramp
+        pg = n.get("program")                          # a spotlight program while it runs (see PROGRAMS)
+        if pg and pg.get("months", 0) > 0:
+            for lever, v in PROGRAMS[pg["kind"]]["fx"].items():
+                out[lever] = out.get(lever, 0.0) + v
         return out
+
+    def spotlight_program(self, n, e, say):
+        """What a spotlit country needs most, from the five programs (see PROGRAMS)."""
+        f = n.get("fiscal") or {}
+        if n["gov"] == "hyb" and n.get("next_election") is not None and 0 <= n["next_election"] - e <= 12:
+            kind = "observers"
+        elif f.get("debt", 0) > debt_limit(n) and (n["stats"].get("gdp") or 0) < 25000:   # relief is for poorer countries, as HIPC
+            kind = "debt"
+        elif n["last"].get("stress", 0) > 0.6:
+            kind = "mental"
+        elif n["feat"].get("pov", 0) > 0.3:
+            kind = "cash"
+        else:
+            kind = "philanthropy"
+        P = PROGRAMS[kind]
+        n["program"] = dict(kind=kind, months=P["months"] if kind != "observers" else max(1, n["next_election"] - e + 1), since=e)
+        if kind == "debt" and f:
+            f["debt"] = round(f["debt"] * (1 - P["cut"]), 1)
+        say(n, "AID", {
+            "observers": f"With the world watching, international observers deploy to {the(n['name'])} ahead of its election.",
+            "debt": f"With the world watching, lenders cut {the(n['name'])}'s debt by nearly a third; the money goes to schools and clinics.",
+            "mental": f"With the world watching, a program trains thousands of community counsellors in {the(n['name'])} to help people with depression and stress.",
+            "cash": f"With the world watching, a cash-transfer program sends money directly to the poorest families in {the(n['name'])}.",
+            "philanthropy": f"With the world watching, foundations fund vaccination and disease-control campaigns across {the(n['name'])}."}[kind])
 
     def drive(self, c, f):
         """A country's conditions with education and wealth laid on (see DRIVERS)."""
@@ -2465,8 +2518,13 @@ class World:
         lit = {n["code"] for n in rnd.sample(crises, k)} if k else set()
         self.w["spotlights"] = dict(devices=len(devices), crises=len(crises), lit=sorted(lit))
         for n in live:
+            pg = n.get("program")
+            if pg and pg.get("months", 0) > 0:
+                pg["months"] -= 1
             n["spotlight"] = n["code"] in lit
             n["attention"] = 1.0 if n["spotlight"] else 0.0
+            if n["spotlight"] and n.get("last") and not (pg and pg.get("months", 0) > 0):
+                self.spotlight_program(n, e, say)
             crisis = n in crises
             if not crisis or n.get("aid", 0) > 0 or rnd.random() >= (SPOT["aid"] if n["spotlight"] else SPOT["base"]):
                 continue
@@ -2535,8 +2593,11 @@ class World:
         for n in live:
             if n["next_election"] is not None and e >= n["next_election"]:
                 lose = 1 / (1 + math.exp(-(-0.4 + 4 * dz(n) + 3 * ((1 - n["last"]["civ"]) - mean_unciv) + 0.5 * (n["protests"] > 0))))
+                watched = (n.get("program") or {}).get("kind") == "observers" and n["program"].get("months", 0) > 0
                 if n["gov"] == "hyb":
-                    lose *= 0.25
+                    lose *= 0.5 if watched else 0.25           # observers: half as tilted (see PROGRAMS)
+                if watched:
+                    n["program"]["months"] = 0
                 if rnd.random() < lose:
                     old = n["ruling"]
                     others = [p for p in n["parties"] if p != old] or ["the opposition"]
@@ -2545,7 +2606,7 @@ class World:
                     say(n, "ELECTION", f"{the(n['name'])} votes out {old}: {n['ruling']} win, and their leader becomes {n['title']}." if n["gov"] == "dem"
                         else f"Upset in {the(n['name'])}: the opposition alliance wins despite a tilted race, and its candidate becomes {n['title']}.")
                 else:
-                    say(n, "ELECTION", f"{the(n['name'])} re-elects {n['ruling']}" + (" amid claims of a tilted vote." if n["gov"] == "hyb" else "."))
+                    say(n, "ELECTION", f"{the(n['name'])} re-elects {n['ruling']}" + ((" as international observers watch." if watched else " amid claims of a tilted vote.") if n["gov"] == "hyb" else "."))
                 n["next_election"] = e + (rnd.choice([48, 60]) if n["gov"] == "dem" else 72)
         # regime change: transitions, backsliding, opening up
         for n in live:
