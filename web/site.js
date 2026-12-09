@@ -46,7 +46,7 @@
       <td>${ago(r.ago)}</td></tr>`).join("");
   }
 
-  let lastBoard = null;
+  let lastBoard = null, coordinatorOff = false;
   function leaders(b) {
     lastBoard = b;
     const tb = $("leaders").tBodies[0], sn = $("season");
@@ -142,6 +142,9 @@
   async function tick() {
     try {
       const [s, g] = await Promise.all([api("stats"), api("globe").catch(() => ({ date: null }))]);
+      // an old copy (kept somewhere along the way while the coordinator is off) is the same as no answer
+      if (!s.server_time || Date.now() / 1000 - s.server_time > 120) throw new Error("stale");
+      coordinatorOff = false;
       liveLine(s); recent(s); worldPanel(g);
       if (g && g.date && Object.keys(g.nations).length && g.epoch !== worldKey) {
         worldKey = g.epoch; lastWorld = g; if (globe) globe.setWorld(g);
@@ -151,11 +154,15 @@
     } catch (e) {
       $("liveLine").innerHTML = `<span class="live-dot off"></span>The coordinator isn't answering right now. This page will keep trying.`;
       // with the coordinator off, no one is online: don't keep showing the last list's Online badges
+      coordinatorOff = true;
       if (lastBoard) leaders({ ...lastBoard, workers: lastBoard.workers.map((w) => ({ ...w, online: false })) });
     }
   }
   async function slow() {
-    try { const [p, b] = await Promise.all([api("progress"), api("leaderboard")]); chart(p); leaders(b); } catch (e) {}
+    try {
+      const [p, b] = await Promise.all([api("progress"), api("leaderboard")]); chart(p);
+      leaders(coordinatorOff ? { ...b, workers: b.workers.map((w) => ({ ...w, online: false })) } : b);
+    } catch (e) {}
   }
 
   let globe = null, lastWorld = null;
