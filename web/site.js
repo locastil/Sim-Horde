@@ -46,7 +46,9 @@
       <td>${ago(r.ago)}</td></tr>`).join("");
   }
 
+  let lastBoard = null;
   function leaders(b) {
+    lastBoard = b;
     const tb = $("leaders").tBodies[0], sn = $("season");
     if (sn && b.season && b.since) {
       sn.textContent = `Counted since the model was last updated (update ${b.season}, ${new Date(b.since * 1000).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}). The list starts over with each update.`;
@@ -148,6 +150,8 @@
       if (cap) cap.textContent = g && g.date ? `${g.date}${g.version ? " (version " + g.version + ")" : ""}. Drag to turn it; point at a country, or keep zooming in, all the way down to its people and traffic. Close up, right-drag (or two fingers) to tilt and see the mountains rise. Day and night are as they are right now, from the real sun; on the night side, the warm glow is real light pollution seen from space; the dots show where people live, coloured by how happy the simulated people are, out of 10, as the simulation works it out (red up to 5, orange at 6, yellow at 7, light green at 8, green at 9, blue at 10, blending in between); white dots are flights, amber are ships.` : g && g.warming ? `A new world is warming up: its simulated people are settling into their countries before day one (month ${g.warming[0] + 1} of ${g.warming[1]}). Nothing happens in the world until then.` : "The world starts when the first volunteer connects.";
     } catch (e) {
       $("liveLine").innerHTML = `<span class="live-dot off"></span>The coordinator isn't answering right now. This page will keep trying.`;
+      // with the coordinator off, no one is online: don't keep showing the last list's Online badges
+      if (lastBoard) leaders({ ...lastBoard, workers: lastBoard.workers.map((w) => ({ ...w, online: false })) });
     }
   }
   async function slow() {
