@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sim Horde globe</title>
+<meta name="robots" content="noindex">
+<link rel="preload" href="/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+/* The live globe alone, for other sites to show in a frame (voyagerpublishing.tech/sim-horde). */
+html, body { height: 100%; background: #000; }
+body { margin: 0; overflow: hidden; }
+#room, #globe { position: absolute; inset: 0; }
+#globe.viewport { aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+.embed-live { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; pointer-events: none; }
+.embed-live p { margin: 0; color: #C9D6E6; font-size: .84rem; line-height: 1.4; background: rgba(8, 14, 26, .62); backdrop-filter: blur(6px); border: 1px solid rgba(157, 180, 255, .16); padding: 7px 12px; border-radius: 12px; max-width: 60ch; }
+.embed-live b { color: #fff; font-weight: 650; font-variant-numeric: tabular-nums; }
+.embed-live a { pointer-events: auto; color: #fff; background: #1F4BFF; text-decoration: none; font-weight: 600; font-size: .88rem; padding: 8px 14px; border-radius: 8px; }
+.embed-live a:hover { background: #1638C4; }
+#globe figcaption { bottom: 64px; }
+@media (max-width: 560px) { .seg { display: none; } }
+</style>
+</head>
+<body>
+<div class="room" id="room">
+  <figure class="viewport" id="globe" aria-label="3D globe of the world Sim Horde is building">
+    <div class="gl" tabindex="0" aria-label="Drag or use the arrow keys to turn the globe; plus and minus to zoom"></div>
+    <div class="gtip" role="status" hidden></div>
+    <div class="hud">
+      <div class="hud-top">
+        <span class="dot"></span><span>Rendering at <b class="q">Auto</b> on <span class="hw">your device</span></span>
+        <span class="fps"></span>
+        <button type="button" class="gpu-switch" aria-expanded="false" aria-controls="gpuHelp">Switch card</button>
+      </div>
+      <div class="hud-right">
+        <div class="seg" role="group" aria-label="Graphics quality">
+          <button type="button" data-q="auto">Auto</button><button type="button" data-q="low">Low</button><button type="button" data-q="medium">Medium</button><button type="button" data-q="high">High</button><button type="button" data-q="epic">Epic</button>
+        </div>
+        <label class="fs-btn wx-toggle" id="wxToggle" title="Real clouds from NASA satellites, moving on this hour's real winds. The real sky, not the simulated world's weather."><input type="checkbox" id="wxBox"> Real clouds</label><button type="button" class="fs-btn" id="fsBtn" aria-pressed="false">Full screen</button>
+      </div>
+      <p class="note" hidden></p>
+    </div>
+    <div class="gpu-help" id="gpuHelp" hidden>
+      <p class="gh-lead">Simplest: use the <a href="https://sim-horde.org/#join" target="_top">Sim Horde desktop app</a>. It asks which card to use when it starts.</p>
+      <p class="gh-lead">To stay in your browser:</p>
+      <ol class="gh-steps"></ol>
+    </div>
+    <figcaption><span class="legend" aria-hidden="true"><span>Happiness 0</span><i class="ramp happy"></i><span>10</span></span></figcaption>
+    <p class="piece-tag" id="pieceTag" hidden></p>
+    <p class="scale-tag" id="scaleTag" hidden></p>
+  </figure>
+  <div class="embed-live">
+    <p id="embedLine" aria-live="polite">Connecting to the live world…</p>
+    <a href="https://sim-horde.org/" target="_top">Open Sim Horde</a>
+  </div>
+</div>
+<script type="module">
+const api = (p) => fetch("/api/v1/" + p, { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+const fmt = new Intl.NumberFormat("en-US");
+const big = (n) => n >= 1e9 ? (n / 1e9).toFixed(1) + " billion" : n >= 1e6 ? (n / 1e6).toFixed(1) + " million" : fmt.format(Math.round(n));
+const line = document.getElementById("embedLine");
+let globe = null, lastWorld = null, worldKey = null;
+import("/globe.js").then((m) => { globe = m.mountGlobe(document.getElementById("globe")); if (lastWorld) globe.setWorld(lastWorld); }).catch((e) => console.warn("globe", e));
+async function tick() {
+  try {
+    const g = await api("globe");
+    const nat = g && g.nations ? Object.keys(g.nations).length : 0;
+    if (g && g.date && nat) {
+      if (g.epoch !== worldKey) { worldKey = g.epoch; lastWorld = g; if (globe) globe.setWorld(g); }
+      line.innerHTML = `<b>${g.date}</b> in the simulation: <b>${fmt.format(nat)} countries</b> and <b>${big(g.people)} people</b>` + (g.happiness ? `, average happiness <b>${g.happiness.toFixed(1)}</b> out of 10` : "") + ".";
+    } else if (g && g.warming) {
+      line.textContent = `A new world is warming up (month ${g.warming[0] + 1} of ${g.warming[1]}).`;
+    } else {
+      line.textContent = "The world starts when the first volunteer connects.";
+    }
+  } catch (e) {
+    line.textContent = "The live world isn't answering right now. The globe still turns.";
+  }
+}
+tick();
+setInterval(tick, 30000);
+</script>
+</body>
+</html>
