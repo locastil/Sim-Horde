@@ -91,7 +91,7 @@ class MainActivity : Activity() {
             text = "sim-horde.org"; textSize = 13f; setTextColor(Color.rgb(31, 75, 255)); gravity = Gravity.START; setPadding(0, pad, 0, 0)
             setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Horde.SITE))) }
         })
-        setContentView(ScrollView(this).apply { addView(col) })
+        setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(col) })   // Android 15+ draws edge to edge
     }
 
     private fun askForNotifications() {

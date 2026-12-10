@@ -5,11 +5,11 @@ plugins {
 
 android {
     namespace = "org.simhorde.app"
-    compileSdk = 34
+    compileSdk = 36
     defaultConfig {
         applicationId = "org.simhorde.app"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 36   // Google Play: new apps and updates must target Android 16 (from Aug 31, 2026)
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("VERSION_NAME") ?: "1.0"
     }
