@@ -62,7 +62,15 @@ const fmt = new Intl.NumberFormat("en-US");
 const big = (n) => n >= 1e9 ? (n / 1e9).toFixed(1) + " billion" : n >= 1e6 ? (n / 1e6).toFixed(1) + " million" : fmt.format(Math.round(n));
 const line = document.getElementById("embedLine");
 let globe = null, lastWorld = null, worldKey = null;
-import("/globe.js").then((m) => { globe = m.mountGlobe(document.getElementById("globe")); if (lastWorld) globe.setWorld(lastWorld); }).catch((e) => console.warn("globe", e));
+import("/globe.js").then((m) => { globe = m.mountGlobe(document.getElementById("globe")); if (lastWorld) globe.setWorld(lastWorld); fullScreenFallback(); }).catch((e) => console.warn("globe", e));
+// Inside a frame, full screen can be unavailable: the host page didn't allow it, or the browser (iPhone
+// Safari) has no element full screen. Then the button opens this globe in its own tab instead of vanishing.
+function fullScreenFallback() {
+  const fs = document.getElementById("fsBtn"), room = document.getElementById("room");
+  if (!fs || window.top === window || (document.fullscreenEnabled && room.requestFullscreen)) return;
+  fs.hidden = false;
+  fs.addEventListener("click", (e) => { e.stopImmediatePropagation(); window.open(location.href, "_blank", "noopener"); }, true);
+}
 async function tick() {
   try {
     const g = await api("globe");
