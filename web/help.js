@@ -5,6 +5,9 @@
   const $ = (id) => document.getElementById(id);
   const box = $("helpBox") || $("help");
   if (!box) return;
+  // Inside the Sim Horde Android app, these same controls drive the app's own helper, which keeps going with the
+  // screen off and while other apps are open; nothing runs in the page itself.
+  if (window.SimHordeApp && window.SimHordeApp.postMessage) { inApp(window.SimHordeApp); return; }
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
                   set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
   const post = (path, body) => fetch("/api/v1/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
@@ -202,4 +205,46 @@
   if (store.get("simhorde.helping") === "1" && (phone || device === "tablet")
       && (document.wasDiscarded || Date.now() - Number(store.get("simhorde.helpingAt") || 0) < 30 * 60000)) start();
   addEventListener("beforeunload", (e) => { if (running && background) { e.preventDefault(); e.returnValue = ""; } });
+  function inApp(app) {
+    document.documentElement.classList.add("in-app");
+    const btn = $("helpStart"), status = $("helpStatus"), stats = $("helpStats"), name = $("helpName");
+    const pace = $("helpPace"); if (pace && pace.closest("label")) pace.closest("label").hidden = true;
+    const opt = (id, text) => { const l = document.createElement("label"); l.className = "bg-opt"; const i = document.createElement("input"); i.type = "checkbox"; i.id = id; l.append(i, " " + text); return l; };
+    const wifi = opt("appWifi", "Only on Wi-Fi"), charge = opt("appCharge", "Only while charging");
+    const bg = $("bgRun");
+    if (bg && bg.closest("label")) bg.closest("label").replaceWith(wifi); else btn.parentElement.appendChild(wifi);
+    wifi.after(charge);
+    const battery = document.createElement("button");
+    battery.type = "button"; battery.className = "btn light app-battery"; battery.hidden = true;
+    battery.textContent = "Let it keep going with the screen off";
+    const hint = document.createElement("p");
+    hint.className = "help-stats"; hint.hidden = true;
+    hint.textContent = "In the list that opens, pick Sim Horde, then Don't optimize (or Unrestricted).";
+    status.after(battery, hint);
+    if ($("helpDevice")) $("helpDevice").textContent = "phone";
+
+    const send = (m) => { try { app.postMessage(JSON.stringify(m)); } catch (e) {} };
+    let s = {}, was = null;
+    app.onmessage = (e) => {
+      try { s = JSON.parse(e.data); } catch (x) { return; }
+      btn.textContent = s.running ? "Stop helping" : "Start helping";
+      btn.setAttribute("aria-pressed", s.running ? "true" : "false");
+      if (s.status) status.textContent = s.running || s.done ? s.status : "This phone isn't helping yet. Press Start and the Sim Horde app simulates a piece of the world, even with the screen off. A notification shows whenever it's running.";
+      stats.textContent = s.done ? `${s.done} piece${s.done === 1 ? "" : "s"} of the world simulated on this phone, earning ${Number(s.kudos || 0).toFixed(1)} kudos. Thank you.` : "";
+      $("appWifi").checked = !!s.wifiOnly; $("appCharge").checked = !!s.chargingOnly;
+      if (document.activeElement !== name && typeof s.name === "string") name.value = s.name;
+      battery.hidden = !s.running || !!s.unrestricted; hint.hidden = battery.hidden;
+      if (was !== !!s.running) { was = !!s.running; window.dispatchEvent(new CustomEvent("simhorde:helping", { detail: was })); }
+    };
+    btn.addEventListener("click", () => send({ cmd: s.running ? "stop" : "start", name: name.value.trim() }));
+    name.addEventListener("change", () => send({ name: name.value.trim() }));
+    $("appWifi").addEventListener("change", (e) => send({ wifiOnly: e.target.checked }));
+    $("appCharge").addEventListener("change", (e) => send({ chargingOnly: e.target.checked }));
+    battery.addEventListener("click", () => send({ cmd: "battery" }));
+    document.querySelectorAll('a[href="#help"]').forEach((a) => a.addEventListener("click", (e) => {
+      e.preventDefault(); (document.getElementById("room") || box).scrollIntoView({ behavior: "smooth", block: "center" });
+      if (!s.running) send({ cmd: "start", name: name.value.trim() });
+    }));
+    send({ cmd: "status" });
+  }
 })();

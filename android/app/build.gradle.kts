@@ -40,5 +40,6 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.javascriptengine:javascriptengine:1.0.0")
+    implementation("androidx.webkit:webkit:1.12.1")
     implementation("com.google.guava:guava:33.2.1-android")
 }

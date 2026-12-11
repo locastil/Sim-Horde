@@ -30,6 +30,7 @@ class HordeService : Service() {
         @Volatile var kudos = 0.0
         const val CHANNEL = "helping"
         const val ID = 1
+        const val ACTION_STOP = "org.simhorde.app.STOP"
 
         fun start(ctx: Context) { ctx.startForegroundService(Intent(ctx, HordeService::class.java)) }
         fun stop(ctx: Context) { ctx.stopService(Intent(ctx, HordeService::class.java)) }
@@ -41,6 +42,11 @@ class HordeService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {                // the notification's Stop button
+            getSharedPreferences("horde", MODE_PRIVATE).edit().putBoolean("helping", false).apply()
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Helping the world", NotificationManager.IMPORTANCE_LOW))
         ServiceCompat.startForeground(this, ID, note("Starting..."),
@@ -65,8 +71,12 @@ class HordeService : Service() {
     }
 
     private fun note(text: String): Notification {
-        val open = PendingIntent.getActivity(this, 0, Intent(this, HelpActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(this, 0,
+            Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_SECTION, "help").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val stop = PendingIntent.getService(this, 1, Intent(this, HordeService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL)
+            .addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?, "Stop", stop).build())
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle("Sim Horde is helping")
             .setContentText(text)
