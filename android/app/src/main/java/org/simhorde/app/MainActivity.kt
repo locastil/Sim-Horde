@@ -71,6 +71,9 @@ class MainActivity : Activity() {
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = true
             settings.setSupportMultipleWindows(false)
+            // the site's text is sized for a computer screen held at arm's length; on a phone it reads small, so the
+            // app shows it 40% bigger (on top of the phone's own font size setting)
+            settings.textZoom = (resources.configuration.fontScale * 140).toInt()
             settings.userAgentString = settings.userAgentString + " SimHordeApp/" + appVersion()
             overScrollMode = View.OVER_SCROLL_NEVER
             webViewClient = Client()
