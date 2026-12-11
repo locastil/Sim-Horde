@@ -1,4 +1,7 @@
 // The main menu on phones: the Menu button opens and closes the list of pages.
+// Inside the Sim Horde Android app (its browser name ends in "SimHordeApp/<version>"), pages get the class "in-app",
+// which hides what doesn't belong in an app from Google Play: donations and the app's own download link (site.css).
+if (/SimHordeApp\//.test(navigator.userAgent)) document.documentElement.classList.add("in-app");
 (() => {
   const btn = document.querySelector(".menu-btn"), list = document.getElementById("mainLinks");
   if (!btn || !list) return;

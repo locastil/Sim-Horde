@@ -117,6 +117,7 @@
     log.push([who, html]);
     const li = document.createElement("li"); li.className = who; li.innerHTML = html;
     $("chatLog").appendChild(li); li.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    return li;
   }
   function monthsText(m) { return m < 12 ? `${m} month${m > 1 ? "s" : ""}` : m === 60 ? "5 years (or to the end)" : `${m / 12} year${m > 12 ? "s" : ""}`; }
   function planText() {
@@ -299,18 +300,21 @@
     text = String(text || "").trim().slice(0, 2000);
     if (!text || busy) return;
     say("me", esc(text));
-    let reply = null;
+    let reply = null, fromClaude = false;
     try { reply = handle(text, true); } catch (e) { console.warn(e); }
     if (reply == null && !sandboxClosed) {
       busy = true; $("chatIn").disabled = true;
       const li = document.createElement("li"); li.className = "ag ag-wait"; li.textContent = "Working out how that changes people's lives…"; $("chatLog").appendChild(li);
-      try { reply = await remote(text); } catch (e) { console.warn(e); reply = "Something went wrong. Try again in a moment."; }
+      try { reply = await remote(text); fromClaude = reply != null; } catch (e) { console.warn(e); reply = "Something went wrong. Try again in a moment."; }
       li.remove(); busy = false; $("chatIn").disabled = false; $("chatIn").focus();
     }
     if (reply == null) {                         // the sandbox is closed: the built-in reader sets up preset events
       try { reply = handle(text); } catch (e) { reply = "Something went wrong reading that. Try saying it a different way."; console.warn(e); }
     }
-    setTimeout(() => say("ag", reply), 120);
+    setTimeout(() => {
+      const said = say("ag", reply);
+      if (fromClaude && window.simReport) window.simReport(said, "scenario", text, said.textContent);   // replies written by Claude can be reported
+    }, 120);
   }
 
   function start() {

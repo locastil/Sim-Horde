@@ -108,7 +108,10 @@ class MainActivity : Activity() {
         override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
             val u = req.url
             val host = u.host ?: return false
-            if ((u.scheme == "https" || u.scheme == "http") && (host == "sim-horde.org" || host.endsWith(".sim-horde.org"))) return false
+            if ((u.scheme == "https" || u.scheme == "http") && (host == "sim-horde.org" || host.endsWith(".sim-horde.org"))) {
+                // donations aren't offered inside the app (Google Play's payments rules): that page opens in the browser
+                if (u.path?.startsWith("/donate") != true) return false
+            }
             try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) {}
             return true
         }
