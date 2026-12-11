@@ -79,9 +79,10 @@ class MainActivity : Activity() {
         }
         col.addView(button, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = pad })
         unrestricted = Button(this).apply {
-            text = "Let it keep going with the screen off"
+            text = "Let it keep going with the screen off (in the list, pick Sim Horde, then Don't optimize)"
             setOnClickListener {
-                startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+                // Opens the battery settings list (no special permission): Google Play restricts the direct "allow" dialog
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             }
         }
         col.addView(unrestricted, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = pad / 2 })
