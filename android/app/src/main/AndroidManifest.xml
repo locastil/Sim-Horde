@@ -19,6 +19,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".HelpActivity" android:exported="false" android:launchMode="singleTop"
+            android:label="Help from this phone" />
         <service
             android:name=".HordeService"
             android:exported="false"
