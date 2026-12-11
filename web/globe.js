@@ -275,7 +275,9 @@ export function mountGlobe(root, opts = {}) {
   const gpu = probeGPU();
   if (!gpu.ok) { root.classList.add("nogl"); hud.querySelector(".hw").textContent = "This browser can't draw 3D graphics."; return; }
   const handheld = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 1100;
-  const CEIL = handheld ? "medium" : "high";                     // Auto never goes above this; Epic is a choice
+  // Auto never goes above this; Epic is a choice. opts.ceiling lowers it: the embedded globe (embed.html) is a small
+  // frame on other sites, where High's 4096 px planet (320 satellite tiles, every state and province) only slows the first load
+  const CEIL = opts.ceiling && TIERS[opts.ceiling] && ORDER.indexOf(opts.ceiling) < ORDER.indexOf(handheld ? "medium" : "high") ? opts.ceiling : handheld ? "medium" : "high";
   const capTier = (t) => ORDER[Math.min(ORDER.indexOf(t), ORDER.indexOf(CEIL))];
   const autoTier = capTier(tierFor(gpu));
   let helping = false, ceiling = autoTier, beforeHelp = null;                       // ceiling: the highest tier Auto may climb back to
