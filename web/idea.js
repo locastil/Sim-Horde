@@ -32,7 +32,8 @@
         msgs.pop(); add("bot err", `<p>${esc(d.error || "The idea desk couldn't answer just now. Try again in a moment.")}</p>`);
         if (r.status === 429 || r.status === 503) over = true;
       } else {
-        msgs.push({ role: "assistant", text: d.reply }); add("bot", fmt(d.reply));
+        msgs.push({ role: "assistant", text: d.reply }); const said = add("bot", fmt(d.reply));
+        if (window.simReport) window.simReport(said, "idea", text, d.reply);
         if (d.filed) add("bot filed", "<p>Passed to the developer, with Claude's notes and this conversation.</p>");
         if (d.done || msgs.filter((m) => m.role === "user").length >= 2) over = true;
         else { box.placeholder = "Add a detail or a link, if you like (one follow-up)"; }

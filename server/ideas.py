@@ -23,6 +23,8 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEY_FILE = os.path.join(HERE, "secrets", "anthropic_key.txt")
 INBOX = os.path.join(HERE, "world", "ideas_inbox.jsonl")
+REPORTS = os.path.join(HERE, "world", "ai_reports.jsonl")   # replies from Claude that visitors reported (report())
+REPORTS_PER_VISITOR = 20                                    # a day
 USAGE = os.path.join(HERE, "world", "ideas_usage.json")
 LAB = os.path.join(HERE, "web", "lab.json")
 MODEL = os.environ.get("IDEAS_MODEL", "claude-sonnet-5-5")
@@ -134,8 +136,31 @@ def _filed_today():
     return n
 
 
+def report(r, visitor):
+    """A visitor flags a reply from Claude (the idea desk or the scenario sandbox) as offensive or wrong.
+    r: {"kind": "idea"|"scenario", "reason": str, "asked": str, "reply": str}. Kept in a private file for the
+    developer, with no name or address; Google Play requires apps with AI replies to let people report them."""
+    if not isinstance(r, dict) or r.get("kind") not in ("idea", "scenario"):
+        return dict(error="bad report"), 400
+    with _lock:
+        day = time.strftime("%Y-%m-%d")
+        if _salt[1] != day:
+            _salt[:] = [secrets.token_hex(8), day]; _visitors.clear()
+        tag = hashlib.sha256((_salt[0] + visitor).encode()).hexdigest()[:16] + ":reports"
+        if _visitors.get(tag, 0) >= REPORTS_PER_VISITOR:
+            return dict(error="Thanks, we've had your reports for today."), 429
+        _visitors[tag] = _visitors.get(tag, 0) + 1
+        with open(REPORTS, "a", encoding="utf-8") as f:
+            f.write(json.dumps(dict(day=day, t=round(time.time()), kind=r["kind"], reason=str(r.get("reason", ""))[:300],
+                                    asked=str(r.get("asked", ""))[:2000], reply=str(r.get("reply", ""))[:4000]), ensure_ascii=False) + "\n")
+    return dict(ok=True), 200
+
+
 def chat(d, visitor):
-    """d: {"messages": [{"role": "user"|"assistant", "text": str}, ...]} (the conversation so far, newest last)."""
+    """d: {"messages": [{"role": "user"|"assistant", "text": str}, ...]} (the conversation so far, newest last).
+    Or d: {"report": {...}}: a reported reply (report())."""
+    if isinstance(d, dict) and "report" in d:
+        return report(d["report"], visitor)
     if not os.path.exists(KEY_FILE):
         return dict(error="The idea desk isn't open yet."), 503
     msgs = d.get("messages")

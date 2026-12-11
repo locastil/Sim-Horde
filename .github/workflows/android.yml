@@ -7,6 +7,8 @@ on:
   push:
     branches: [main]
     paths: [android/**, .github/workflows/android.yml]
+  pull_request:          # build only, to check a change compiles; nothing is published
+    paths: [android/**, .github/workflows/android.yml]
   workflow_dispatch:
 permissions:
   contents: write
@@ -35,10 +37,12 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: 1.0.${{ github.run_number }}
         run: gradle -p android assembleRelease bundleRelease --no-daemon
-      - run: |
+      - if: github.event_name != 'pull_request'
+        run: |
           cp android/app/build/outputs/apk/release/app-release.apk SimHorde.apk
           cp android/app/build/outputs/bundle/release/app-release.aab SimHorde.aab
       - name: Publish it
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android
