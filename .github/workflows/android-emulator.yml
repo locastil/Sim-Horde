@@ -4,6 +4,8 @@ on:
   push:
     branches: [app-debug]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   look:
     runs-on: ubuntu-latest
@@ -29,6 +31,12 @@ jobs:
             adb shell input swipe 500 1500 500 500 300; sleep 3; adb exec-out screencap -p > out/3-after-swipe.png
             adb shell dumpsys activity top | head -80 > out/top.txt || true
             adb logcat -d > out/logcat.txt
-      - uses: actions/upload-artifact@v4
+      - uses: softprops/action-gh-release@v2
         if: always()
-        with: { name: emulator, path: out/ }
+        with:
+          tag_name: app-debug
+          name: app-debug (emulator screenshots, not for users)
+          prerelease: true
+          make_latest: false
+          files: out/*
+          overwrite_files: true
