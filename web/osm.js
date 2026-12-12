@@ -3,7 +3,7 @@
 // closest zoom the simulated people walk their pavements. How many there are comes from the simulation (where its
 // people live, how busy and how happy each country is).
 import * as THREE from "/vendor/three.min.js";
-import { surfaceR, GLSL as TERRAIN_GLSL, U as TERRAIN } from "/terrain.js";
+import { surfaceR, GLSL as TERRAIN_GLSL, U as TERRAIN, addLift } from "/terrain.js";
 import { SUN, NIGHT_GLSL } from "/sun.js";
 
 const D = Math.PI / 180, R = 1.000035;
@@ -241,7 +241,9 @@ export function addOSM(world, tier, sim) {
       line: new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false }),
       people: dayMaterial(new THREE.PointsMaterial({ size: z < 13 ? 4.4 : 4.8, sizeAttenuation: false, map: sim.tex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false })),
       car: nightGlow(new THREE.PointsMaterial({ size: z >= 12 ? 5.2 : 4.4, sizeAttenuation: false, map: sim.tex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false })) });
-    return mats.get(z);
+    const M = mats.get(z);
+    if (!M.lifted) { M.lifted = true; [M.line, M.people, M.car].forEach(addLift); }   // onto the raised ground from the start (see people.js)
+    return M;
   };
   let template = null, t = 0, credit = null, shown = null;   // shown: the zoom level whose tiles are all in
   const tiles = new Map();                                   // "z:x:y" -> { state, objs, ... }

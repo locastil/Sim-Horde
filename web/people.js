@@ -5,6 +5,7 @@
 import * as THREE from "/vendor/three.min.js";
 import { inRing, ringBox, inBox } from "/ringtest.js";
 import { inFallout } from "/nuclear.js";
+import { addLift } from "/terrain.js";
 
 const D = Math.PI / 180;
 const BUDGET = { low: 20000, medium: 60000, high: 160000, epic: 320000 };   // lights on screen: a strong card draws far more
@@ -475,6 +476,10 @@ export function addPeople(world, tier, data) {
         sh.fragmentShader = "varying float vFace; varying float vDim;\n" + sh.fragmentShader.replace("#include <color_fragment>",
           "#include <color_fragment>\n  diffuseColor.a *= smoothstep(0.03, 0.4, vFace) * vDim;");
       };
+      // set onto the raised ground from the start: the lift used to come from the globe's once-a-second pass, and a
+      // layer rebuilt while zooming sat under the mountains until then, so wherever the land is high (Upland, the
+      // foothills, the high desert) the dots blinked off and on as you zoomed in, while low Los Angeles kept them
+      addLift(mat);
       const pt = new THREE.Points(geo, mat);
       pt.userData.size = size; group.add(pt); return pt;
     };
