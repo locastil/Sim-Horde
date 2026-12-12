@@ -1,0 +1,34 @@
+# Opens the released app on an Android emulator and takes screenshots + the log, to see what a phone shows.
+name: Android app on an emulator
+on:
+  push:
+    branches: [app-debug]
+  workflow_dispatch:
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: curl -sSL -o SimHorde.apk https://github.com/locastil/Sim-Horde/releases/download/android/SimHorde.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            mkdir -p out
+            adb install -r SimHorde.apk
+            adb shell am start -n org.simhorde.app/.MainActivity
+            sleep 8; adb exec-out screencap -p > out/1-after-8s.png
+            sleep 15; adb exec-out screencap -p > out/2-after-23s.png
+            adb shell input swipe 500 1500 500 500 300; sleep 3; adb exec-out screencap -p > out/3-after-swipe.png
+            adb shell dumpsys activity top | head -80 > out/top.txt || true
+            adb logcat -d > out/logcat.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: emulator, path: out/ }
