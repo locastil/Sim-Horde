@@ -368,7 +368,12 @@ export function addOSM(world, tier, sim) {
       const up = tiles.get((z - 1) + ":" + (x >> 1) + ":" + (y >> 1));
       if (up && up.walkers) for (const w of up.walkers) {
         if (!w.home || w.lo < lon0 || w.lo >= lon1 || w.la < lat0 || w.la >= lat1) continue;
-        if (homes.length ? !mask[cellOf(w.lo, w.la)] : z >= 9) continue;   // it turned out not to be in a home (or this close up, the map says where homes are)
+        // a dot from the tile above stays unless the map shows it's in a work area (an office park, a mall, a factory).
+        // Before Dec 12, 2026 it also had to land inside a mapped home (a residential area, or close up a building) and,
+        // where the map marks no homes, was always dropped from zoom 9 in: places where OpenStreetMap has few residential
+        // areas (Upland, much of the Inland Empire) got a new random set of dots at every zoom step, so they blinked as you
+        // zoomed in, while Los Angeles, mapped in detail, kept its dots. New dots still go into the mapped homes.
+        if (jobMask[cellOf(w.lo, w.la)]) continue;
         add({ ...w }, true);
         if (walkers.length >= nP - nOut) break;
       }
