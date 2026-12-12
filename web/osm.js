@@ -507,9 +507,12 @@ export function addOSM(world, tier, sim) {
     const dLat = (halfKm * 1.25) / 110.57, dLon = (halfKm * aspect * 1.25) / (111.32 * Math.max(0.1, Math.cos(lat * D)));
     const x0 = Math.floor(tileX(lon - dLon, z)), x1 = Math.floor(tileX(lon + dLon, z));
     const y0 = Math.max(0, Math.floor(tileY(Math.min(85, lat + dLat), z))), y1 = Math.min((1 << z) - 1, Math.floor(tileY(Math.max(-85, lat - dLat), z)));
-    const out = [];
-    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) if (out.length < 48) out.push([x, y]);
-    return out;
+    // nearest the middle first. (Before Dec 12, 2026 the list was cut at 48 tiles in column order, so the easternmost
+    // columns fell off whenever the count passed 48 and came back when it dropped: zooming in, whole strips of dots on
+    // the east side of the view blinked on and off, Upland among them, while Los Angeles further west stayed.)
+    const cx = tileX(lon, z), cy = tileY(lat, z), out = [];
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) out.push([x, y, Math.hypot(x + 0.5 - cx, y + 0.5 - cy)]);
+    return out.sort((a, b) => a[2] - b[2]).map(([x, y]) => [x, y]);
   }
 
   // the ground a tilted view sees: a strip from just behind the point below out toward the horizon, as wide as
@@ -549,7 +552,9 @@ export function addOSM(world, tier, sim) {
     const view = P > 0.05 ? { far: alt * 6371 * Math.tan(Math.min(1.3, P + 0.3)), near: alt * 6371 * Math.tan(Math.max(-0.3, P - 0.3)), H } : null;
     const coverV = (zz) => view ? ahead(zz, lon, lat, halfKm, aspect, view) : cover(zz, lon, lat, halfKm, aspect);
     // load this zoom's tiles; keep showing the last complete zoom until they're all in, then fade across
-    const need = coverV(z);
+    // the nearest 48 are loaded; any further one already loaded stays on screen too, so the edges don't come and go
+    const all = coverV(z), need = all.slice(0, 48);
+    for (const [x, y] of all.slice(48)) { const T = tiles.get(z + ":" + x + ":" + y); if (T) T.used = t; }
     let ready = 0, nearReady = 0;
     const nearN = view ? Math.ceil(need.length * 0.4) : need.length;   // tilted: the nearest tiles are enough to switch over
     for (const [i, [x, y]] of need.entries()) { const k = z + ":" + x + ":" + y; let T = tiles.get(k); if (!T) { load(z, x, y); T = tiles.get(k); }
