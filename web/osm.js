@@ -614,7 +614,8 @@ export function addOSM(world, tier, sim) {
       if (B.mesh) B.mesh.visible = bldOn && B.used === t && bldRise.value > 0.01;
       if (B.used < t - 30 || btiles.size > 120 && B.used !== t) { if (B.mesh) { group.remove(B.mesh); B.mesh.geometry.dispose(); } btiles.delete(k); }
     }
-    if (tiles.size > 150) for (const [k, T] of [...tiles].sort((a, b) => a[1].used - b[1].used).slice(0, tiles.size - 110)) { drop(T); tiles.delete(k); }
+    // forget the tiles longest out of view, never one on screen now (dropping one in view made it load again and blink)
+    if (tiles.size > 150) for (const [k, T] of [...tiles].filter(([, T]) => T.used !== t).sort((a, b) => a[1].used - b[1].used).slice(0, tiles.size - 110)) { drop(T); tiles.delete(k); }
 
     const live = [];
     for (const T of tiles.values()) {
