@@ -61,9 +61,6 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = FrameLayout(this).apply { setBackgroundColor(GROUND); fitsSystemWindows = true }   // Android 15+ draws edge to edge
-        if (Build.VERSION.SDK_INT >= 30) window.insetsController?.setSystemBarsAppearance(   // dark icons on the light site
-            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
 
         web = WebView(this).apply {
             setBackgroundColor(GROUND)
@@ -87,6 +84,11 @@ class MainActivity : Activity() {
         offline = offlineView().also { it.visibility = View.GONE; root.addView(it, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
         cover = coverView().also { root.addView(it, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
         setContentView(root)
+        // dark icons on the light site. Only after setContentView: before it the window has no decor view yet, and
+        // asking for its insets controller crashes the app on launch
+        if (Build.VERSION.SDK_INT >= 30) window.insetsController?.setSystemBarsAppearance(
+            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
 
         if (Build.VERSION.SDK_INT >= 33) {
             // Android 13+ (and every phone once the app targets Android 16) sends Back here instead of onBackPressed
