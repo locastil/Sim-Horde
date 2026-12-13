@@ -73,7 +73,7 @@ export function loadCounties(force) {
   if (!countyP) countyP = fetch("/api/v1/us_counties", { cache: "no-store" }).then((r) => r.json()).then((j) => {
     if (!j || !j.pts || !j.pts.length) { COUNTY = null; return null; }
     const grid = new Map();
-    for (const [f, la, lo, h, raw] of j.pts) { const k = Math.floor(lo) + ":" + Math.floor(la); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([lo, la, h, raw]); }
+    for (const [f, la, lo, h, raw] of j.pts) { const k = BK(lo, la); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([lo, la, h, raw]); }
     COUNTY = { grid, level: j.level, date: j.date }; countyStamp++; return COUNTY;
   }).catch(() => null);
   return countyP;
@@ -126,7 +126,7 @@ async function loadTownHappy() {
   const j = await fetch("/api/v1/towns", { cache: "no-store" }).then((r) => r.json()).catch(() => null);
   if (!j || !j.pts || !j.pts.length) return null;
   const grid = new Map();
-  for (const [la, lo, h] of j.pts) { const k = Math.floor(lo) + ":" + Math.floor(la); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([lo, la, h]); }
+  for (const [la, lo, h] of j.pts) { const k = BK(lo, la); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([lo, la, h]); }
   TOWNH = { grid, date: j.date }; countyStamp++;
   return TOWNH;
 }
@@ -134,18 +134,20 @@ function townHappy(lon, lat) {
   if (!TOWNH || TOWNH.stale) return null;
   let best = null, bd = 0.3 * 0.3;
   for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++)
-    for (const [lo, la, h] of TOWNH.grid.get((Math.floor(lon) + dx) + ":" + (Math.floor(lat) + dy)) || []) {
+    for (const [lo, la, h] of TOWNH.grid.get(BK(lon + dx, lat + dy)) || []) {
       const d = (lo - lon) * (lo - lon) * Math.cos(lat * D) ** 2 + (la - lat) * (la - lat);
       if (d < bd) { bd = d; best = h; }
     }
   return best;
 }
+// a 1-degree bucket as a number (string keys like "-118:34" were built millions of times per redraw)
+const BK = (lo, la) => (Math.floor(lo) + 540) * 1024 + (Math.floor(la) + 270);
 const placeHappy = (p, lon, lat) => (p.num === "840" ? countyHappy(lon, lat) : townHappy(lon, lat) ?? regionHappy(lon, lat, p.num));
 function countyHappy(lon, lat) {
   if (!COUNTY || COUNTY.stale) return null;
   let best = null, bd = 1e9;
   for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++)
-    for (const [lo, la, h, raw] of COUNTY.grid.get((Math.floor(lon) + dx) + ":" + (Math.floor(lat) + dy)) || []) {
+    for (const [lo, la, h, raw] of COUNTY.grid.get(BK(lon + dx, lat + dy)) || []) {
       const d = (lo - lon) * (lo - lon) * Math.cos(lat * D) ** 2 + (la - lat) * (la - lat);
       if (d < bd) { bd = d; best = RAW && raw != null ? raw : h; }
     }
@@ -155,7 +157,7 @@ function countyHappy(lon, lat) {
 // where people actually live: the GHS-POP population grid (European Commission JRC, CC BY 4.0), people per
 // ~4.6 km cell (2.5 arc-minutes; 10 on phones), so the lights show suburbs, sprawl and scattered homes as they are.
 // The close-up layer (local.js, osm.js) takes its density from the same grid, so zooming in splits the same glow.
-let GRID = null, gridP = null, gridStamp = 0, gridSmall = null;
+let GRID = null, gridP = null, gridStamp = 0, gridSmall = null, NCACHE = null;
 // only phones take the coarse grid: a coarse cell averages 16 fine ones, which lights up whole stretches of farmland
 // the fine grid leaves dark, so a computer on Low (as while it helps) glowed several times brighter than on Epic
 const PHONE = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 1100;
@@ -346,7 +348,14 @@ export function addPeople(world, tier, data) {
   // nuclear fallout rings closed or reopened (nuclear.js): redraw the dots without the people who had to leave
   const onNuke = () => { countyStamp++; if (last) setData(last); };
   window.addEventListener("simhorde:nuclear", onNuke);
+  // redraws asked for in a burst (the page's first seconds, as the grid, towns, regions and counties arrive one after
+  // another) are done once, a moment after the last of them: before Dec 12, 2026 each was a full redraw
+  let pend = 0;
   function setData(d) {
+    last = d;
+    if (!pend) pend = setTimeout(() => { pend = 0; build(last); }, 150);
+  }
+  function build(d) {
     last = d;
     if (!TOWNS) loadTowns().then(() => { if (TOWNS && last === d) setData(d); });
     if (!COUNTY || (d.date && COUNTY.date !== d.date && countyFor !== d.date)) {
@@ -375,13 +384,13 @@ export function addPeople(world, tier, data) {
     if (GRID && places.some((p) => p.town)) {
       // lights where the grid says people live, in proportion; each takes the colour of the country of the nearest
       // town (a US town: its county), and the big cities keep a bright core
-      const bk = new Map(), key = (lo, la) => Math.floor(lo) + ":" + Math.floor(la);
+      const bk = new Map(), key = BK;
       for (const p of places) { const k = key(p.lon, p.lat); if (!bk.has(k)) bk.set(k, []); bk.get(k).push(p); }
       const nearest = (lo, la) => {
         for (const R of [1, 3, 8]) {                           // remote places: look further for a town to take the colour from
           let best = null, bd = 1e9;
           for (let dx = -R; dx <= R; dx++) for (let dy = -R; dy <= R; dy++)
-            for (const p of bk.get((Math.floor(lo) + dx) + ":" + (Math.floor(la) + dy)) || []) {
+            for (const p of bk.get(BK(lo + dx, la + dy)) || []) {
               const q = (p.lon - lo) * (p.lon - lo) * Math.cos(la * D) ** 2 + (p.lat - la) * (p.lat - la);
               if (q < bd) { bd = q; best = p; }
             }
@@ -389,7 +398,14 @@ export function addPeople(world, tier, data) {
         }
         return null;
       };
-      NEAREST = nearest; nearest.id = Math.random();
+      // which town each cell takes its colour from depends only on where the towns are, so it's worked out once and
+      // kept until they change: before Dec 12, 2026 every redraw (a dozen while the page loads, one each month) looked
+      // it up again for about 470,000 cells, freezing the page for 3-4 seconds each time
+      const sig = places.length + ":" + gridStamp + ":" + places.reduce((a, p) => a + p.lon * 7 + p.lat * 13, 0).toFixed(3);
+      if (!NCACHE || NCACHE.sig !== sig) { NCACHE = { sig, cell: new Map(), floor: new Map() }; places.forEach((p, i) => (p._i = i)); }
+      else places.forEach((p, i) => (p._i = i));
+      const nearestAt = (m, k, lo, la) => { let i = m.get(k); if (i === undefined) { const p = nearest(lo, la); i = p ? p._i : -1; m.set(k, i); } return i < 0 ? null : places[i]; };
+      NEAREST = nearest; nearest.id = Math.random();          // (a new id each redraw: the close-up dots then take the new colours)
       const { w, h, cd, v } = GRID;
       let everyone = 0;
       for (let i = 0; i < v.length; i++) if (v[i]) everyone += cellPeople(v[i]);
@@ -405,7 +421,7 @@ export function addPeople(world, tier, data) {
           const fi = ((r / f) | 0) * fw + ((c / f) | 0); if (b > fmax[fi]) fmax[fi] = b;
           const want = cellPeople(b) * per, n = Math.floor(want) + (Math.random() < want % 1 ? 1 : 0);
           if (!n) continue;
-          const lo0 = -180 + c * cd, p = nearest(lo0 + cd / 2, la0 + cd / 2);
+          const lo0 = -180 + c * cd, p = nearestAt(NCACHE.cell, r * w + c, lo0 + cd / 2, la0 + cd / 2);
           if (!p) continue;
           const bright = 0.4 + 0.6 * (b / 255);
           lit[fi] = 1;
@@ -421,7 +437,7 @@ export function addPeople(world, tier, data) {
       for (let fi = 0; fi < fmax.length; fi++) {
         if (!fmax[fi]) continue;
         const lo = -180 + ((fi % fw) + 0.5) * fcd, la = 90 - (((fi / fw) | 0) + 0.5) * fcd;
-        const p = nearest(lo, la);
+        const p = nearestAt(NCACHE.floor, fi, lo, la);
         const ch = p ? placeHappy(p, lo, la) : null, mood = ch != null ? moodColor(ch) : p ? p.mood : [0.75, 0.7, 0.6];
         fcol.set(mood, fi * 3); fwar[fi] = p && p.war ? 1 : 0;
         if (lit[fi] || inFallout(lo, la)) continue;
