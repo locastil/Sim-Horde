@@ -222,6 +222,9 @@ void main(){
   float l = liftAt(vUv), up = max(l, 0.0), dn = max(-l, 0.0);
   vec4 o = texture2D(coords, vUv);
   float d = wts.x * texture2D(detail, vUv + o.xy + vec2(off.x, 0.0)).r + wts.y * texture2D(detail, vUv + o.zw + vec2(off.y, 0.0)).r;
+  // half-and-half of two cloud pictures is greyer than either: keep the contrast the same all through the fade, so
+  // the sky doesn't dim and brighten as the layers take turns
+  d = clamp(0.35 + (d - 0.35) / sqrt(wts.x * wts.x + wts.y * wts.y), 0.0, 1.0);
   // rising air brings in new cloud (that real cloud, thicker the faster the air rises) where there is less; the
   // cloud already there is only carried, never repainted, so it keeps its own shape; sinking air thins it, and all
   // cloud slowly rains out
@@ -291,13 +294,15 @@ export function addWeather(world, cheap, renderer, tier, getDate) {
   };
 
   const mat = new THREE.ShaderMaterial({
-    uniforms: { A: { value: cur.texture }, glide: { value: 0 }, wind: { value: windTex }, opacity: { value: 0 }, uSun: SUN.uSun },
+    uniforms: { A: { value: cur.texture }, B: { value: cur.texture }, f: { value: 0 }, span: { value: 0 }, wind: { value: windTex }, opacity: { value: 0 }, uSun: SUN.uSun },
     transparent: true, depthWrite: false,
     vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vUv; varying vec3 vV; varying vec3 vSunP; void main(){ vUv = uv; vSunP = position; vV = normalize(normalMatrix * normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);\n#include <logdepthbuf_vertex>\n}",
-    fragmentShader: "#include <logdepthbuf_pars_fragment>\nuniform sampler2D A; uniform float glide; uniform float opacity; varying vec2 vUv; varying vec3 vV;\n" + NIGHT_GLSL + FLOW + `
+    fragmentShader: "#include <logdepthbuf_pars_fragment>\nuniform sampler2D A; uniform sampler2D B; uniform float f; uniform float span; uniform float opacity; varying vec2 vUv; varying vec3 vV;\n" + NIGHT_GLSL + FLOW + `
 void main(){
 #include <logdepthbuf_fragment>
-  float c = texture2D(A, back(vUv, glide)).r;                        // the last step's clouds, carried on to this moment
+  // between two steps of the weather: the earlier one carried forward, the later one carried back, blended, so cloud
+  // that builds or clears does it smoothly instead of in a jump every half second
+  float c = mix(texture2D(A, back(vUv, f * span)).r, texture2D(B, back(vUv, -(1.0 - f) * span)).r, f);
   float body = smoothstep(0.06, 0.8, c);
   float v = (196.0 + 59.0 * smoothstep(0.15, 0.95, c)) / 255.0;        // thick cloud bright white, thin cloud a little grey
   float edge = 0.8 + 0.2 * clamp(normalize(vV).z, 0.0, 1.0);
@@ -329,7 +334,7 @@ void main(){
       pass(stepM, nxt);
       const t = cur; cur = nxt; nxt = t;
     }
-    mat.uniforms.A.value = cur.texture;
+    mat.uniforms.A.value = nxt.texture; mat.uniforms.B.value = cur.texture;   // the step before, and this one
   }
 
   async function start() {
@@ -351,7 +356,7 @@ void main(){
     sky = new Sky(mo);
     const P = await realPressure().catch(() => null);
     started = P ? { from: "real pressure", systems: sky.seed(P, realMonth()) } : (sky.spinUp(144), { from: "six simulated days" });
-    seedP = P; fillSky(windTex, sky); mat.uniforms.A.value = cur.texture; ready = true;
+    seedP = P; fillSky(windTex, sky); mat.uniforms.A.value = mat.uniforms.B.value = cur.texture; ready = true;
     console.info(`Clouds: the simulated sky, started from the real clouds and ${started.from} (${GW} x ${GH})`);
   }
   start().catch((e) => console.warn("The sky didn't start.", e));
@@ -364,7 +369,7 @@ void main(){
       copyM.uniforms.src.value = detail; pass(copyM, cur); simT = 0; lay[0] = lay[1] = -1;
       const mo = (getDate && monthOf(getDate())) ?? realMonth();
       sky = new Sky(mo); if (seedP) sky.seed(seedP, realMonth()); else sky.spinUp(144);
-      fillSky(windTex, sky); mat.uniforms.A.value = cur.texture;
+      fillSky(windTex, sky); mat.uniforms.A.value = mat.uniforms.B.value = cur.texture;
     },
     setShown(on) { shown = !!on; if (!shown) clouds.visible = false; },
     // for checking: the weather's numbers, and the cloud cover by latitude (2-degree bands, south first)
@@ -389,7 +394,7 @@ void main(){
       let n = 0; while (acc >= STEP_SECS && n < 2) { acc -= STEP_SECS; n++; }
       if (acc > STEP_SECS) acc = 0;                       // a long pause (a hidden tab): skip ahead rather than catch up
       if (n) step(n);
-      mat.uniforms.glide.value = acc * SIM_HOURS_PER_SEC * 3600;
+      mat.uniforms.f.value = acc / STEP_SECS; mat.uniforms.span.value = STEP_SECS * SIM_HOURS_PER_SEC * 3600;
       fade = shown ? Math.min(1, fade + dt * 1.5) : 0;
       mat.uniforms.opacity.value = fade * Math.max(0, Math.min(1, (alt - 0.04) / 0.35));   // clouds part as you zoom down to the streets
       clouds.visible = mat.uniforms.opacity.value > 0.01;
