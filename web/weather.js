@@ -262,16 +262,22 @@ void main(){
   // smooth motion between the sky's steps (8 a second): each frame looks a little upwind, by the weather-time since
   // the last step, so the clouds glide at the screen's own frame rate instead of hopping 8 times a second
   float a = texture2D(cloud, back(vUv, lag)).r;
-  // texture: broad, soft noise roughens only the thin edges of cloud; thick cloud stays a smooth, solid body with a
-  // faint shading (the old fine noise punched small holes and grey pockets everywhere and looked spotty)
+  // The satellite picture (about 40 km a pixel) says where the clouds are and how thick; finer billows on the globe
+  // itself say exactly where each one's edge falls, so clouds come out with crisp, lumpy edges and solid bodies, the
+  // way they look from space, instead of soft smudges. (Dec 14, 2026: before, a little noise roughened a blurred field.)
   vec3 P = sph(vUv) + vec3(time * 0.0007, 0.0, time * 0.0003);
-  float f = fbm3(P, 28.0), g = fbm3(P, 80.0);
-  float eat = (1.0 - a) * 0.5 + 0.04;
-  float b = clamp((a - eat * (1.0 - f * 1.2)) / max(0.05, 1.0 - eat * 0.5), 0.0, 1.0);
-  float v = (206.0 + 48.0 * clamp(b * (0.9 + 0.12 * g), 0.0, 1.0)) / 255.0;
-  float edge = 0.75 + 0.25 * clamp(normalize(vV).z, 0.0, 1.0);
+  vec3 q = P + 0.012 * vec3(fbm3(P, 9.0) - 0.5, fbm3(P + 4.3, 9.0) - 0.5, 0.0);   // a gentle swirl, so the billows aren't a grid
+  float n = 0.6 * fbm3(q, 36.0) + 0.4 * fbm3(q, 120.0);                            // billows, large and small
+  float s = 0.62 * a + 0.75 * n - 0.15;                    // thick cloud wins everywhere; thin cloud only where a billow rises
+  float body = smoothstep(0.43, 0.53, s);                  // the cloud itself: a crisp edge a few km wide
+  float haze = 0.22 * smoothstep(0.2, 0.65, a) * (1.0 - body);   // a faint veil round cloudy regions
+  // light: thick cores bright white, thin edges and the hollows between billows a little grey
+  float core = smoothstep(0.5, 0.85, s);
+  float v = (0.74 + 0.26 * core) * (0.93 + 0.1 * smoothstep(0.35, 0.65, n));
+  float edge = 0.78 + 0.22 * clamp(normalize(vV).z, 0.0, 1.0);
   float nt = sunNight(vSunP);                         // clouds go grey-blue and faint on the night side
-  gl_FragColor = vec4(vec3(v, v, min(1.0, v + 0.02)) * edge * mix(1.0, 0.28, nt), 0.94 * clamp(b, 0.0, 1.0) * opacity * mix(1.0, 0.7, nt));
+  gl_FragColor = vec4(vec3(v, v, min(1.0, v + 0.02)) * edge * mix(1.0, 0.28, nt),
+                      clamp(0.96 * body + haze, 0.0, 1.0) * opacity * mix(1.0, 0.7, nt));
 }`,
   });
   // the pictures are centred on 0° longitude, the same as the globe's own texture
