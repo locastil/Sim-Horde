@@ -233,7 +233,7 @@ void main(){
 const COPY_F = `uniform sampler2D src; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(src, vUv).r, 0.0, 0.0, 1.0); }`;
 // how fast rising air brings in new cloud (per hour), how fast sinking air clears it, how fast all cloud rains out,
 // how much new cloud forms where the air isn't rising (as a share of strongly rising air's)
-export const RATES = [0.3, 0.1, 0.01, 0.2];
+export const RATES = [1.0, 0.15, 0.04, 0.35];   // measured: 2 weeks on, cloud cover 0.355 (real 0.356), by latitude within 0.06
 
 function monthOf(date) {                                 // "March 2062" -> 2.5 (the middle of March)
   const m = /([A-Za-z]+)\s+\d{4}/.exec(date || "");

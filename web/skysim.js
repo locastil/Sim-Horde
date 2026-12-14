@@ -271,12 +271,12 @@ export class Sky {
     }
     for (let k = 0; k < P.length; k++) P[k] = this.climP[k] + A[k];
     windsFrom(P, this.m, this.W);
-    // the clouds ride mostly on the big flow: half of each storm's own swirl (a storm's cloud shield turns far less
+    // the clouds ride mostly on the big flow: 40% of each storm's own swirl (a storm's cloud shield turns far less
     // than the air does, because the cloud keeps forming and raining out; carried on the full swirl, every storm's
     // cloud wound itself into a tight little spiral within a day)
     for (let k = 0; k < P.length; k++) {
-      this.Wc.U[k] = this.climW.U[k] + 0.5 * (this.W.U[k] - this.climW.U[k]);
-      this.Wc.V[k] = this.climW.V[k] + 0.5 * (this.W.V[k] - this.climW.V[k]);
+      this.Wc.U[k] = this.climW.U[k] + 0.4 * (this.W.U[k] - this.climW.U[k]);
+      this.Wc.V[k] = this.climW.V[k] + 0.4 * (this.W.V[k] - this.climW.V[k]);
     }
     // rising air: the curvature of the pressure (lows), the climate's rain belts, and poleward flow in mid-latitudes
     const L = this.lift, C = this.climP, U = this.W.U, V = this.W.V;
