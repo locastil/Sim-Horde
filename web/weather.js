@@ -215,7 +215,7 @@ void main(){
 }`;
 const COPY_F = `uniform sampler2D src; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(src, vUv).r, 0.0, 0.0, 1.0); }`;
 // growth per hour of strong rising air, drying per hour of sinking air, raining out per hour, the least cover rising air builds
-export const RATES = [0.22, 0.05, 0.006, 0.15];
+export const RATES = [0.3, 0.08, 0.03, 0.15];
 
 function monthOf(date) {                                 // "March 2062" -> 2.5 (the middle of March)
   const m = /([A-Za-z]+)\s+\d{4}/.exec(date || "");
@@ -289,7 +289,7 @@ void main(){
   const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.01, cheap ? 64 : 128, cheap ? 32 : 64), mat);
   clouds.renderOrder = 5; clouds.visible = false;
   world.add(clouds);
-  let gone = false, shown = true, fade = 0, acc = 0, sky = null, detail = null, ready = false, simT = 0, started = null;
+  let gone = false, shown = true, fade = 0, acc = 0, sky = null, detail = null, ready = false, simT = 0, started = null, seedP = null;
 
   function step(n = 1) {                                   // n steps of the weather
     for (let k = 0; k < n; k++) {
@@ -325,12 +325,21 @@ void main(){
     sky = new Sky(mo);
     const P = await realPressure().catch(() => null);
     started = P ? { from: "real pressure", systems: sky.seed(P, realMonth()) } : (sky.spinUp(144), { from: "six simulated days" });
-    fillSky(windTex, sky); mat.uniforms.A.value = cur.texture; ready = true;
+    seedP = P; fillSky(windTex, sky); mat.uniforms.A.value = cur.texture; ready = true;
     console.info(`Clouds: the simulated sky, started from the real clouds and ${started.from} (${GW} x ${GH})`);
   }
   start().catch((e) => console.warn("The sky didn't start.", e));
 
-  return {
+  const api = {
+    // for checking: back to the starting real sky (the same real pressure, or new simulated days), and other rates
+    reset(rates) {
+      if (!ready) return;
+      if (rates) stepM.uniforms.rate.value.set(...rates);
+      copyM.uniforms.src.value = detail; pass(copyM, cur); simT = 0;
+      const mo = (getDate && monthOf(getDate())) ?? realMonth();
+      sky = new Sky(mo); if (seedP) sky.seed(seedP, realMonth()); else sky.spinUp(144);
+      fillSky(windTex, sky); mat.uniforms.A.value = cur.texture;
+    },
     setShown(on) { shown = !!on; if (!shown) clouds.visible = false; },
     // for checking: the weather's numbers, and the cloud cover by latitude (2-degree bands, south first)
     peek() {
@@ -363,6 +372,9 @@ void main(){
       gone = true; world.remove(clouds); clouds.geometry.dispose(); mat.dispose();
       [cur, nxt, hat].forEach((t) => t.dispose()); windTex.dispose(); if (detail) detail.dispose();
       [advect, stepM, copyM].forEach((m) => m.dispose()); quad.geometry.dispose();
+      if (window.__sky === api) window.__sky = null;
     },
   };
+  window.__sky = api;                                      // for checking from the browser console
+  return api;
 }
