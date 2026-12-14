@@ -40,13 +40,24 @@ set NAME=
 set /p NAME=Name for the volunteers list (Enter for anonymous): 
 if not defined NAME set NAME=Anonymous desktop
 
-rem numbered from 2: number 1 is this PC's own helper (the app or the background service), with the usual key
-set /a LAST=N+1
-for /l %%i in (2,1,!LAST!) do (
-  set HN=!NAME! %%i
-  start "Sim Horde helper %%i" /min cmd /c helper_loop.bat %%i "%PY%" !W! "!DEV!" "!HN!"
-  timeout /t 3 >nul
-)
+rem numbered from 2 (number 1 is this PC's own helper, the app or the background service, with the usual key), taking
+rem the lowest numbers not already in use: before Dec 13, 2026 they always started at 2, so helpers added to ones
+rem already running took numbers that were taken, and two helpers shared one key and one folder
+powershell -NoProfile -Command "$t = Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cmd.exe' } | ForEach-Object { if ($_.CommandLine -match 'helper_loop\.bat\s+(\d+)') { $matches[1] } }; ' ' + (($t | Sort-Object -Unique) -join ' ') + ' '" > "%TEMP%\simhorde_taken.txt"
+set TAKEN= 
+set /p TAKEN=<"%TEMP%\simhorde_taken.txt"
+if not "!TAKEN: =!"=="" echo Helpers already running: !TAKEN!
+set /a STARTED=0
+set /a I=1
+:next
+set /a I+=1
+for %%t in (!TAKEN!) do if "%%t"=="!I!" goto next
+set HN=!NAME! !I!
+start "Sim Horde helper !I!" /min cmd /c helper_loop.bat !I! "%PY%" !W! "!DEV!" "!HN!"
+echo   started helper !I!
+timeout /t 3 >nul
+set /a STARTED+=1
+if !STARTED! LSS !N! goto next
 echo.
 echo !N! extra helper(s) started, minimized on the taskbar. Each starts itself again if it stops; close its window to stop it.
 echo What each one does is written to logs\helper_N.log.
