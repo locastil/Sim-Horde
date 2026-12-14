@@ -22,7 +22,7 @@
 //   VIIRS (NOAA-20, via NASA GIBS): yesterday's polar picture, for the poles, which the others can't see
 import * as THREE from "/vendor/three.min.js";
 import { SUN, NIGHT_GLSL } from "/sun.js";
-import { Sky, NX, NY, LAT0, DEG, useClimate, setLand } from "/skysim.js";
+import { Sky, NX, NY, LAT0, DEG, useClimate, setLand, setYear } from "/skysim.js";
 
 const GIBS = (layer, fmt) => (t, b, w, h) => "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0" +
   `&LAYERS=${layer}&STYLES=&CRS=EPSG:4326&BBOX=${b}&WIDTH=${w}&HEIGHT=${h}&FORMAT=image/${fmt}${t ? "&TIME=" + t : ""}`;
@@ -243,6 +243,7 @@ function monthOf(date) {                                 // "March 2062" -> 2.5 
   const i = m ? ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(m[1].slice(0, 3).toLowerCase()) : -1;
   return i >= 0 ? i + 0.5 : null;
 }
+const yearOf = (date) => { const m = /(\d{4})/.exec(date || ""); return m ? +m[1] : null; };
 const realMonth = () => { const d = new Date(); return d.getUTCMonth() + (d.getUTCDate() - 0.5) / 31; };
 
 async function landMask() {                              // how much of each sky grid cell is land (the relief map: 128 and up is land)
@@ -320,6 +321,7 @@ void main(){
     for (let k = 0; k < n; k++) {
       const h = STEP_SECS * SIM_HOURS_PER_SEC, secs = h * 3600;
       const mo = getDate ? monthOf(getDate()) : null; if (mo != null) sky.setMonth(mo);
+      const yr = getDate ? yearOf(getDate()) : null; if (yr) sky.setYear(yr + ((mo ?? 6) / 12));
       sky.step(h); fillSky(windTex, sky);
       advect.uniforms.src.value = cur.texture; advect.uniforms.dt.value = secs; pass(advect, hat);
       const u = stepM.uniforms; simT += h;
@@ -353,6 +355,7 @@ void main(){
     copyM.uniforms.src.value = detail; pass(copyM, cur);
     // the real pressure map, if the coordinator has one; else a few simulated days to fill the sky with weather
     const mo = (getDate && monthOf(getDate())) ?? realMonth();
+    setYear((getDate && yearOf(getDate())) || new Date().getUTCFullYear());       // the climate of the simulated year
     sky = new Sky(mo);
     const P = await realPressure().catch(() => null);
     started = P ? { from: "real pressure", systems: sky.seed(P, realMonth()) } : (sky.spinUp(144), { from: "six simulated days" });
@@ -368,6 +371,7 @@ void main(){
       if (rates) stepM.uniforms.rate.value.set(...rates);
       copyM.uniforms.src.value = detail; pass(copyM, cur); simT = 0; lay[0] = lay[1] = -1;
       const mo = (getDate && monthOf(getDate())) ?? realMonth();
+      setYear((getDate && yearOf(getDate())) || new Date().getUTCFullYear());
       sky = new Sky(mo); if (seedP) sky.seed(seedP, realMonth()); else sky.spinUp(144);
       fillSky(windTex, sky); mat.uniforms.A.value = mat.uniforms.B.value = cur.texture;
     },

@@ -71,12 +71,52 @@ function climAnalytic(m) {
   }
   return P;
 }
+// ---------------------------------------------------------------- the climate warming with the simulated years
+// The measured climate is 2022-2023's. The simulated world runs on (it was in the 2060s on Dec 14, 2026), so the sky's
+// climate moves with its year, along the IPCC's middle path (SSP2-4.5): global warming over 1850-1900 of about
+// 1.5 C in 2021-2040, 2.0 C in 2041-2060 and 2.7 C in 2081-2100 (AR6 WGI, Summary for Policymakers), taken at the
+// middle of each period and joined by straight lines (about 1.3 C in 2022-2023). With each degree beyond 2022-2023:
+//   - the mid-latitude storm tracks and the belts round them move poleward: 0.8 degrees of latitude in the south
+//     (where the shift is robust), 0.45 in the north (where it is weaker and regional), most at 30-70 degrees;
+//   - the southern westerlies strengthen by 0.5 m/s;
+//   - tropical storms: about 7% fewer, 2.5% stronger on average, and more of them reach the strongest categories
+//     (IPCC AR6 and the WMO's 2020 assessment, Knutson et al.: about -14% in number, +5% in intensity at 2 C).
+// These per-degree figures are this model's simple reading of those assessments, not numbers they give per degree.
+const WARMING = [[1950, 0.6], [2000, 0.9], [2023, 1.3], [2031, 1.5], [2051, 2.0], [2091, 2.7], [2200, 3.6]];
+export function warmingAt(year) {
+  for (let k = 1; k < WARMING.length; k++) if (year <= WARMING[k][0]) {
+    const [y0, t0] = WARMING[k - 1], [y1, t1] = WARMING[k]; return t0 + (t1 - t0) * Math.max(0, year - y0) / (y1 - y0);
+  }
+  return WARMING[WARMING.length - 1][1];
+}
+let dT = 0;                                         // degrees of warming beyond the measured climate (2022-2023)
+export function setYear(year) { dT = year ? Math.max(-0.5, warmingAt(year) - warmingAt(2022.5)) : 0; }
+export const warmingNow = () => dT;
+// how far poleward the belts and storm tracks sit at a latitude, degrees
+export function shiftAt(lat) {
+  const a = Math.abs(lat), w = a < 25 || a > 80 ? 0 : Math.sin(Math.PI * Math.min(1, (a - 25) / 50)) ** 0.7;
+  return Math.sign(lat) * (lat < 0 ? 0.8 : 0.45) * dT * w;
+}
+// the climate's rows moved poleward: each latitude takes the pressure measured shiftAt() nearer the equator
+function shifted(P) {
+  if (Math.abs(dT) < 0.01) return P;
+  const Q = new Float32Array(P.length);
+  for (let j = 0; j < NY; j++) {
+    const src = latOf(j) - shiftAt(latOf(j)), fy = clamp((src - LAT0) / DEG, 0, NY - 1), y0 = Math.floor(fy), y1 = Math.min(NY - 1, y0 + 1), t = fy - y0;
+    for (let i = 0; i < NX; i++) Q[j * NX + i] = P[y0 * NX + i] * (1 - t) + P[y1 * NX + i] * t;
+  }
+  return Q;
+}
+
 // a measured climate (monthly mean sea-level pressure on this grid, 12 maps), when there is one
 let CLIM = null;
 export function useClimate(doc) {                     // { nx, ny, months: [12][nx*ny] } on this grid
   if (doc && doc.nx === NX && doc.ny === NY && doc.months && doc.months.length === 12) CLIM = doc.months.map((a) => Float32Array.from(a));
 }
 export function climate(m) {                          // m: month 0-11, fractional; the two nearest months blended
+  return shifted(climateNow(m));
+}
+function climateNow(m) {
   if (!CLIM) return climAnalytic(m);
   const a = Math.floor(m - 0.5 + 12) % 12, b = (a + 1) % 12, f = ((m - 0.5 + 12) % 12) - Math.floor((m - 0.5 + 12) % 12);
   const P = new Float32Array(NX * NY);
@@ -98,7 +138,7 @@ export function windsFrom(P, m, out) {
     // turned toward the low: anticlockwise in the north, clockwise in the south
     const th = 12 * Math.PI / 180 * sgn, ct = Math.cos(th), st = Math.sin(th);
     // the westerlies strengthen with height (stronger in each hemisphere's winter)
-    const shear = (7 + 3 * w * sgn) * g(Math.abs(la) - 42, 13);
+    const shear = (7 + 3 * w * sgn) * g(Math.abs(la) - 42, 13) + (la < 0 ? 0.5 * dT * g(la + 52 + 0.8 * dT, 10) : 0);
     const bal = clamp((Math.abs(la) - 6) / 10, 0, 1);         // how well the pressure balance holds
     const trade = -7 * g(la - itcz, 14), toward = -2.5 * Math.tanh((la - itcz) / 6);
     for (let i = 0; i < NX; i++) {
@@ -133,6 +173,30 @@ const LOW_BIRTH = [
   [-50, -140, 14, 0.35, 0.45], // South Pacific
   [-48, -20, 12, 0.3, 0.4],    // South Atlantic
 ];
+// besides those, storms born anywhere round each latitude band (10 degrees wide): births per day in January, in
+// July, and how deep they get (1 = an ordinary storm). Each band's numbers were fitted so that the simulated day-to-day
+// pressure swings at that latitude match the real ones (ERA5 2022-2023, sky_climate.json), January and July.
+// The near-equator bands are the weak tropical waves that drift west.
+export const BAND_BIRTH = [
+  [-85, 0.11, 0.19, 1],
+  [-75, 0.33, 0.68, 1],
+  [-65, 0.58, 1.45, 1],
+  [-55, 0.81, 2.33, 1],
+  [-45, 0.3, 1.12, 1],
+  [-35, 0.11, 1.24, 1],
+  [-25, 0.08, 0.81, 0.4],
+  [-15, 0.57, 1.4, 0.15],
+  [-5, 3.37, 3.26, 0.1],
+  [5, 2.29, 3.68, 0.1],
+  [15, 0.14, 0.15, 0.15],
+  [25, 0.18, 0.03, 0.4],
+  [35, 0.46, 0.04, 1],
+  [45, 0.73, 0.01, 1],
+  [55, 1.46, 0.16, 1],
+  [65, 0.92, 0.26, 1],
+  [75, 0.41, 0.27, 1],
+  [85, 0.58, 0.22, 1],
+];
 // tropical storm basins: lat range, lon range, storms a year, peak month (0-11), season spread (months)
 const TC_BASINS = [
   [10, 20, -65, -20, 14, 8.3, 1.4],     // North Atlantic (and the Caribbean)
@@ -143,6 +207,8 @@ const TC_BASINS = [
   [-18, -10, 140, 190, 11, 1.6, 1.5],   // Australia and the South Pacific
 ];
 const TC_YEAR = 87;
+// the storms' numbers, set against real day-to-day pressure swings (sky_climate.json's sd): births, depth, size, life
+export const TUNE = { lowRate: 1, lowDepth: 1, lowSize: 1, lowLife: 1, highRate: 1, highDepth: 1, highSize: 1 };
 const HIGH_RATE = 0.55;                   // travelling highs per storm
 
 let landGrid = null;                      // 0-1, how much of each cell is land
@@ -157,10 +223,10 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const gauss = () => { let s = 0; for (let k = 0; k < 6; k++) s += Math.random(); return (s - 3) / Math.sqrt(0.5); };
 
 function newLow(la, lo) {
-  const life = rnd(70, 140), peak = -rnd(10, 32) * (Math.abs(la) > 40 ? 1.15 : 1);
-  return { kind: "low", lat: la, lon: lo, age: 0, life, peak, r: rnd(650, 1150), depth: 0 };
+  const life = rnd(70, 140) * TUNE.lowLife, peak = -rnd(10, 32) * (Math.abs(la) > 40 ? 1.15 : 1) * TUNE.lowDepth;
+  return { kind: "low", lat: la, lon: lo, age: 0, life, peak, r: rnd(650, 1150) * TUNE.lowSize, depth: 0 };
 }
-function newHigh(la, lo) { return { kind: "high", lat: la, lon: lo, age: 0, life: rnd(90, 190), peak: rnd(6, 16), r: rnd(1200, 1900), depth: 0 }; }
+function newHigh(la, lo) { return { kind: "high", lat: la, lon: lo, age: 0, life: rnd(90, 190), peak: rnd(6, 16) * TUNE.highDepth, r: rnd(1200, 1900) * TUNE.highSize, depth: 0 }; }
 function newTC(la, lo) { return { kind: "tc", lat: la, lon: lo, age: 0, life: rnd(110, 260), peak: -rnd(12, 70), r: rnd(220, 380), depth: 0, sea: 1 }; }
 
 // how deep a system is at its age: builds over the first part of its life, then fills
@@ -177,6 +243,10 @@ export class Sky {
     this.Wc = { U: new Float32Array(NX * NY), V: new Float32Array(NX * NY) };   // the winds that carry the clouds
     this.lift = new Float32Array(NX * NY); this.births = { low: 0, high: 0, tc: 0 };
     this.compose();
+  }
+  setYear(y) {                          // the simulated year: the climate moves with it (re-read when the warming changes)
+    const before = dT; setYear(y);
+    if (Math.abs(dT - before) > 0.02) { this.climP = climate(this.m); this.climW = windsFrom(this.climP, this.m); }
   }
   setMonth(m) { if (Math.abs(((m - this.m + 18) % 12) - 6) > 0.02) { this.m = m; this.climP = climate(m); this.climW = windsFrom(this.climP, m); } }
   // start from a real pressure map (hPa on this grid, in the real month mReal): its lows and highs become systems
@@ -211,17 +281,32 @@ export class Sky {
     const m = this.m, sum = { low: 0, high: 0, tc: 0 };
     // births
     for (const [la, lo, sp, jan, jul] of LOW_BIRTH) {
-      const rate = (la > 0 ? seasonal(m, jan, jul) : seasonal(m, jul, jan)) / 24 * h;
+      const rate = (la > 0 ? seasonal(m, jan, jul) : seasonal(m, jul, jan)) / 24 * h * TUNE.lowRate;
       if (Math.random() < rate) {
-        this.systems.push(newLow(clamp(la + gauss() * sp * 0.5, -75, 75), wrapLon(lo + gauss() * sp))); sum.low++;
-        if (Math.random() < HIGH_RATE) { this.systems.push(newHigh(clamp(la - Math.sign(la) * rnd(4, 10), -70, 70), wrapLon(lo - rnd(15, 30)))); sum.high++; }
+        this.systems.push(newLow(clamp(la + shiftAt(la) + gauss() * sp * 0.5, -75, 75), wrapLon(lo + gauss() * sp))); sum.low++;
+        if (Math.random() < HIGH_RATE * TUNE.highRate) { this.systems.push(newHigh(clamp(la - Math.sign(la) * rnd(4, 10), -70, 70), wrapLon(lo - rnd(15, 30)))); sum.high++; }
+      }
+    }
+    for (const b of BAND_BIRTH) {
+      const [la, jan, jul, deep] = b, rate = seasonal(m, jan, jul) / 24 * h * TUNE.lowRate;
+      let k = Math.floor(rate) + (Math.random() < rate % 1 ? 1 : 0);
+      while (k-- > 0) {
+        const lat0 = la + rnd(-5, 5), lat = clamp(lat0 + shiftAt(lat0), -86, 86), lon = rnd(-180, 180);
+        const s = newLow(lat, lon); s.peak *= deep; if (deep < 0.5) { s.r *= 1.2; s.wave = 1; }
+        this.systems.push(s); sum.low++;
+        if (deep >= 0.5 && Math.random() < HIGH_RATE * TUNE.highRate) { this.systems.push(newHigh(clamp(lat + rnd(-6, 6), -86, 86), wrapLon(lon - rnd(15, 30)))); sum.high++; }
       }
     }
     for (const [la0, la1, lo0, lo1, n, peak, spread] of TC_BASINS) {
       const d = ((m - peak + 18) % 12) - 6;
       const norm = 1 / (spread * Math.sqrt(2 * Math.PI));
       const perHour = n * norm * Math.exp(-(d * d) / (2 * spread * spread)) / (365.25 / 12 * 24);
-      if (Math.random() < perHour * h) { this.systems.push(newTC(rnd(la0, la1), wrapLon(rnd(lo0, lo1)))); sum.tc++; }
+      if (Math.random() < perHour * h * Math.max(0.3, 1 - 0.07 * dT)) {
+        const s = newTC(rnd(la0, la1), wrapLon(rnd(lo0, lo1)));
+        s.peak *= 1 + 0.025 * dT;
+        if (Math.random() < 0.065 * dT) s.peak = -rnd(45, 75);          // more reach the strongest categories
+        this.systems.push(s); sum.tc++;
+      }
     }
     for (const k in sum) this.births[k] += sum[k];
     // movement and life
@@ -232,7 +317,8 @@ export class Sky {
       const j = clamp(Math.round((s.lat - LAT0) / DEG), 0, NY - 1), i = ((Math.round((s.lon + 180) / DEG) % NX) + NX) % NX;
       let u = this.climW.U[j * NX + i], v = this.climW.V[j * NX + i];
       const ns = s.lat >= 0 ? 1 : -1;
-      if (s.kind === "low") { u = u * 1.15 + 4; v = v * 0.6 + 2.2 * ns; }
+      if (s.kind === "low" && s.wave) { u = u * 0.9; v = 0; }
+      else if (s.kind === "low") { u = u * 1.15 + 4; v = v * 0.6 + 2.2 * ns; }
       else if (s.kind === "high") { u = u * 0.8 + 2; v = v * 0.5 - 1 * ns; }
       else {
         // tropical: the trades carry it west; it drifts poleward (and a little west), then the westerlies take it
@@ -299,6 +385,6 @@ export class Sky {
     const n = { low: 0, high: 0, tc: 0 }; let deep = 0;
     for (const s of this.systems) { n[s.kind]++; if (s.depth < deep) deep = s.depth; }
     let pmin = 1e9, pmax = 0; for (const p of this.P) { pmin = Math.min(pmin, p); pmax = Math.max(pmax, p); }
-    return { month: this.m, hours: this.t, now: n, born: this.births, deepest: Math.round(deep), pmin: Math.round(pmin), pmax: Math.round(pmax) };
+    return { month: this.m, warming: +dT.toFixed(2), hours: this.t, now: n, born: this.births, deepest: Math.round(deep), pmin: Math.round(pmin), pmax: Math.round(pmax) };
   }
 }
