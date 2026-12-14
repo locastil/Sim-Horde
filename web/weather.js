@@ -5,7 +5,6 @@
 //
 // Where the pictures come from, each satellite over its own part of the world, blended where they overlap:
 //   GOES-West and GOES-East (NOAA, via NASA GIBS): GeoColor, the Americas and the eastern Pacific
-//     (plus their infrared for cold, high cloud at dusk, when the colour picture goes dim)
 //   Meteosat MTG at 0 deg (EUMETSAT): GeoColour plus its infrared, Europe, Africa and the Atlantic
 //   Meteosat at 45.5 deg (EUMETSAT, the Indian Ocean service): infrared, kept only where EUMETSAT's own cloud mask
 //     says cloud (so cold ground and snow aren't drawn as cloud)
@@ -25,8 +24,8 @@ const GIBS = (layer, fmt) => (t, b, w, h) => "https://gibs.earthdata.nasa.gov/wm
 const EUM = (layer, fmt) => (t, b, w, h) => "https://view.eumetsat.int/geoserver/wms?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0" +
   `&LAYERS=${layer}&STYLES=&CRS=EPSG:4326&BBOX=${b}&WIDTH=${w}&HEIGHT=${h}&FORMAT=image/${fmt}${t ? "&TIME=" + t : ""}`;
 const SATS = [
-  { name: "GOES-West", lon: -137.2, kind: "color", url: GIBS("GOES-West_ABI_GeoColor", "jpeg"), ir: GIBS("GOES-West_ABI_Band13_Clean_Infrared", "png") },
-  { name: "GOES-East", lon: -75.2, kind: "color", url: GIBS("GOES-East_ABI_GeoColor", "jpeg"), ir: GIBS("GOES-East_ABI_Band13_Clean_Infrared", "png") },
+  { name: "GOES-West", lon: -137.2, kind: "color", url: GIBS("GOES-West_ABI_GeoColor", "jpeg") },
+  { name: "GOES-East", lon: -75.2, kind: "color", url: GIBS("GOES-East_ABI_GeoColor", "jpeg") },
   { name: "Meteosat (0\u00b0)", lon: 0, kind: "color", url: EUM("mtg_fd:rgb_geocolour", "jpeg"), ir: EUM("mtg_fd:ir105_hrfi", "png"), irGrey: true },
   { name: "Meteosat (Indian Ocean)", lon: 45.5, kind: "masked", url: EUM("msg_iodc:ir108", "png"), mask: EUM("msg_iodc:clm", "png") },
   { name: "Himawari", lon: 140.7, kind: "ir", url: GIBS("Himawari_AHI_Band13_Clean_Infrared", "png") },
