@@ -49,6 +49,13 @@ SHOW_RAW = True        # the site shows the simulation's own happiness numbers, 
 # on and never changed. From day one only the simulation moves happiness: changes in conditions raise or lower it.
 # (Starting accuracy against the surveys is then exact by design; accuracy means tracking how countries change.)
 STABILITY_ANCHOR = True
+# Dec 10, 2026: the anchor moves a country along the happiness curve (10 x sigmoid, world_kernel.py) instead of adding
+# points after it. Rich countries' own numbers sit near the curve's flat top (the US at 9.3, Germany 9.6), and adding
+# -2.5 points kept them there: the same push moved the US a third as much as a middle-income country, Germany a sixth,
+# and the US hardly moved in ten simulated years (real year-to-year swing about 0.12; simulated about 0.03). On the
+# curve, each country sits where its real level sits, so it starts exactly where it did and moves as the curve moves there.
+ANCHOR_ON_CURVE = True
+ANCHOR_MIX = 1.0     # 1: fully on the curve; 0: points added as before Dec 10; in between, a blend of the two (swing_test.py)
 WARMUP = 3                           # hidden months before day one, so the simulated people settle in first
 REGION_CAP = 480_000                 # people in one region of a job: under the worker's limit of 500,000
 
@@ -306,6 +313,50 @@ SHOCK = dict(PROTEST=-0.03, CRACKDOWN=-0.015, COUP=-0.12, CONFLICT=-0.10, WAR=-0
 ECON = dict(energy_spike=0.15, food_spike=0.2, stag_infl=6.0, stag_growth=0.5)
 GOODS = ["rice", "wheat", "fertilizer", "cooking oil", "steel", "rare earth metals", "natural gas", "medical supplies",
          "sugar", "computer chips", "lithium", "corn"]
+# How a government's grip shapes civil war (stab: 0 = falling apart, 1 = firm control). Strong states rarely see an
+# insurgency take hold, and put down the ones that do faster (Fearon & Laitin 2003; Hegre & Sambanis 2006: state
+# capacity is among the most robust predictors of onset). Before Dec 10, 2026 the grip counted half as much at onset
+# and only as a step (x1.5 above stab 0.4) for ending, and China fought a 9-year insurgency from 2027.
+WAR_SHARE_ON = True         # a minor conflict drags only on the region it reaches (World.war_share); on since Dec 10, 2026
+GRIP_ON = False             # off: the war test (Dec 10, third version) found wars too short and too few with it (lasting 51-69% vs real 83%)
+GRIP_ONSET = 3.0            # onset risk x exp(GRIP_ONSET * (0.5 - stab)): x0.47 at stab 0.75, x2.5 at 0.2 (was 1.5)
+GRIP_END = (0.5, 2.0)       # ending chance x (a + b * stab): x0.9 at stab 0.2, x2.0 at 0.75 (was x1 or x1.5)
+# El Nino and La Nina (ENSO, Dec 13, 2026). The tropical Pacific swings between warm (El Nino) and cool (La Nina) every
+# few years, and each brings drought to some regions and floods or good rains to others. The index starts from the real
+# one (NOAA's Oceanic Nino Index, world/enso.json: a very strong El Nino in late 2026) and runs on as the real one does
+# (a model fitted to 1950-2026). Each country's share of each phase's drought, floods or good rains is from NOAA's and
+# IRI's ENSO impact maps. Effects grow with the event's strength (degrees above 0.5) and with how much of the country
+# lives off farming (poorer countries more):
+#   drought: lower growth and higher food prices for a while, more stress, a few more people leaving
+#   floods:  a little lower growth, more stress, more people leaving
+#   good rains: a little higher growth and lower food prices
+#   a strong El Nino also lifts world food prices a little
+# A world started in the past follows the real index for as long as the record covers it.
+ENSO_ON = False             # off in the live world until the history test says it helps (enso_history_test.py)
+ENSO_FX = dict(growth=0.24, infl=0.3, stress=0.04, leave=0.3, flood_growth=0.03, rain_growth=0.03, rain_infl=0.1, world_food=0.04)
+_ENSO = None
+
+
+def enso_data():
+    global _ENSO
+    if _ENSO is None:
+        try:
+            _ENSO = json.load(open(wfile("enso.json"), encoding="utf-8"))
+        except Exception:
+            _ENSO = {}
+    return _ENSO
+
+
+def enso_next(D, m, x, x1, rnd):
+    """One month on for the index (m: the calendar month just reached, 0 = January): the fitted seasonal model."""
+    e = rnd.gauss(0, D["noise"][m] * D["noise_mult"]) + D["skew"] * max(0.0, x) * D["noise"][m]
+    return D["a1"][m] * x + D["a2"][m] * x1 + e - (D["dp"] if x > 0 else D["dn"]) * x ** 3
+
+
+def grip_end(stab):
+    if not GRIP_ON:
+        return 1.5 if stab > 0.4 else 1.0
+    return GRIP_END[0] + GRIP_END[1] * max(0.0, stab)
 CONFLICT_END = 0.075         # chance a civil conflict ends in a given year... per month below
 CONFLICT_END_M = 1 - (1 - 0.075) ** (1 / 12)
 # Good news. Things go right too, not only wrong: governments pass social reforms, protests win concessions,
@@ -1007,6 +1058,80 @@ class World:
             return 1.0
         return min(1.0, CONFLICT_REACH[n.get("conflict_level", 1)] / max(1.0, n["pop"]))
 
+    def enso_step(self, e, say):
+        """The month's El Nino / La Nina, and what it does where (each nation's "enso": drought, flood, rain strengths).
+        Returns the push on world food prices. A world that didn't have it yet (one started before Dec 13, 2026) picks
+        it up from the last real value, run on to the world's own month, so it needs no new start."""
+        W, N = self.w, self.w["nations"]
+        D = enso_data()
+        if not ENSO_ON or not D or not W.get("start"):
+            for n in N.values():
+                n.pop("enso", None)
+            return 0.0
+        rec = D["record"]
+        key = lambda a: f"{a // 12}-{a % 12 + 1:02d}"
+        now = W["start"][0] * 12 + W["start"][1] - 1 + e - W.get("warmup", 0)     # the month being closed
+        rnd = random.Random(W["seed"] * 7907 + e)
+        S = W.get("enso")
+        if not S:
+            last = max(int(k[:4]) * 12 + int(k[5:]) - 1 for k in rec)
+            if now <= last and key(now) in rec and key(now - 1) in rec:
+                S = dict(x=rec[key(now)], x1=rec[key(now - 1)], at=now)
+            else:                                     # run on from the last real value to this world's month
+                r0 = random.Random(W["seed"] * 7919 + last)
+                x, x1 = rec[key(last)], rec[key(last - 1)]
+                for a in range(last + 1, now + 1):
+                    x, x1 = enso_next(D, a % 12, x, x1, r0), x
+                S = dict(x=x, x1=x1, at=now)
+            S.update(phase=None, told=[], strong=False)
+            W["enso"] = S
+        while S["at"] < now:
+            a = S["at"] + 1
+            nx = rec.get(key(a)) if key(a) in rec else enso_next(D, a % 12, S["x"], S["x1"], rnd)
+            S["x1"], S["x"], S["at"] = S["x"], round(nx, 4), a
+        x = S["x"]
+        phase = "el_nino" if x >= 0.5 else "la_nina" if x <= -0.5 else None
+        name = {"el_nino": "El Ni\u00f1o", "la_nina": "La Ni\u00f1a"}
+        if phase != S.get("phase"):
+            if S.get("phase"):
+                say(None, "CLIMATE", f"{name[S['phase']]} has faded; the Pacific is back to normal for now.")
+            if phase:
+                say(None, "CLIMATE", f"{name[phase]} has formed in the Pacific: forecasters warn of drought in some regions and floods in others."
+                    if phase == "el_nino" else f"{name[phase]} has formed in the Pacific, bringing drought to some regions and heavy rain to others.")
+            S.update(phase=phase, told=[], strong=False)
+        if phase and abs(x) >= 1.5 and not S.get("strong"):
+            S["strong"] = True
+            say(None, "CLIMATE", f"The {name[phase]} is now a strong one ({abs(x):.1f}\u00b0C {'above' if x > 0 else 'below'} normal in the Pacific).")
+        k = max(0.0, abs(x) - 0.5)
+        pat = (D.get("patterns") or {}).get(phase) or {} if phase else {}
+        for c, n in N.items():
+            eff = {kind: round(min(2.5, w * k), 3) for kind, ws in pat.items() for cc, w in ws.items() if cc == c}
+            if eff:
+                n["enso"] = eff
+                if k >= 0.8 and c not in S["told"] and n.get("last") and n["pop"] >= 2e6:
+                    S["told"].append(c)
+                    if eff.get("dry", 0) >= 0.8:
+                        say(n, "CLIMATE", f"Drought brought by {name[phase]} withers harvests in {the(n['name'])}; food prices climb.")
+                    elif eff.get("flood", 0) >= 0.8:
+                        say(n, "CLIMATE", f"Floods brought by {name[phase]} drive thousands from their homes in {the(n['name'])}.")
+            else:
+                n.pop("enso", None)
+        return ENSO_FX["world_food"] * max(0.0, x - 1.0)
+
+    def enso_farm(self, n):
+        """How much of a country lives off farming, roughly: most in the poorest countries, little in the richest."""
+        return 0.1 + 0.9 * (1 - n.get("rich", 0.5)) ** 1.5
+
+    def war_share(self, n):
+        """How much of the economy a conflict drags on: all of it in a major war (mobilisation, the budget, trade), only
+        the fighting's own region in a minor one. Before Dec 10, 2026 any conflict hit a whole country's growth, budget,
+        technology and markets, so a minor insurgency reaching 0.2% of Chinese sank China's economy for 9 years."""
+        if not n.get("conflict"):
+            return 0.0
+        if not WAR_SHARE_ON:
+            return 1.0
+        return 1.0 if n.get("conflict_level", 1) == 2 else self.reach(n)
+
     def health_gain(self, n):
         """Stress eased by the years of healthy life gained since the world began (see HEALTH_GAIN)."""
         if not HEALTH_GAIN:
@@ -1707,7 +1832,7 @@ class World:
             ready = max(0.15, min(1.0, math.log10(max(1000, L.get("gdp") or 5000) / 1000) / 1.3))   # some industry to automate
             step = TECH_RATE["automation"] * ready / 12 * (1 - t["level"])
             if n["conflict"]:
-                step *= 0.3
+                step *= 1 - 0.7 * self.war_share(n)
             if not TECH_ON["automation"]:
                 step = 0.0
             t["level"] = round(min(0.98, t["level"] + step), 5)
@@ -2089,6 +2214,10 @@ class World:
             lv = n.get("conflict_level", 1)
             k = CONFLICT_WEIGHT[lv] * self.reach(n)
             p["stress"] += 0.35 * k; p["irr"] += 0.8 * k; p["leave"] += 2.0 * k; p["kind"] += 0.25 * k
+        en = n.get("enso")
+        if en:                                         # drought or floods from El Nino / La Nina (see ENSO_FX)
+            hit = self.enso_farm(n) * (en.get("dry", 0) + en.get("flood", 0))
+            p["stress"] += ENSO_FX["stress"] * hit; p["leave"] += ENSO_FX["leave"] * hit
         if n["coup_recent"] > 0:
             p["stress"] += 0.12; p["leave"] += 0.5
         if n.get("damage", 0) > 0.005:                 # homes, roads and power still in ruins after the fighting
@@ -2489,7 +2618,7 @@ class World:
                 say(n, "COUP", f"Coup attempt fails in {the(n['name'])}; loyal troops put it down and the {n['title']} stays in office.")
         # civil conflict
         for n in draw("conflict", lambda n: {"dem": 0.4, "hyb": 1.2, "aut": 0.8, "mil": 1.4}[n["gov"]]
-                      * math.exp(1.3 * n["feat"]["pov"] + 1.5 * (0.5 - n["stab"]) + 0.6 * n["feat"]["ineq"]
+                      * math.exp(1.3 * n["feat"]["pov"] + (GRIP_ONSET if GRIP_ON else 1.5) * (0.5 - n["stab"]) + 0.6 * n["feat"]["ineq"]
                                  + 0.7 * (n["coup_recent"] > 0) + 2.0 * dz(n) + 0.4 * math.log(max(1e5, n["pop"]) / 1e7))
                       * (1 + RELAPSE * math.exp(-(e - n["peace_since"]) / 60) if n.get("peace_since") is not None else 1)
                       * (UN["pk_onset"] if n.get("un_pk", 0) > 0 else 1.0),
@@ -2498,7 +2627,7 @@ class World:
             say(n, "CONFLICT", f"Armed conflict breaks out in {the(n['name'])} between government forces and an insurgent coalition.")
         self.war_damage(live, e, say)
         for n in live:
-            if n["conflict"] and n["conflict_since"] != e and rnd.random() < CONFLICT_END_M * (1.5 if n["stab"] > 0.4 else 1) * (MEDIATION if n.get("mediation", 0) > 0 else 1) * (UN["pk_end"] if n.get("un_pk", 0) > 0 else 1):
+            if n["conflict"] and n["conflict_since"] != e and rnd.random() < CONFLICT_END_M * grip_end(n["stab"]) * (MEDIATION if n.get("mediation", 0) > 0 else 1) * (UN["pk_end"] if n.get("un_pk", 0) > 0 else 1):
                 n["conflict"] = False
                 n.update(conflict_with=[], conflict_civil=False, conflict_groups=[])
                 yrs = max(1, (e - n['conflict_since']) // 12)
@@ -2849,6 +2978,7 @@ class World:
                         N[b]["mkt"]["_ban"] = True
 
         # ---- prices and growth
+        enso_food = self.enso_step(e, say)
         spike = 0.0
         if rnd.random() < monthly(ECON["energy_spike"]):
             spike = rnd.uniform(2.0, 5.0)
@@ -2860,6 +2990,7 @@ class World:
         elif rnd.random() < monthly(ECON["food_glut"]):
             spike = -rnd.uniform(0.5, 1.2)
             say(None, "ECONOMY", "Bumper harvests around the world bring food prices down; families' grocery bills ease.")
+        spike += enso_food
         hit_infl, news = {}, []
         for ev in events:
             if ev[2] and ev[4] in ("CONFLICT", "WAR", "COUP"):
@@ -2873,6 +3004,9 @@ class World:
             poor = 1 - n.get("rich", 0.5)
             # prices drift back toward their usual level; shocks hit importers and poorer countries harder
             shock = spike * (0.6 + 0.8 * poor) * (0.7 + 0.6 * min(1.5, n.get("open", 50) / 100)) + hit_infl.get(n["code"], 0.0)
+            en = n.get("enso")
+            if en:                                                       # El Nino / La Nina here (see ENSO_FX)
+                shock += self.enso_farm(n) * (ENSO_FX["infl"] * en.get("dry", 0) - ENSO_FX["rain_infl"] * en.get("rain", 0))
             pull = 0.06 if n["gov"] == "dem" else 0.035                 # independent central banks pull it back faster
             # two parts: the underlying rate (slow to move, slow to come back) and price shocks that fade within a year or so
             base = ec.get("base", ec["infl"]); tmp = ec.get("tmp", 0.0)
@@ -2887,7 +3021,10 @@ class World:
             rate = max(0.0, min(60.0, rate))
             noise = rnd.gauss(0, 0.3)        # only this random part gets SWING; wars, sanctions and rates keep TRAJECTORY
             dev = - 0.04 * max(0.0, rate - ec["anchor"] - 1.5)
-            dev -= 0.4 if n["conflict"] else 0
+            dev -= 0.4 * self.war_share(n)
+            if en:
+                dev -= self.enso_farm(n) * (ENSO_FX["growth"] * en.get("dry", 0) + ENSO_FX["flood_growth"] * en.get("flood", 0)
+                                            - ENSO_FX["rain_growth"] * en.get("rain", 0))
             if n.get("damage", 0) > 0.005 and not n["conflict"]:         # rebuilding: the work itself lifts the economy
                 dev += 0.15 * n.get("rebuild_rate", 0.0) / REBUILD_M * min(1.0, n["damage"] * 4)
             dev -= 0.3 if n.get("sanctions") else 0
@@ -2918,7 +3055,7 @@ class World:
                 # and wars, and worse when interest rates climb (a quarter of the debt reprices at the new rate)
                 f["sb"] += FISCAL["back"] * (f["usual"] - f["sb"])
                 f["unf"] *= 1 - FISCAL["unfunded_fade"]          # over the years, borrowed-for programs get taxed for or trimmed
-                bal = (f["sb"] - f["unf"] + FISCAL["cyc"] * (g - ec["usual"]) - (FISCAL["war"] if n["conflict"] else 0)
+                bal = (f["sb"] - f["unf"] + FISCAL["cyc"] * (g - ec["usual"]) - FISCAL["war"] * self.war_share(n)
                        - 0.25 * f["debt"] / 100 * max(0.0, rate - f["rate0"]))
                 # debt: this month's deficit adds to it; growth and inflation shrink it as a share of the economy
                 f["debt"] = max(0.0, min(400.0, f["debt"] / (1 + max(-20.0, g + infl) / 1200) - bal / 12))
@@ -2960,7 +3097,7 @@ class World:
             m = n["mkt"]
             prev = m.get("happy")
             m["happy"] = n["last"]["happy"]
-            fund = (0.05 * (n["last"]["happy"] - prev) if prev is not None else 0.0) - 0.02 * dz(n) - (0.012 if n["conflict"] else 0)
+            fund = (0.05 * (n["last"]["happy"] - prev) if prev is not None else 0.0) - 0.02 * dz(n) - 0.012 * self.war_share(n)
             fund += -0.04 if n.get("sanctions") else 0
             fund += -0.01 if m.pop("_ban", False) else 0
             ec = n["econ"]
@@ -3027,6 +3164,25 @@ class World:
                         nations=rows, events=ev,
                         note="A simulated market: it moves with the simulated world's own events, not real prices.")
 
+    @staticmethod
+    def _lg(h):
+        h = min(9.99, max(0.01, h))
+        return math.log(h / (10 - h))
+
+    def anchored(self, n, raw):
+        """Happiness as shown: the simulation's own number with the country's anchor (see STABILITY_ANCHOR). On the
+        curve, the anchor is a step along it (anchor_k). A world anchored before Dec 10 takes its step the first month
+        this runs, from where the country stands that month, so nobody's happiness jumps; only later moves change."""
+        if ANCHOR_ON_CURVE and "anchor" in n:
+            if n.get("anchor_k") is None:
+                old = max(0.0, min(10.0, raw + n["anchor"]))
+                n["anchor_k"] = round(self._lg(old) - self._lg(raw), 6)
+            on = 10 / (1 + math.exp(-(self._lg(raw) + n["anchor_k"])))
+            if ANCHOR_MIX < 1:
+                on = ANCHOR_MIX * on + (1 - ANCHOR_MIX) * max(0.0, min(10.0, raw + n["anchor"]))
+            return round(on, 5)
+        return round(max(0.0, min(10.0, raw + n.get("anchor", 0.0))), 5)
+
     def anchor_now(self, N):
         """This month's happiness with each country's stability anchor added (see STABILITY_ANCHOR); the simulation's
         own number is kept as happy_raw."""
@@ -3034,7 +3190,7 @@ class World:
             v = n.get("last")
             if v and "happy" in v:
                 v["happy_raw"] = v["happy"]
-                v["happy"] = round(max(0.0, min(10.0, v["happy"] + n.get("anchor", 0.0))), 5)
+                v["happy"] = self.anchored(n, v["happy"])
 
     def set_anchors(self, N):
         """Once, at the end of the warm-up: each country's anchor is its survey happiness less what the simulation
@@ -3045,7 +3201,8 @@ class World:
             v, s = n.get("last"), n["stats"].get("happiness")
             if v and "happy_raw" in v and s is not None:
                 n["anchor"] = round(s - v["happy_raw"], 4)
-                v["happy"] = round(max(0.0, min(10.0, v["happy_raw"] + n["anchor"])), 5)
+                n["anchor_k"] = round(self._lg(s) - self._lg(v["happy_raw"]), 6)
+                v["happy"] = self.anchored(n, v["happy_raw"])
         self.w["anchored"] = self.w["epoch"]
         got = [n["anchor"] for n in N.values() if "anchor" in n]
         if got:
@@ -3086,13 +3243,13 @@ class World:
                 tr = (self.w.get("town_regions") or {}).get(str(k), {})
                 if c != COUNTY_NATION and any(code in gregs for _, _, code in got):
                     self.w.setdefault("region_results", {})[c] = dict(level=k, epoch=self.w["epoch"], regions={
-                        code: dict(gdl=gregs.get(code, []), happy=round(max(0.0, min(10.0, r["happy"] + N[c].get("anchor", 0.0))), 4), stress=round(r["stress"], 4), conn=round(r["conn"], 4),
+                        code: dict(gdl=gregs.get(code, []), happy=round(self.anchored(N[c], r["happy"]), 4), stress=round(r["stress"], 4), conn=round(r["conn"], 4),
                                    **({"towns": tr[code]["towns"]} if code in tr else {}))
                         for r, a, code in got})
                 if c == COUNTY_NATION and (self.w.get("county_regions") or {}).get(str(k)):
                     regs = self.w["county_regions"][str(k)]
                     self.w["county_results"] = dict(level=k, epoch=self.w["epoch"], regions={
-                        code: dict(fips=regs.get(code, []), happy=round(max(0.0, min(10.0, r["happy"] + N[c].get("anchor", 0.0))), 4), stress=round(r["stress"], 4), conn=round(r["conn"], 4))
+                        code: dict(fips=regs.get(code, []), happy=round(self.anchored(N[c], r["happy"]), 4), stress=round(r["stress"], 4), conn=round(r["conn"], 4))
                         for r, a, code in got})
                     self.fit_counties()
                 break

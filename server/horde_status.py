@@ -81,6 +81,17 @@ def snapshot():
     wlog, wage = tail("worker.log", 8)
     slog, _ = tail("service.log", 8)
     w = (mk or {}).get("world") or {}
+    # when the next month turns, and (while a new world warms up) when it appears: the world is saved each time a month
+    # turns, and a month takes at least month_secs (the coordinator's pace)
+    eta = None
+    try:
+        since = time.time() - os.path.getmtime(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "world_state", "world.json"))
+        ms = (globe or {}).get("month_secs") or 300
+        warm = (globe or {}).get("warming")
+        left = max(0.0, ms - since) + (ms * (warm[1] - warm[0] - 1) if warm else 0)
+        eta = dict(warming=warm, secs=round(left), at=time.strftime("%H:%M", time.localtime(time.time() + left)))
+    except Exception:
+        pass
     return dict(
         at=time.strftime("%H:%M:%S"),
         parts=dict(coordinator=stats is not None, website=_cache["public"], worker=wage is not None and wage < 150),
@@ -88,7 +99,7 @@ def snapshot():
         world=dict(date=(globe or {}).get("date"), progress=(globe or {}).get("month_progress"),
                    levels=(globe or {}).get("levels") or [], happiness=(globe or {}).get("happiness"),
                    conflicts=(globe or {}).get("conflicts"), index=w.get("i"), m1=w.get("m1"), infl=w.get("infl"),
-                   growth=w.get("growth"), stag=w.get("stag")),
+                   growth=w.get("growth"), stag=w.get("stag"), eta=eta),
         volunteers=dict(online=(stats or {}).get("workers_online"), devices=(stats or {}).get("gpus") or []),
         california=dict(done=(stats or {}).get("runs_done"), goal=(stats or {}).get("runs_goal")),
         gpus=gpus(), worker_log=wlog, service_log=slog, ideas=ideas_inbox())
@@ -146,7 +157,9 @@ async function tick() {
   const g = d.gpus.map(x => `<div class="row"><span>${esc(x.name)}</span><span class="num">${x.util}% busy · ${x.temp}°C · ${x.mem}/${x.mem_total} GB</span></div>`).join("") || '<div class="row"><span class="at">No graphics card info</span></div>';
   document.getElementById("m").innerHTML = `
   <section><h2>Running</h2>${parts.map(([n, on, mid, t]) => `<div class="row"><span>${dot(on, mid)}${n}</span><span class="${on ? "ok" : mid ? "warn" : "bad"}">${esc(t)}</span></div>`).join("")}</section>
-  <section><h2>The world</h2><div class="big">${esc(w.date || "–")}</div>
+  <section><h2>The world</h2><div class="big">${w.eta && w.eta.warming ? "Starting up" : esc(w.date || "–")}</div>
+    ${w.eta && w.eta.warming ? `<div class="row"><span>Warm-up month ${w.eta.warming[0] + 1} of ${w.eta.warming[1]}</span><span class="num">the world appears in about ${Math.max(1, Math.round(w.eta.secs / 60))} min (around ${esc(w.eta.at)})</span></div>`
+      : w.eta ? `<div class="row"><span>Next month</span><span class="num">in about ${Math.max(1, Math.round(w.eta.secs / 60))} min (around ${esc(w.eta.at)})</span></div>` : ""}
     ${w.progress ? `<div class="row"><span>This month's pieces</span><span class="num">${w.progress[0]} / ${w.progress[1]}</span></div><div class="bar"><i style="width:${Math.round(100 * w.progress[0] / Math.max(1, w.progress[1]))}%"></i></div>` : ""}
     ${lv.slice(1).map(l => `<div class="row"><span>${esc(l.name)} detail</span><span class="num">${l.done} / ${l.pieces} pieces · ${l.nations} countries</span></div>`).join("")}
     <div class="row"><span>Happiness · conflicts</span><span class="num">${w.happiness != null ? w.happiness.toFixed(2) : "–"} · ${w.conflicts ?? "–"}</span></div></section>
@@ -212,6 +225,11 @@ def console():
         print(f"  coordinator   {mark(p['coordinator'])}")
         print(f"  website       {'reaches this PC' if p['website'] else 'checking' if p['website'] is None else 'NOT reaching this PC'}")
         print(f"  worker        {mark(p['worker'])}" + (f"  (last update {d['worker_last']}s ago)" if d['worker_last'] is not None else ""))
+        e = w.get("eta")
+        if e and e["warming"]:
+            print(f"\n  World: starting up, warm-up month {e['warming'][0] + 1} of {e['warming'][1]}: appears in about {max(1, round(e['secs'] / 60))} min (around {e['at']})")
+        elif e:
+            print(f"\n  Next month in about {max(1, round(e['secs'] / 60))} min (around {e['at']})")
         if w["date"]:
             pr = w["progress"] or [0, 0]
             print(f"\n  World: {w['date']}   pieces {pr[0]}/{pr[1]}   devices online: {d['volunteers']['online']}")

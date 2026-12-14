@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-08",
+ "updated": "2026-12-13",
  "baseline": {
   "happiness": 0.78,
   "happiness_note": "the simulation's match with real happiness surveys in its own 2015-2023 run",
@@ -723,6 +723,14 @@
    "quick": {
     "note": "Reform size test (OECD social spending 2015-2023, 42 countries): with the reforms' effects, real spending changes line up better with how happiness really rose and fell than without them (year-to-year match 0.533 → 0.611 and 0.462 → 0.474 on the two halves of the countries). Double was better on one half only, so the size stays. Without 2020-21 it's mixed (0.590 → 0.636 on one half, 0.521 → 0.508 on the other). Policy size test (each reform switched on everywhere, everything else held still for a year): pensions +0.011, child benefits +0.008, minimum wage +0.005, equal pay and school meals +0.003, job guarantee +0.051, all inside the ranges real evidence gives; the reforms with no published size are small (free school +0.083 and health +0.050 the largest)."
    }
+  },
+  {
+   "id": "enso",
+   "name": "El Niño and La Niña",
+   "what": "The tropical Pacific swings between warm (El Niño) and cool (La Niña) every few years, and each brings drought to some regions and floods or good rains to others. The simulation now follows it: the index starts from the real one (a very strong El Niño in late 2026) and runs on the way the real one has since 1950. Each country gets the drought, floods or good rains its region really sees in each phase (for example, El Niño: drought in southern Africa, Australia, Indonesia, Central America and India's monsoon, floods in Peru, Ecuador and East Africa; La Niña: drought in the Horn of Africa and Argentina, floods in Australia, the Philippines and Colombia, good rains in India and southern Africa). The effects grow with the event's strength and with how much of the country lives off farming: drought lowers growth and raises food prices for a year or two, adds stress and sends a few more people away; floods add stress and displacement; good rains help harvests; a strong El Niño lifts world food prices a little. Worlds already running pick it up without a new start.",
+   "source": "Index: NOAA Climate Prediction Center, Oceanic Niño Index (ONI v6), 1950-2026. Regional patterns: NOAA Climate Prediction Center and IRI (Columbia University) ENSO impact maps; FAO and WMO El Niño/La Niña updates. Checked against: World Bank growth and consumer prices for every country, 1991-2024 (via Our World in Data); NOAA's December 10, 2026 ENSO outlook.",
+   "status": "next",
+   "why": "Added December 13, 2026. The cycle matches the real record (variability 0.81 vs 0.80; El Niños 3.0 a decade vs 3.3; La Niñas 2.5 vs 2.7; strong El Niños 0.69 vs 0.65) and, from today's state, NOAA's outlook (a very strong El Niño through winter: 83% vs NOAA's 77%; strong or more through January-March: 76% vs 81%; neutral by spring: 59% vs 58%). Economic effects checked against 35 years of real data: in the year a drought hits and the next, real growth fell 2.1 points per unit of strength (uncertain, about ±1.7) and the simulation's 1.5; food prices rose 1.9 points and the simulation's 1.7. Next: the 2015-2024 history run with and without it, to see whether it brings the simulation closer to the real surveys."
   }
  ],
  "migration_baseline": {

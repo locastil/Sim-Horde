@@ -69,8 +69,14 @@ def main():
         except Exception as e:
             print(f"  {url}: {e}")
     if not rows:
+        # UCDP's site doesn't always answer: keep the conflicts from the last download that worked (world/today.json)
+        if os.path.exists(OUT):
+            last = json.load(open(OUT, encoding="utf-8"))
+            print(f"Couldn't reach UCDP; using the conflicts from the last download ({last.get('fetched')}, {last.get('year')}: "
+                  f"{len(last.get('conflicts', {}))} countries).")
+            return
         raise SystemExit("Couldn't download the UCDP conflict data; the world keeps starting at peace.")
-    year = max(int(r["year"]) for r in rows)
+    year = int(os.environ.get("HINDCAST_YEAR") or max(int(r["year"]) for r in rows))   # a past year, for a world started then
     now = [r for r in rows if int(r["year"]) == year]
     borders = {n["iso3"]: set(n.get("borders") or []) for n in nations}
     conflicts, unmatched = {}, set()
