@@ -392,7 +392,7 @@ export function mountGlobe(root, opts = {}) {
     traffic = addTraffic(world, tier, tdata.globe && tdata.cities ? tdata : null);
     moon = MOON ? addMoon(scene, world, camera) : null; if (moon && tdata.globe) moon.setWorld(tdata.globe);
     if (weather) weather.dispose();                    // the old globe's sky (its timers stop with it)
-    weather = weatherOn ? addWeather(world, cheapSky(), renderer, tier) : null;
+    weather = weatherOn ? addWeather(world, cheapSky(), renderer, tier, () => tdata.globe && tdata.globe.date) : null;
     drawPiece();
     if (false) {                                       // no haze or rim glow on any tier (the same lighting everywhere)
       // (both glows take part in the log depth buffer, so the far side of the haze is hidden behind the planet and
@@ -816,7 +816,7 @@ export function mountGlobe(root, opts = {}) {
   const wxLabel = document.getElementById("wxToggle"), wxBox = document.getElementById("wxBox");
   function setWeather(on) {
     weatherOn = !!on;
-    if (weatherOn && !weather && world) weather = addWeather(world, cheapSky(), renderer, tier);
+    if (weatherOn && !weather && world) weather = addWeather(world, cheapSky(), renderer, tier, () => tdata.globe && tdata.globe.date);
     if (weather) weather.setShown(weatherOn);          // off only hides them; the same sky comes back
   }
   if (wxBox) wxBox.addEventListener("change", () => setWeather(wxBox.checked));

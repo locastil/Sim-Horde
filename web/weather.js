@@ -1,23 +1,28 @@
-// Real clouds (off until you tick "Real clouds"): the real sky of the last few hours, played as a loop, the way
-// weather services show satellite pictures. Nothing is made up. (Dec 14, 2026: before, one real picture started a
-// sky that then ran on by itself, inventing new clouds as soft blobs wherever a region is usually cloudy, so after a
-// few minutes the clouds were round, formless and mostly not there in real life, the Arctic one big blob.)
+// Clouds (off until you tick "Real clouds"): the simulated world's own weather, started from the real sky.
+// (Dec 14, 2026. Earlier the same day it played the last hours of real satellite pictures as a loop; before that a
+// first version let one real picture drift on made-up winds and grew soft blobs, which looked fake and turned the
+// Arctic into one big ring.)
 //
-// Where the pictures come from, each satellite over its own part of the world, blended where they overlap:
+// How it works:
+//  1. The start: the newest real satellite picture of the world's clouds (the satellites below), and today's real
+//     sea-level pressure map (from Open-Meteo, via the coordinator).
+//  2. The weather then runs on its own at the simulation's pace (about 2.4 hours of weather a second, a month every
+//     5 minutes, its seasons following the simulated month): lows and highs that are born, drift, deepen and fade,
+//     tropical storms in their seasons, and the winds that blow round them (skysim.js).
+//  3. The clouds are carried by those winds on the graphics card, build where the air rises (in lows, ahead of them
+//     and in the equator's rain belt) and clear where it sinks (in highs). New cloud takes its texture from real
+//     satellite cloud, not from drawn noise.
+//
+// The satellites for the starting picture, each over its own part of the world, blended where they overlap:
 //   GOES-West and GOES-East (NOAA, via NASA GIBS): GeoColor, the Americas and the eastern Pacific
 //   Meteosat MTG at 0 deg (EUMETSAT): GeoColour plus its infrared, Europe, Africa and the Atlantic
 //   Meteosat at 45.5 deg (EUMETSAT, the Indian Ocean service): infrared, kept only where EUMETSAT's own cloud mask
 //     says cloud (so cold ground and snow aren't drawn as cloud)
-//   Himawari (Japan, via NASA GIBS): infrared, East Asia, Australia and the western Pacific (no colour picture or
-//     cloud mask is offered: on cold winter nights some frozen ground can show as thin cloud there)
+//   Himawari (Japan, via NASA GIBS): infrared, East Asia, Australia and the western Pacific
 //   VIIRS (NOAA-20, via NASA GIBS): yesterday's polar picture, for the poles, which the others can't see
-// The sharpness follows the graphics quality: about 18 km a pixel on Low and phones (one picture), 9 km on Medium
-// and High (a 4 and a 6 hour loop), 4.5 km on Epic. Between hourly pictures each cloud glides along the real winds
-// about 3 km up (the forecast for this hour, from Open-Meteo via the coordinator), so the loop moves smoothly; at the
-// end it fades back to the start. A newer hour joins the loop as soon as the satellites post it.
-// It is the real sky, not the simulated world's weather.
 import * as THREE from "/vendor/three.min.js";
 import { SUN, NIGHT_GLSL } from "/sun.js";
+import { Sky, NX, NY, LAT0, DEG, useClimate, setLand } from "/skysim.js";
 
 const GIBS = (layer, fmt) => (t, b, w, h) => "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0" +
   `&LAYERS=${layer}&STYLES=&CRS=EPSG:4326&BBOX=${b}&WIDTH=${w}&HEIGHT=${h}&FORMAT=image/${fmt}${t ? "&TIME=" + t : ""}`;
@@ -31,11 +36,10 @@ const SATS = [
   { name: "Himawari", lon: 140.7, kind: "ir", url: GIBS("Himawari_AHI_Band13_Clean_Infrared", "png") },
 ];
 const POLAR = ["VIIRS_NOAA20_Brightness_Temp_BandI5_Night", "VIIRS_NOAA20_Brightness_Temp_BandI5_Day"];
-// per graphics quality: the cloud map's width (height is half), and how many hours the loop shows
-const DETAIL = { cheap: [1024, 1], low: [1024, 1], medium: [2048, 4], high: [2048, 6], epic: [4096, 6] };
-const HOUR_SECS = 2.2;                                   // seconds on screen for each hour of real weather
-const WRAP_SECS = 1.2;                                   // the fade from the newest picture back to the oldest
-const HOLD_SECS = 1.0;                                   // a pause on the newest picture before the loop starts again
+// per graphics quality: the cloud map's width (height is half)
+const DETAIL = { cheap: 1024, low: 1024, medium: 2048, high: 2048, epic: 4096 };
+const SIM_HOURS_PER_SEC = 720 / 300;                     // the world's pace: a month (720 hours) every 5 minutes
+const STEP_SECS = 0.5;                                   // the weather moves on in steps this far apart; the picture glides between
 const MAXW = 45;                                         // m/s the wind texture can hold
 
 // ---------------------------------------------------------------- reading the pictures
@@ -146,67 +150,135 @@ async function polarPicture() {                          // yesterday's VIIRS, 1
   return still;
 }
 
-// ---------------------------------------------------------------- the winds
-function windTexture(nlon, nlat, at) {                 // at(i, j) -> [u, v] m/s; row 0 is the south
-  const d = new Uint8Array(nlon * nlat * 4);
-  for (let j = 0; j < nlat; j++) for (let i = 0; i < nlon; i++) {
-    const [u, v] = at(i, j), k = (j * nlon + i) * 4;
-    d[k] = Math.round((Math.max(-MAXW, Math.min(MAXW, u)) / MAXW * 0.5 + 0.5) * 255);
-    d[k + 1] = Math.round((Math.max(-MAXW, Math.min(MAXW, v)) / MAXW * 0.5 + 0.5) * 255); d[k + 3] = 255;
-  }
-  const t = new THREE.DataTexture(d, nlon, nlat, THREE.RGBAFormat);
+// ---------------------------------------------------------------- the winds and rising air, as textures
+// one texel per grid point (longitude -180 + 2.5 i, latitude LAT0 + 2.5 j): wind u, v in red and green, rising air in blue
+function skyTexture() {
+  const t = new THREE.DataTexture(new Uint8Array(NX * NY * 4), NX, NY, THREE.RGBAFormat);
   t.wrapS = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
   return t;
 }
-async function realWind() {                            // this hour's winds from the coordinator, or null
-  const w = await fetch("/api/v1/wind").then((r) => r.json());
-  if (!w || !w.t0 || !w.u) return null;
-  const h = Math.max(0, Math.min(w.hours - 1, Math.round((Date.now() - Date.parse(w.t0)) / 3600e3)));
-  return { tex: windTexture(w.nlon, w.nlat, (i, j) => [w.u[h][j * w.nlon + i], w.v[h][j * w.nlon + i]]), lat0: w.lat0, lat1: w.lat0 + w.dlat * (w.nlat - 1), nlon: w.nlon, nlat: w.nlat };
+function fillSky(t, sky) {
+  const d = t.image.data, { U, V } = sky.W, L = sky.lift;
+  for (let k = 0; k < NX * NY; k++) {
+    d[4 * k] = Math.round((Math.max(-MAXW, Math.min(MAXW, U[k])) / MAXW * 0.5 + 0.5) * 255);
+    d[4 * k + 1] = Math.round((Math.max(-MAXW, Math.min(MAXW, V[k])) / MAXW * 0.5 + 0.5) * 255);
+    d[4 * k + 2] = Math.round((L[k] * 0.5 + 0.5) * 255); d[4 * k + 3] = 255;
+  }
+  t.needsUpdate = true;
 }
+const LAT1 = LAT0 + DEG * (NY - 1);
 const FLOW = `
-uniform sampler2D wind; uniform vec4 grid;            // lat0, lat1, nlon, nlat
-vec2 windAt(vec2 uv){                                   // m/s east and north
+uniform sampler2D wind;
+vec2 gridUv(vec2 uv){                                   // the map's uv -> the sky grid texture's
   float lat = (uv.y - 0.5) * 180.0;
-  float ty = (clamp(lat, grid.x, grid.y) - grid.x) / (grid.y - grid.x) * (grid.w - 1.0) / grid.w + 0.5 / grid.w;
-  vec2 w = (texture2D(wind, vec2(uv.x + 0.5 / grid.z, ty)).rg * 2.0 - 1.0) * ${MAXW.toFixed(1)};
-  return w * smoothstep(82.0, 64.0, abs(lat));
+  float ty = (clamp(lat, ${LAT0.toFixed(2)}, ${LAT1.toFixed(2)}) - ${LAT0.toFixed(2)}) / ${(LAT1 - LAT0).toFixed(2)} * ${((NY - 1) / NY).toFixed(6)} + ${(0.5 / NY).toFixed(6)};
+  return vec2(uv.x + ${(0.5 / NX).toFixed(6)}, ty);
 }
+vec2 windAt(vec2 uv){                                   // m/s east and north
+  vec2 w = (texture2D(wind, gridUv(uv)).rg * 2.0 - 1.0) * ${MAXW.toFixed(1)};
+  return w * smoothstep(89.0, 80.0, abs((uv.y - 0.5) * 180.0));
+}
+float liftAt(vec2 uv){ return texture2D(wind, gridUv(uv)).b * 2.0 - 1.0; }
 vec2 back(vec2 uv, float secs){                         // where the air at uv was 'secs' seconds ago (negative: will be)
   float dt = secs / 3.0;
   for (int k = 0; k < 3; k++){
-    vec2 w = windAt(uv); float c = max(0.2, cos((uv.y - 0.5) * 3.14159));
+    vec2 w = windAt(uv); float c = max(0.15, cos((uv.y - 0.5) * 3.14159));
     uv -= vec2(w.x * dt / (111320.0 * c) / 360.0, w.y * dt / 110540.0 / 180.0);
   }
   return vec2(fract(uv.x), clamp(uv.y, 0.0, 1.0));
 }
 `;
 
-let memo = null;                                         // pictures kept for half an hour, so a change of quality doesn't load them again
+// ---------------------------------------------------------------- the clouds' own weather, on the graphics card
+// one step: the clouds carried on the winds (MacCormack's method, which keeps them sharp where plain resampling would
+// blur them a little every step), then built up where the air rises and thinned where it sinks
+const QUAD_V = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
+const ADVECT_F = `uniform sampler2D src; uniform float dt; varying vec2 vUv;` + FLOW + `
+void main(){ gl_FragColor = vec4(texture2D(src, back(vUv, dt)).r, 0.0, 0.0, 1.0); }`;
+const STEP_F = `uniform sampler2D C; uniform sampler2D H; uniform sampler2D detail; uniform float dt; uniform float hours;
+uniform vec2 res; uniform vec4 off; uniform vec4 rate; varying vec2 vUv;` + FLOW + `
+void main(){
+  vec2 p = back(vUv, dt);
+  float hat = texture2D(H, vUv).r, bar = texture2D(H, back(vUv, -dt)).r, c0 = texture2D(C, vUv).r;
+  float c = hat + 0.5 * (c0 - bar);
+  // no new highs or lows from the correction: kept within the four map points it came from
+  vec2 b = (floor(p * res - 0.5) + 0.5) / res, ts = 1.0 / res;
+  float a1 = texture2D(C, b).r, a2 = texture2D(C, b + vec2(ts.x, 0.0)).r, a3 = texture2D(C, b + vec2(0.0, ts.y)).r, a4 = texture2D(C, b + ts).r;
+  c = clamp(c, min(min(a1, a2), min(a3, a4)), max(max(a1, a2), max(a3, a4)));
+  // rising air builds cloud toward a cover set by how fast it rises, its texture from real satellite cloud
+  float l = liftAt(vUv), up = max(l, 0.0), dn = max(-l, 0.0);
+  float d = max(texture2D(detail, vUv * 2.0 + off.xy).r, texture2D(detail, vUv * vec2(1.7, 1.7) + off.zw).r);
+  float target = clamp(rate.w + 0.95 * up, 0.0, 1.0) * (0.3 + 0.7 * smoothstep(0.05, 0.75, d));
+  c += (1.0 - exp(-hours * rate.x * up)) * max(target - c, 0.0);
+  c *= exp(-hours * (rate.y * dn + rate.z));                          // sinking air dries it out; all cloud slowly rains out
+  gl_FragColor = vec4(clamp(c, 0.0, 1.0), 0.0, 0.0, 1.0);
+}`;
+const COPY_F = `uniform sampler2D src; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(src, vUv).r, 0.0, 0.0, 1.0); }`;
+// growth per hour of strong rising air, drying per hour of sinking air, raining out per hour, the least cover rising air builds
+export const RATES = [0.22, 0.05, 0.006, 0.15];
 
-export function addWeather(world, cheap, renderer, tier) {
-  const [GW, NF] = DETAIL[cheap ? "cheap" : tier] || DETAIL.high, GH = GW / 2;
+function monthOf(date) {                                 // "March 2062" -> 2.5 (the middle of March)
+  const m = /([A-Za-z]+)\s+\d{4}/.exec(date || "");
+  const i = m ? ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(m[1].slice(0, 3).toLowerCase()) : -1;
+  return i >= 0 ? i + 0.5 : null;
+}
+const realMonth = () => { const d = new Date(); return d.getUTCMonth() + (d.getUTCDate() - 0.5) / 31; };
+
+async function landMask() {                              // how much of each sky grid cell is land (the relief map: 128 and up is land)
+  const img = await load("/geo/relief_elev.webp"), W = 720, H = 360, p = pixelsOf(img, W, H), L = new Float32Array(NX * NY);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const j = Math.min(NY - 1, Math.floor((H - 1 - y) / H * 180 / DEG)), i = Math.floor(x / W * 360 / DEG) % NX;
+    if (p[(y * W + x) * 4] >= 128) L[j * NX + i] += 1 / 25;
+  }
+  return L;
+}
+// today's real pressure map (5-degree grid from the coordinator) on the sky's grid, or null
+async function realPressure() {
+  const w = await fetch("/api/v1/wind").then((r) => r.json());
+  if (!w || !w.p) return null;
+  const h = Math.max(0, Math.min(w.hours - 1, Math.round((Date.now() - Date.parse(w.t0)) / 3600e3)));
+  const src = w.p[h]; if (!src || !src.some((x) => x > 800)) return null;
+  const P = new Float32Array(NX * NY);
+  for (let j = 0; j < NY; j++) {
+    const fy = Math.max(0, Math.min(w.nlat - 1, (LAT0 + j * DEG - w.lat0) / w.dlat)), y0 = Math.floor(fy), y1 = Math.min(w.nlat - 1, y0 + 1), ty = fy - y0;
+    for (let i = 0; i < NX; i++) {
+      const fx = ((i * DEG) / w.dlon) % w.nlon, x0 = Math.floor(fx), x1 = (x0 + 1) % w.nlon, tx = fx - x0;
+      const at = (y, x) => src[y * w.nlon + x];
+      P[j * NX + i] = (at(y0, x0) * (1 - tx) + at(y0, x1) * tx) * (1 - ty) + (at(y1, x0) * (1 - tx) + at(y1, x1) * tx) * ty;
+    }
+  }
+  return P;
+}
+
+export function addWeather(world, cheap, renderer, tier, getDate) {
+  const GW = DETAIL[cheap ? "cheap" : tier] || DETAIL.high, GH = GW / 2;
   const geo = SATS.map((s) => pieces(s, GW));
-  const lastGood = SATS.map(() => null);
-  const blankData = new Uint8Array(GW * GH);
-  const tex = (data) => {
-    const t = new THREE.DataTexture(data, GW, GH, THREE.RedFormat, THREE.UnsignedByteType);
-    t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
-    t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+  const rt = () => new THREE.WebGLRenderTarget(GW, GH, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, wrapS: THREE.RepeatWrapping,
+    minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false });
+  let cur = rt(), nxt = rt(); const hat = rt();
+  const windTex = skyTexture();
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), qScene = new THREE.Scene(), qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  quad.frustumCulled = false; qScene.add(quad);
+  const mk = (f, u) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: QUAD_V, fragmentShader: f, depthTest: false, depthWrite: false });
+  const advect = mk(ADVECT_F, { src: { value: null }, dt: { value: 0 }, wind: { value: windTex } });
+  const stepM = mk(STEP_F, { C: { value: null }, H: { value: null }, detail: { value: null }, dt: { value: 0 }, hours: { value: 0 }, wind: { value: windTex },
+    res: { value: new THREE.Vector2(GW, GH) }, off: { value: new THREE.Vector4(0.31, 0.17, 0.63, 0.41) }, rate: { value: new THREE.Vector4(...RATES) } });
+  const copyM = mk(COPY_F, { src: { value: null } });
+  const pass = (m, target) => {
+    const was = renderer.getRenderTarget(), ac = renderer.autoClear, xr = renderer.xr && renderer.xr.enabled;
+    quad.material = m; renderer.autoClear = false; if (renderer.xr) renderer.xr.enabled = false;
+    renderer.setRenderTarget(target); renderer.render(qScene, qCam);
+    renderer.setRenderTarget(was); renderer.autoClear = ac; if (renderer.xr) renderer.xr.enabled = xr;
   };
-  const frames = [];                                       // { at: Date, data, tex }, oldest first
-  const shared = { wind: { value: windTexture(1, 1, () => [0, 0]) }, grid: { value: new THREE.Vector4(-75, 75, 1, 1) } };
-  const blank = tex(blankData);
+
   const mat = new THREE.ShaderMaterial({
-    uniforms: { ...shared, A: { value: blank }, B: { value: blank }, f: { value: 0 }, glide: { value: 3600 }, opacity: { value: 0 }, uSun: SUN.uSun },
+    uniforms: { A: { value: cur.texture }, glide: { value: 0 }, wind: { value: windTex }, opacity: { value: 0 }, uSun: SUN.uSun },
     transparent: true, depthWrite: false,
     vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vUv; varying vec3 vV; varying vec3 vSunP; void main(){ vUv = uv; vSunP = position; vV = normalize(normalMatrix * normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);\n#include <logdepthbuf_vertex>\n}",
-    fragmentShader: "#include <logdepthbuf_pars_fragment>\nuniform sampler2D A; uniform sampler2D B; uniform float f; uniform float glide; uniform float opacity; varying vec2 vUv; varying vec3 vV;\n" + NIGHT_GLSL + FLOW + `
+    fragmentShader: "#include <logdepthbuf_pars_fragment>\nuniform sampler2D A; uniform float glide; uniform float opacity; varying vec2 vUv; varying vec3 vV;\n" + NIGHT_GLSL + FLOW + `
 void main(){
 #include <logdepthbuf_fragment>
-  // between two hourly pictures: the earlier one carried forward on the winds, the later one carried back, blended
-  float a = texture2D(A, back(vUv, f * glide)).r, b = texture2D(B, back(vUv, -(1.0 - f) * glide)).r;
-  float c = mix(a, b, f);
+  float c = texture2D(A, back(vUv, glide)).r;                        // the last step's clouds, carried on to this moment
   float body = smoothstep(0.06, 0.8, c);
   float v = (196.0 + 59.0 * smoothstep(0.15, 0.95, c)) / 255.0;        // thick cloud bright white, thin cloud a little grey
   float edge = 0.8 + 0.2 * clamp(normalize(vV).z, 0.0, 1.0);
@@ -217,82 +289,80 @@ void main(){
   const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.01, cheap ? 64 : 128, cheap ? 32 : 64), mat);
   clouds.renderOrder = 5; clouds.visible = false;
   world.add(clouds);
-  let gone = false, shown = true, fade = 0, clock = 0, polar = null;
+  let gone = false, shown = true, fade = 0, acc = 0, sky = null, detail = null, ready = false, simT = 0, started = null;
 
-  const loadWind = () => realWind().then((w) => {
-    if (!w || gone) { if (w) w.tex.dispose(); return; }
-    const old = shared.wind.value; shared.wind.value = w.tex; shared.grid.value.set(w.lat0, w.lat1, w.nlon, w.nlat); old.dispose();
-  }).catch(() => {});
-  loadWind(); const windTimer = setInterval(loadWind, 30 * 60e3);
-
-  const add = (at, data) => {                              // a new hour joins the loop (the oldest leaves when it's full)
-    if (gone || frames.some((x) => +x.at === +at)) return;
-    frames.push({ at, data, tex: tex(data) }); frames.sort((x, y) => x.at - y.at);
-    while (frames.length > NF) frames.shift().tex.dispose();
-  };
-  // the newest hour the satellites have posted: tried from 1 hour ago back to 4
-  async function newest() {
-    let partial = null;
-    for (let h = 1; h <= 4; h++) {
-      const at = hourAgo(h);
-      if (frames.some((x) => +x.at === +at)) return at;
-      // the newest hour counts only once every satellite has posted it (NASA's copies come later than EUMETSAT's)
-      try {
-        const d = await frame(at, GW, geo, polar, lastGood);
-        if (!d.missing) { add(at, d); return at; }
-        if (!partial || d.missing < partial[1].missing) partial = [at, d];
-      } catch (e) { /* not posted yet */ }
+  function step(n = 1) {                                   // n steps of the weather
+    for (let k = 0; k < n; k++) {
+      const h = STEP_SECS * SIM_HOURS_PER_SEC, secs = h * 3600;
+      const mo = getDate ? monthOf(getDate()) : null; if (mo != null) sky.setMonth(mo);
+      sky.step(h); fillSky(windTex, sky);
+      advect.uniforms.src.value = cur.texture; advect.uniforms.dt.value = secs; pass(advect, hat);
+      const u = stepM.uniforms; simT += h;
+      u.C.value = cur.texture; u.H.value = hat.texture; u.detail.value = detail; u.dt.value = secs; u.hours.value = h;
+      u.off.value.set(0.31 + simT * 0.0011, 0.17 + simT * 0.0004, 0.63 - simT * 0.0009, 0.41 + simT * 0.0006);   // the borrowed texture drifts, so no pattern repeats
+      pass(stepM, nxt);
+      const t = cur; cur = nxt; nxt = t;
     }
-    if (partial && !frames.length) { add(partial[0], partial[1]); return partial[0]; }   // a satellite is down: the best there is
-    return null;
+    mat.uniforms.A.value = cur.texture;
   }
+
   async function start() {
-    const fresh = memo && memo.GW === GW && Date.now() - memo.made < 30 * 60e3;
-    if (fresh) { polar = memo.polar; memo.frames.forEach((x) => add(x.at, x.data)); }
-    else {
-      polar = await polarPicture().catch(() => null);
-      const at = await newest();
-      if (at) for (let h = 1; h < NF && !gone; h++) {       // the earlier hours, newest first, after the first picture is up
-        const t = new Date(+at - h * 3600e3);
-        try { add(t, await frame(t, GW, geo, polar, lastGood)); } catch (e) { /* that hour stays out */ }
-      }
-      if (!gone) memo = { GW, made: Date.now(), polar, frames: frames.map((x) => ({ at: x.at, data: x.data })) };
+    const [polar, clim, land] = await Promise.all([polarPicture().catch(() => null), fetch("/sky_climate.json").then((r) => r.json()).catch(() => null), landMask().catch(() => null)]);
+    if (clim) useClimate(clim);
+    if (land) setLand(land);
+    // the real clouds: the newest hour all the satellites have posted (1 to 4 hours ago), or the best there is
+    let pic = null, best = null; const lastGood = SATS.map(() => null);
+    for (let h = 1; h <= 4 && !pic && !gone; h++) {
+      try { const d = await frame(hourAgo(h), GW, geo, polar, lastGood); if (!d.missing) pic = d; else if (!best || d.missing < best.missing) best = d; } catch (e) { /* not posted yet */ }
     }
-    console.info(`Real clouds: ${frames.length} hour${frames.length === 1 ? "" : "s"} of satellite pictures at ${GW} x ${GH}`);
+    pic = pic || best || new Uint8Array(GW * GH);
+    if (gone) return;
+    detail = new THREE.DataTexture(pic, GW, GH, THREE.RedFormat, THREE.UnsignedByteType);
+    detail.wrapS = detail.wrapT = THREE.RepeatWrapping; detail.magFilter = detail.minFilter = THREE.LinearFilter; detail.needsUpdate = true;
+    copyM.uniforms.src.value = detail; pass(copyM, cur);
+    // the real pressure map, if the coordinator has one; else a few simulated days to fill the sky with weather
+    const mo = (getDate && monthOf(getDate())) ?? realMonth();
+    sky = new Sky(mo);
+    const P = await realPressure().catch(() => null);
+    started = P ? { from: "real pressure", systems: sky.seed(P, realMonth()) } : (sky.spinUp(144), { from: "six simulated days" });
+    fillSky(windTex, sky); mat.uniforms.A.value = cur.texture; ready = true;
+    console.info(`Clouds: the simulated sky, started from the real clouds and ${started.from} (${GW} x ${GH})`);
   }
-  start().catch(() => console.warn("The satellite clouds didn't load."));
-  const skyTimer = setInterval(() => { newest().then(() => { if (memo && memo.GW === GW) memo = { GW, made: Date.now(), polar, frames: frames.map((x) => ({ at: x.at, data: x.data })) }; }).catch(() => {}); }, 20 * 60e3);
+  start().catch((e) => console.warn("The sky didn't start.", e));
 
   return {
     setShown(on) { shown = !!on; if (!shown) clouds.visible = false; },
-    // for checking: how many hours are loaded, and one row of the newest picture at a latitude
-    peek(lat = 40) {
-      const last = frames[frames.length - 1]; if (!last) return { ready: false };
-      const y = Math.round((lat + 90) / 180 * (GH - 1));
-      return { ready: true, hours: frames.length, newest: last.at.toISOString(), row: Array.from(last.data.subarray(y * GW, (y + 1) * GW), (v) => v / 255) };
-    },
-    update(dt, alt) {
-      const n = frames.length;
-      if (!n) return;
-      const u = mat.uniforms;
-      if (n === 1) { u.A.value = u.B.value = frames[0].tex; u.f.value = 0; u.glide.value = 0; }
-      else {
-        // the loop: each hour in turn, gliding on the winds; a pause on the newest; a fade back to the oldest
-        const play = (n - 1) * HOUR_SECS, total = play + HOLD_SECS + WRAP_SECS;
-        clock = (clock + dt) % total;
-        if (clock < play) {
-          const p = clock / HOUR_SECS, i = Math.min(n - 2, Math.floor(p));
-          u.A.value = frames[i].tex; u.B.value = frames[i + 1].tex; u.f.value = p - i; u.glide.value = 3600;
-        } else if (clock < play + HOLD_SECS) { u.A.value = u.B.value = frames[n - 1].tex; u.f.value = 0; u.glide.value = 0; }
-        else { u.A.value = frames[n - 1].tex; u.B.value = frames[0].tex; u.f.value = (clock - play - HOLD_SECS) / WRAP_SECS; u.glide.value = 0; }
+    // for checking: the weather's numbers, and the cloud cover by latitude (2-degree bands, south first)
+    peek() {
+      if (!ready) return { ready: false };
+      const W = 360, H = 180, small = new THREE.WebGLRenderTarget(W, H, { type: THREE.UnsignedByteType, depthBuffer: false });
+      const was = renderer.getRenderTarget(); copyM.uniforms.src.value = cur.texture;
+      quad.material = copyM; renderer.setRenderTarget(small); renderer.render(qScene, qCam);
+      const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(small, 0, 0, W, H, px); renderer.setRenderTarget(was); small.dispose();
+      const zonal = []; let all = 0, wsum = 0;
+      for (let y = 0; y < H; y += 2) {
+        let s = 0; for (let yy = y; yy < y + 2; yy++) for (let x = 0; x < W; x++) s += px[(yy * W + x) * 4] / 255;
+        const z = s / (2 * W), c = Math.cos(((y + 1) / H * 180 - 90) * Math.PI / 180); zonal.push(+z.toFixed(3)); all += z * c; wsum += c;
       }
+      return { ready, started, sky: sky.stats(), cover: +(all / wsum).toFixed(3), zonal };
+    },
+    advance(hours) { if (ready) step(Math.max(1, Math.round(hours / (STEP_SECS * SIM_HOURS_PER_SEC)))); },   // for checking: jump ahead
+    sky: () => sky,
+    update(dt, alt) {
+      if (!ready) return;
+      acc += dt;
+      let n = 0; while (acc >= STEP_SECS && n < 2) { acc -= STEP_SECS; n++; }
+      if (acc > STEP_SECS) acc = 0;                       // a long pause (a hidden tab): skip ahead rather than catch up
+      if (n) step(n);
+      mat.uniforms.glide.value = acc * SIM_HOURS_PER_SEC * 3600;
       fade = shown ? Math.min(1, fade + dt * 1.5) : 0;
-      u.opacity.value = fade * Math.max(0, Math.min(1, (alt - 0.04) / 0.35));   // clouds part as you zoom down to the streets
-      clouds.visible = u.opacity.value > 0.01;
+      mat.uniforms.opacity.value = fade * Math.max(0, Math.min(1, (alt - 0.04) / 0.35));   // clouds part as you zoom down to the streets
+      clouds.visible = mat.uniforms.opacity.value > 0.01;
     },
     dispose() {
-      gone = true; clearInterval(windTimer); clearInterval(skyTimer); world.remove(clouds); clouds.geometry.dispose();
-      frames.forEach((x) => x.tex.dispose()); blank.dispose(); shared.wind.value.dispose(); mat.dispose();
+      gone = true; world.remove(clouds); clouds.geometry.dispose(); mat.dispose();
+      [cur, nxt, hat].forEach((t) => t.dispose()); windTex.dispose(); if (detail) detail.dispose();
+      [advect, stepM, copyM].forEach((m) => m.dispose()); quad.geometry.dispose();
     },
   };
 }
