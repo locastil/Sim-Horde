@@ -39,6 +39,7 @@ const POLAR = ["VIIRS_NOAA20_Brightness_Temp_BandI5_Night", "VIIRS_NOAA20_Bright
 // per graphics quality: the cloud map's width (height is half)
 const DETAIL = { cheap: 1024, low: 1024, medium: 2048, high: 2048, epic: 4096 };
 const SIM_HOURS_PER_SEC = 720 / 300;                     // the world's pace: a month (720 hours) every 5 minutes
+const PERIOD = 30;                                       // hours a texture layer is carried before it starts afresh
 const STEP_SECS = 0.5;                                   // the weather moves on in steps this far apart; the picture glides between
 const MAXW = 45;                                         // m/s the wind texture can hold
 
@@ -195,8 +196,18 @@ vec2 back(vec2 uv, float secs){                         // where the air at uv w
 const QUAD_V = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
 const ADVECT_F = `uniform sampler2D src; uniform float dt; varying vec2 vUv;` + FLOW + `
 void main(){ gl_FragColor = vec4(texture2D(src, back(vUv, dt)).r, 0.0, 0.0, 1.0); }`;
-const STEP_F = `uniform sampler2D C; uniform sampler2D H; uniform sampler2D detail; uniform float dt; uniform float hours;
-uniform vec2 res; uniform vec4 off; uniform vec4 rate; varying vec2 vUv;` + FLOW + `
+// where the new cloud's texture comes from: two layers of map coordinates carried on the same winds as the clouds
+// (texture advection), so the borrowed real cloud moves with the air instead of sliding under it and leaving trails;
+// each layer starts afresh every PERIOD hours, half a period apart, fading in and out so no layer stretches too far
+const COORDS_F = `uniform sampler2D src; uniform float dt; uniform vec2 fresh; varying vec2 vUv;` + FLOW + `
+void main(){
+  vec2 xb = back(vUv, dt); vec4 o = texture2D(src, xb);
+  vec2 d = xb - vUv; d.x -= floor(d.x + 0.5);
+  o += vec4(d, d);
+  gl_FragColor = vec4(fresh.x > 0.5 ? vec2(0.0) : o.xy, fresh.y > 0.5 ? vec2(0.0) : o.zw);
+}`;
+const STEP_F = `uniform sampler2D C; uniform sampler2D H; uniform sampler2D detail; uniform sampler2D coords; uniform float dt; uniform float hours;
+uniform vec2 res; uniform vec4 off; uniform vec2 wts; uniform vec4 rate; varying vec2 vUv;` + FLOW + `
 void main(){
   vec2 p = back(vUv, dt);
   float hat = texture2D(H, vUv).r, bar = texture2D(H, back(vUv, -dt)).r, c0 = texture2D(C, vUv).r;
@@ -209,12 +220,8 @@ void main(){
   // tropical towers stay tropical, storm bands stay in the mid-latitudes, and each latitude keeps its real amount
   // of cloud), made thicker where the air rises (lows, fronts, the rain belt) and thinner where it sinks (highs)
   float l = liftAt(vUv), up = max(l, 0.0), dn = max(-l, 0.0);
-  // the borrowed cloud drifts with each latitude's usual wind (west in the tropics and near the poles, east in the
-  // mid-latitudes), so it moves the way real cloud at that latitude does
-  float la = (vUv.y - 0.5) * 180.0, a = abs(la);
-  float ubar = 13.0 * exp(-pow((a - 45.0) / 14.0, 2.0)) - 6.0 * exp(-pow(a / 16.0, 2.0)) - 3.0 * smoothstep(65.0, 80.0, a);
-  float drift = off.y * 3600.0 * ubar / (111320.0 * max(0.15, cos(la * 0.0174533)) * 360.0);
-  float d = texture2D(detail, vec2(vUv.x + off.x - drift, vUv.y)).r;
+  vec4 o = texture2D(coords, vUv);
+  float d = wts.x * texture2D(detail, vUv + o.xy + vec2(off.x, 0.0)).r + wts.y * texture2D(detail, vUv + o.zw + vec2(off.y, 0.0)).r;
   // rising air brings in new cloud (that real cloud, thicker the faster the air rises) where there is less; the
   // cloud already there is only carried, never repainted, so it keeps its own shape; sinking air thins it, and all
   // cloud slowly rains out
@@ -266,15 +273,16 @@ export function addWeather(world, cheap, renderer, tier, getDate) {
   const geo = SATS.map((s) => pieces(s, GW));
   const rt = () => new THREE.WebGLRenderTarget(GW, GH, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, wrapS: THREE.RepeatWrapping,
     minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false });
-  let cur = rt(), nxt = rt(); const hat = rt();
+  let cur = rt(), nxt = rt(), cA = rt(), cB = rt(); const hat = rt();
   const windTex = skyTexture();
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), qScene = new THREE.Scene(), qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   quad.frustumCulled = false; qScene.add(quad);
   const mk = (f, u) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: QUAD_V, fragmentShader: f, depthTest: false, depthWrite: false });
   const advect = mk(ADVECT_F, { src: { value: null }, dt: { value: 0 }, wind: { value: windTex } });
-  const stepM = mk(STEP_F, { C: { value: null }, H: { value: null }, detail: { value: null }, dt: { value: 0 }, hours: { value: 0 }, wind: { value: windTex },
+  const stepM = mk(STEP_F, { C: { value: null }, H: { value: null }, detail: { value: null }, coords: { value: null }, wts: { value: new THREE.Vector2(0.5, 0.5) }, dt: { value: 0 }, hours: { value: 0 }, wind: { value: windTex },
     res: { value: new THREE.Vector2(GW, GH) }, off: { value: new THREE.Vector4(0.31, 0.17, 0.63, 0.41) }, rate: { value: new THREE.Vector4(...RATES) } });
   const copyM = mk(COPY_F, { src: { value: null } });
+  const coordM = mk(COORDS_F, { src: { value: null }, dt: { value: 0 }, fresh: { value: new THREE.Vector2(1, 1) }, wind: { value: windTex } });
   const pass = (m, target) => {
     const was = renderer.getRenderTarget(), ac = renderer.autoClear, xr = renderer.xr && renderer.xr.enabled;
     quad.material = m; renderer.autoClear = false; if (renderer.xr) renderer.xr.enabled = false;
@@ -301,6 +309,7 @@ void main(){
   clouds.renderOrder = 5; clouds.visible = false;
   world.add(clouds);
   let gone = false, shown = true, fade = 0, acc = 0, sky = null, detail = null, ready = false, simT = 0, started = null, seedP = null;
+  const lay = [-1, -1];
 
   function step(n = 1) {                                   // n steps of the weather
     for (let k = 0; k < n; k++) {
@@ -310,7 +319,13 @@ void main(){
       advect.uniforms.src.value = cur.texture; advect.uniforms.dt.value = secs; pass(advect, hat);
       const u = stepM.uniforms; simT += h;
       u.C.value = cur.texture; u.H.value = hat.texture; u.detail.value = detail; u.dt.value = secs; u.hours.value = h;
-      u.off.value.set(0.31, simT, 0, 0);   // the borrowed texture drifts, so no pattern repeats
+      // the two texture layers: each starts afresh every PERIOD hours (from a new place round the world, at the same
+      // latitude), half a period apart, and counts most halfway through its life
+      const ph = simT / PERIOD, n1 = Math.floor(ph), n2 = Math.floor(ph + 0.5), p1 = ph - n1, p2 = ph + 0.5 - n2;
+      coordM.uniforms.fresh.value.set(n1 !== lay[0] ? 1 : 0, n2 !== lay[1] ? 1 : 0); lay[0] = n1; lay[1] = n2;
+      coordM.uniforms.src.value = cA.texture; coordM.uniforms.dt.value = secs; pass(coordM, cB); { const t = cA; cA = cB; cB = t; }
+      u.coords.value = cA.texture; u.wts.value.set(1 - Math.abs(2 * p1 - 1), 1 - Math.abs(2 * p2 - 1));
+      u.off.value.set((n1 * 0.618 + 0.31) % 1, (n2 * 0.618 + 0.77) % 1, 0, 0);
       pass(stepM, nxt);
       const t = cur; cur = nxt; nxt = t;
     }
@@ -346,7 +361,7 @@ void main(){
     reset(rates) {
       if (!ready) return;
       if (rates) stepM.uniforms.rate.value.set(...rates);
-      copyM.uniforms.src.value = detail; pass(copyM, cur); simT = 0;
+      copyM.uniforms.src.value = detail; pass(copyM, cur); simT = 0; lay[0] = lay[1] = -1;
       const mo = (getDate && monthOf(getDate())) ?? realMonth();
       sky = new Sky(mo); if (seedP) sky.seed(seedP, realMonth()); else sky.spinUp(144);
       fillSky(windTex, sky); mat.uniforms.A.value = cur.texture;
@@ -381,7 +396,7 @@ void main(){
     },
     dispose() {
       gone = true; world.remove(clouds); clouds.geometry.dispose(); mat.dispose();
-      [cur, nxt, hat].forEach((t) => t.dispose()); windTex.dispose(); if (detail) detail.dispose();
+      [cur, nxt, hat, cA, cB].forEach((t) => t.dispose()); coordM.dispose(); windTex.dispose(); if (detail) detail.dispose();
       [advect, stepM, copyM].forEach((m) => m.dispose()); quad.geometry.dispose();
       if (window.__sky === api) window.__sky = null;
     },
