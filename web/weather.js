@@ -6,9 +6,9 @@
 // Where the pictures come from, each satellite over its own part of the world, blended where they overlap:
 //   GOES-West and GOES-East (NOAA, via NASA GIBS): GeoColor, the Americas and the eastern Pacific
 //     (plus their infrared for cold, high cloud at dusk, when the colour picture goes dim)
-//   Meteosat at 0 deg and at 45.5 deg (EUMETSAT): infrared, kept only where EUMETSAT's own cloud mask says cloud (so
-//     cold ground and snow aren't drawn as cloud, and it works the same by day, by night and at sunset): Europe,
-//     Africa, the Atlantic, the Middle East, India and the Indian Ocean
+//   Meteosat MTG at 0 deg (EUMETSAT): GeoColour plus its infrared, Europe, Africa and the Atlantic
+//   Meteosat at 45.5 deg (EUMETSAT, the Indian Ocean service): infrared, kept only where EUMETSAT's own cloud mask
+//     says cloud (so cold ground and snow aren't drawn as cloud)
 //   Himawari (Japan, via NASA GIBS): infrared, East Asia, Australia and the western Pacific (no colour picture or
 //     cloud mask is offered: on cold winter nights some frozen ground can show as thin cloud there)
 //   VIIRS (NOAA-20, via NASA GIBS): yesterday's polar picture, for the poles, which the others can't see
@@ -27,7 +27,7 @@ const EUM = (layer, fmt) => (t, b, w, h) => "https://view.eumetsat.int/geoserver
 const SATS = [
   { name: "GOES-West", lon: -137.2, kind: "color", url: GIBS("GOES-West_ABI_GeoColor", "jpeg"), ir: GIBS("GOES-West_ABI_Band13_Clean_Infrared", "png") },
   { name: "GOES-East", lon: -75.2, kind: "color", url: GIBS("GOES-East_ABI_GeoColor", "jpeg"), ir: GIBS("GOES-East_ABI_Band13_Clean_Infrared", "png") },
-  { name: "Meteosat (0\u00b0)", lon: 0, kind: "masked", url: EUM("msg_fes:ir108", "png"), mask: EUM("msg_fes:clm", "png") },
+  { name: "Meteosat (0\u00b0)", lon: 0, kind: "color", url: EUM("mtg_fd:rgb_geocolour", "jpeg"), ir: EUM("mtg_fd:ir105_hrfi", "png"), irGrey: true },
   { name: "Meteosat (Indian Ocean)", lon: 45.5, kind: "masked", url: EUM("msg_iodc:ir108", "png"), mask: EUM("msg_iodc:clm", "png") },
   { name: "Himawari", lon: 140.7, kind: "ir", url: GIBS("Himawari_AHI_Band13_Clean_Infrared", "png") },
 ];
@@ -99,7 +99,7 @@ async function frame(time, GW, geo, polar, lastGood) {
   const got = await Promise.all(SATS.map((s, si) => Promise.all(geo[si].map(async (P) => {
     const [img, msk, ir] = await Promise.all([load(s.url(stamp(time), P.bbox, P.w, P.h)), s.mask ? load(s.mask(stamp(time), P.bbox, P.w, P.h)) : null,
       s.ir ? load(s.ir(stamp(time), P.bbox, P.w, P.h)).catch(() => null) : null]);
-    return { P, px: pixelsOf(img, P.w, P.h), mk: msk && pixelsOf(msk, P.w, P.h), ix: ir && pixelsOf(ir, P.w, P.h) };
+    return { P, px: pixelsOf(img, P.w, P.h), mk: msk && pixelsOf(msk, P.w, P.h), ix: ir && pixelsOf(ir, P.w, P.h), irGrey: !!s.irGrey };
   })).catch(() => null)));
   let missing = 0;
   got.forEach((parts, si) => {
@@ -107,7 +107,7 @@ async function frame(time, GW, geo, polar, lastGood) {
     if (!parts) { missing++; parts = lastGood[si]; }                    // a satellite that didn't answer for this hour keeps its last picture
     else lastGood[si] = parts;
     if (!parts) return;
-    for (const { P, px, mk, ix } of parts) {
+    for (const { P, px, mk, ix, irGrey } of parts) {
       for (let j = 0; j < P.h; j++) {
         const row = (GH - 1 - (P.y0 + j)) * GW, lat = 76 - (j + 0.5) * 152 / P.h;
         for (let i = 0; i < P.w; i++) {
@@ -118,7 +118,10 @@ async function frame(time, GW, geo, polar, lastGood) {
           if (mk) { const m = maskCloud(mk, k); if (m < 0) continue; v = m * (0.45 + 0.55 * v); }
           // the colour pictures go dim at dusk: cold, high cloud from the infrared still counts (not toward the poles,
           // where frozen ground at night is as cold as cloud)
-          if (ix && Math.abs(lat) < 55) { const c = irCloud(ix, k); if (c > 0.55) v = Math.max(v, Math.min(1, (c - 0.55) / 0.3)); }
+          if (ix && Math.abs(lat) < 55) {
+            if (irGrey) { if (ix[k + 3] >= 128) v = Math.max(v, Math.max(0, Math.min(1, (ix[k] - 120) / 60))); }
+            else { const c = irCloud(ix, k); if (c > 0.55) v = Math.max(v, Math.min(1, (c - 0.55) / 0.3)); }
+          }
           const n = row + (P.x0 + i) % GW;
           sum[n] += v * w; wsum[n] += w;
         }
