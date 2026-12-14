@@ -205,19 +205,20 @@ void main(){
   vec2 b = (floor(p * res - 0.5) + 0.5) / res, ts = 1.0 / res;
   float a1 = texture2D(C, b).r, a2 = texture2D(C, b + vec2(ts.x, 0.0)).r, a3 = texture2D(C, b + vec2(0.0, ts.y)).r, a4 = texture2D(C, b + ts).r;
   c = clamp(c, min(min(a1, a2), min(a3, a4)), max(max(a1, a2), max(a3, a4)));
-  // rising air builds cloud toward a cover set by how fast it rises, its texture from real satellite cloud
+  // where the cloud is heading: real satellite cloud from the same latitude somewhere else round the world (so
+  // tropical towers stay tropical, storm bands stay in the mid-latitudes, and each latitude keeps its real amount
+  // of cloud), made thicker where the air rises (lows, fronts, the rain belt) and thinner where it sinks (highs)
   float l = liftAt(vUv), up = max(l, 0.0), dn = max(-l, 0.0);
-  // borrowed from the real satellite picture at the same latitude (so tropical towers stay tropical and storm bands
-  // stay in the mid-latitudes, at their real size), from two places far round the world, drifting slowly
-  float d = max(texture2D(detail, vec2(vUv.x + off.x, vUv.y)).r, texture2D(detail, vec2(vUv.x + off.z, vUv.y)).r);
-  float target = clamp(rate.w + 0.95 * up, 0.0, 1.0) * (0.3 + 0.7 * smoothstep(0.05, 0.75, d));
-  c += (1.0 - exp(-hours * rate.x * up)) * max(target - c, 0.0);
-  c *= exp(-hours * (rate.y * dn + rate.z));                          // sinking air dries it out; all cloud slowly rains out
+  float d = texture2D(detail, vec2(vUv.x + off.x, vUv.y)).r;
+  float target = clamp(d * (1.0 + rate.w * l) + rate.z * l, 0.0, 1.0);
+  // cloud builds toward it, faster in rising air, and clears toward it, faster in sinking air
+  float k = c < target ? rate.x * (0.4 + up) : rate.y * (0.4 + dn);
+  c += (1.0 - exp(-hours * k)) * (target - c);
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 0.0, 0.0, 1.0);
 }`;
 const COPY_F = `uniform sampler2D src; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(src, vUv).r, 0.0, 0.0, 1.0); }`;
-// growth per hour of strong rising air, drying per hour of sinking air, raining out per hour, the least cover rising air builds
-export const RATES = [0.35, 0.1, 0.04, 0.2];
+// how fast cloud builds (per hour), how fast it clears (per hour), cloud added by rising air, how much rising air thickens it
+export const RATES = [0.08, 0.06, 0.25, 1.5];
 
 function monthOf(date) {                                 // "March 2062" -> 2.5 (the middle of March)
   const m = /([A-Za-z]+)\s+\d{4}/.exec(date || "");
