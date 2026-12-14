@@ -158,7 +158,7 @@ function skyTexture() {
   return t;
 }
 function fillSky(t, sky) {
-  const d = t.image.data, { U, V } = sky.W, L = sky.lift;
+  const d = t.image.data, { U, V } = sky.Wc, L = sky.lift;
   for (let k = 0; k < NX * NY; k++) {
     d[4 * k] = Math.round((Math.max(-MAXW, Math.min(MAXW, U[k])) / MAXW * 0.5 + 0.5) * 255);
     d[4 * k + 1] = Math.round((Math.max(-MAXW, Math.min(MAXW, V[k])) / MAXW * 0.5 + 0.5) * 255);
@@ -207,7 +207,9 @@ void main(){
   c = clamp(c, min(min(a1, a2), min(a3, a4)), max(max(a1, a2), max(a3, a4)));
   // rising air builds cloud toward a cover set by how fast it rises, its texture from real satellite cloud
   float l = liftAt(vUv), up = max(l, 0.0), dn = max(-l, 0.0);
-  float d = max(texture2D(detail, vUv * 2.0 + off.xy).r, texture2D(detail, vUv * vec2(1.7, 1.7) + off.zw).r);
+  // borrowed from the real satellite picture at the same latitude (so tropical towers stay tropical and storm bands
+  // stay in the mid-latitudes, at their real size), from two places far round the world, drifting slowly
+  float d = max(texture2D(detail, vec2(vUv.x + off.x, vUv.y)).r, texture2D(detail, vec2(vUv.x + off.z, vUv.y)).r);
   float target = clamp(rate.w + 0.95 * up, 0.0, 1.0) * (0.3 + 0.7 * smoothstep(0.05, 0.75, d));
   c += (1.0 - exp(-hours * rate.x * up)) * max(target - c, 0.0);
   c *= exp(-hours * (rate.y * dn + rate.z));                          // sinking air dries it out; all cloud slowly rains out
@@ -215,7 +217,7 @@ void main(){
 }`;
 const COPY_F = `uniform sampler2D src; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(src, vUv).r, 0.0, 0.0, 1.0); }`;
 // growth per hour of strong rising air, drying per hour of sinking air, raining out per hour, the least cover rising air builds
-export const RATES = [0.3, 0.08, 0.03, 0.15];
+export const RATES = [0.35, 0.1, 0.04, 0.2];
 
 function monthOf(date) {                                 // "March 2062" -> 2.5 (the middle of March)
   const m = /([A-Za-z]+)\s+\d{4}/.exec(date || "");
@@ -299,7 +301,7 @@ void main(){
       advect.uniforms.src.value = cur.texture; advect.uniforms.dt.value = secs; pass(advect, hat);
       const u = stepM.uniforms; simT += h;
       u.C.value = cur.texture; u.H.value = hat.texture; u.detail.value = detail; u.dt.value = secs; u.hours.value = h;
-      u.off.value.set(0.31 + simT * 0.0011, 0.17 + simT * 0.0004, 0.63 - simT * 0.0009, 0.41 + simT * 0.0006);   // the borrowed texture drifts, so no pattern repeats
+      u.off.value.set(0.31 + simT * 0.0011, 0, 0.63 - simT * 0.0009, 0);   // the borrowed texture drifts, so no pattern repeats
       pass(stepM, nxt);
       const t = cur; cur = nxt; nxt = t;
     }

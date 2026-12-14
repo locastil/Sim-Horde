@@ -174,6 +174,7 @@ export class Sky {
     this.m = month; this.systems = []; this.t = 0;
     this.climP = climate(month); this.climW = windsFrom(this.climP, month);
     this.P = new Float32Array(NX * NY); this.W = { U: new Float32Array(NX * NY), V: new Float32Array(NX * NY) };
+    this.Wc = { U: new Float32Array(NX * NY), V: new Float32Array(NX * NY) };   // the winds that carry the clouds
     this.lift = new Float32Array(NX * NY); this.births = { low: 0, high: 0, tc: 0 };
     this.compose();
   }
@@ -270,6 +271,13 @@ export class Sky {
     }
     for (let k = 0; k < P.length; k++) P[k] = this.climP[k] + A[k];
     windsFrom(P, this.m, this.W);
+    // the clouds ride mostly on the big flow: half of each storm's own swirl (a storm's cloud shield turns far less
+    // than the air does, because the cloud keeps forming and raining out; carried on the full swirl, every storm's
+    // cloud wound itself into a tight little spiral within a day)
+    for (let k = 0; k < P.length; k++) {
+      this.Wc.U[k] = this.climW.U[k] + 0.5 * (this.W.U[k] - this.climW.U[k]);
+      this.Wc.V[k] = this.climW.V[k] + 0.5 * (this.W.V[k] - this.climW.V[k]);
+    }
     // rising air: the curvature of the pressure (lows), the climate's rain belts, and poleward flow in mid-latitudes
     const L = this.lift, C = this.climP, U = this.W.U, V = this.W.V;
     for (let j = 1; j < NY - 1; j++) {
@@ -279,7 +287,8 @@ export class Sky {
         const k = j * NX + i, e = j * NX + (i + 1) % NX, w = j * NX + (i + NX - 1) % NX, n = k + NX, s = k - NX;
         const lapA = (A[e] + A[w] - 2 * A[k]) / ((dk * c) ** 2) + (A[n] + A[s] - 2 * A[k]) / (dk * dk);
         const lapC = (C[e] + C[w] - 2 * C[k]) / ((dk * c) ** 2) + (C[n] + C[s] - 2 * C[k]) / (dk * dk);
-        const x = 1.1 * lapA + 2.6 * lapC + 0.05 * V[k] * ns * mid + 0.02 * (C[k] < 1009 ? 1009 - C[k] : -(C[k] - 1016) * 0.5) * (1 - mid);
+        // a storm's whole area rises (its cloud shield is as big as the low), most of all at its centre; highs sink
+        const x = 0.7 * lapA - A[k] / 9 + 2.6 * lapC + 0.08 * V[k] * ns * mid + 0.02 * (C[k] < 1009 ? 1009 - C[k] : -(C[k] - 1016) * 0.5) * (1 - mid);
         L[k] = Math.tanh(x);
       }
     }
