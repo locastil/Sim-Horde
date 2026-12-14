@@ -218,15 +218,15 @@ void main(){
   // rising air brings in new cloud (that real cloud, thicker the faster the air rises) where there is less; the
   // cloud already there is only carried, never repainted, so it keeps its own shape; sinking air thins it, and all
   // cloud slowly rains out
-  float seed = pow(max(d, 0.0), 1.0 / (1.0 + rate.w * up));
-  c = mix(c, max(c, seed), 1.0 - exp(-hours * rate.x * up));
+  float seed = pow(max(d, 0.0), 1.0 / (1.0 + up));
+  c = mix(c, max(c, seed), 1.0 - exp(-hours * rate.x * (rate.w + up)));
   c *= exp(-hours * (rate.y * dn + rate.z));
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 0.0, 0.0, 1.0);
 }`;
 const COPY_F = `uniform sampler2D src; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(src, vUv).r, 0.0, 0.0, 1.0); }`;
 // how fast rising air brings in new cloud (per hour), how fast sinking air clears it, how fast all cloud rains out,
-// how much faster-rising air thickens the new cloud
-export const RATES = [0.3, 0.1, 0.01, 1.0];
+// how much new cloud forms where the air isn't rising (as a share of strongly rising air's)
+export const RATES = [0.3, 0.1, 0.01, 0.2];
 
 function monthOf(date) {                                 // "March 2062" -> 2.5 (the middle of March)
   const m = /([A-Za-z]+)\s+\d{4}/.exec(date || "");
