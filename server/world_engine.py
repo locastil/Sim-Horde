@@ -1080,6 +1080,38 @@ class World:
             return 1.0
         return min(1.0, CONFLICT_REACH[n.get("conflict_level", 1)] / max(1.0, n["pop"]))
 
+    def regime_fix(self, live, rnd):
+        """Once per world: the real kind of government (world/regimes.json, from Regimes of the World) for countries
+        that started without it. From Dec 5 to Dec 14, 2026 that download read nothing (Our World in Data began
+        writing the kinds out in words), so worlds started then guessed each country's kind of government from the
+        'voice' statistic alone. A country whose government is still that first guess takes the real kind now; one
+        whose government changed in the simulation (a coup, an opening, backsliding) keeps its own history."""
+        W = self.w
+        if W.get("regime_fix"):
+            return
+        try:
+            rg = json.load(open(wfile("regimes.json"), encoding="utf-8"))["regime"]
+        except (OSError, ValueError, KeyError):
+            return                                  # no file yet: try again next month
+        raw, changed = self.raw_nations(), 0
+        for n in live:
+            r = raw.get(n["code"])
+            if not r or r.get("regime") is not None or n["code"] not in rg:
+                continue                            # started with the real kind already, or no data for it
+            voice = float(r.get("voice", 0))
+            first = "dem" if voice > 0.3 else "aut" if voice < -0.75 else "hyb"
+            real = {0: "aut", 1: "hyb", 2: "dem", 3: "dem"}.get(int(rg[n["code"]][0]), "hyb")
+            if n["gov"] != first or real == first:
+                continue
+            pts = party_set(n["code"], n["region"], real, random.Random("pol:" + n["code"]))
+            n.update(gov=real, title=office(n["code"], n["region"], real), parties=pts,
+                     ruling=rnd.choice(pts) if real == "dem" else "the ruling party")
+            if real in ("dem", "hyb") and not n.get("next_election"):
+                n["next_election"] = W["epoch"] + rnd.randint(1, 48)
+            changed += 1
+        W["regime_fix"] = dict(date=self.date(), changed=changed)
+        print(f"World: kind of government from Regimes of the World for {changed} countries that started without it", flush=True)
+
     def enso_step(self, e, say):
         """The month's El Nino / La Nina, and what it does where (each nation's "enso": drought, flood, rain strengths).
         Returns the push on world food prices. A world that didn't have it yet (one started before Dec 13, 2026) picks
@@ -3003,6 +3035,7 @@ class World:
                         N[b]["mkt"]["_ban"] = True
 
         # ---- prices and growth
+        self.regime_fix(live, rnd)
         enso_food = self.enso_step(e, say)
         spike = 0.0
         if rnd.random() < monthly(ECON["energy_spike"]):
