@@ -55,7 +55,8 @@ STABILITY_ANCHOR = True
 # and the US hardly moved in ten simulated years (real year-to-year swing about 0.12; simulated about 0.03). On the
 # curve, each country sits where its real level sits, so it starts exactly where it did and moves as the curve moves there.
 ANCHOR_ON_CURVE = True
-ANCHOR_MIX = 1.0     # 1: fully on the curve; 0: points added as before Dec 10; in between, a blend of the two (swing_test.py)
+ANCHOR_MIX = 2 / 3   # 1: fully on the curve; 0: points added as before Dec 10; in between, a blend. Two thirds since Dec 14, 2026:
+                     # both the swing test and the 2015-2024 history test picked it (the full curve made the US swing 0.10 a year, real 0.04)
 WARMUP = 3                           # hidden months before day one, so the simulated people settle in first
 REGION_CAP = 480_000                 # people in one region of a job: under the worker's limit of 500,000
 
@@ -332,8 +333,10 @@ GRIP_END = (0.5, 2.0)       # ending chance x (a + b * stab): x0.9 at stab 0.2, 
 #   good rains: a little higher growth and lower food prices
 #   a strong El Nino also lifts world food prices a little
 # A world started in the past follows the real index for as long as the record covers it.
-ENSO_ON = False             # off in the live world until the history test says it helps (enso_history_test.py)
-ENSO_FX = dict(growth=0.24, infl=0.3, stress=0.04, leave=0.3, flood_growth=0.03, rain_growth=0.03, rain_infl=0.1, world_food=0.04)
+ENSO_ON = True              # on since Dec 14, 2026, with the economic effects only (see ENSO_FX)
+# stress and leave are 0: the 2015-2024 history test (enso_history_test.py) found the direct strain on people didn't bring the
+# simulation closer to the real surveys; growth and food prices are checked against real data 1991-2024 (enso_econ_check.py)
+ENSO_FX = dict(growth=0.24, infl=0.6, stress=0.0, leave=0.0, flood_growth=0.03, rain_growth=0.03, rain_infl=0.1, world_food=0.04)
 _ENSO = None
 
 
@@ -345,6 +348,25 @@ def enso_data():
         except Exception:
             _ENSO = {}
     return _ENSO
+
+
+ENSO_LAG = (3, 9)           # drought and floods reach harvests, prices and people 3 to 9 months after the ocean warms or cools
+
+
+def enso_effects(D, xs):
+    """Each country's drought, floods and good rains from the index over the last months (xs: oldest first), averaged
+    over the window ENSO_LAG months back. Before Dec 14, 2026 they followed the index the same month, so the 2015-16 El
+    Nino's harm landed in late 2015 instead of with the failed harvests of 2016 (the history test, enso_history_test.py)."""
+    win = xs[-(ENSO_LAG[1] + 1):len(xs) - ENSO_LAG[0]] if len(xs) > ENSO_LAG[0] else []
+    out = {}
+    for x in win:
+        if abs(x) < 0.5:
+            continue
+        for kind, ws in D["patterns"]["el_nino" if x > 0 else "la_nina"].items():
+            for c, w in ws.items():
+                o = out.setdefault(c, {})
+                o[kind] = o.get(kind, 0.0) + w * (abs(x) - 0.5) / max(1, len(win))
+    return {c: {k: round(min(2.5, v), 3) for k, v in o.items()} for c, o in out.items()}
 
 
 def enso_next(D, m, x, x1, rnd):
@@ -1076,19 +1098,22 @@ class World:
         if not S:
             last = max(int(k[:4]) * 12 + int(k[5:]) - 1 for k in rec)
             if now <= last and key(now) in rec and key(now - 1) in rec:
-                S = dict(x=rec[key(now)], x1=rec[key(now - 1)], at=now)
+                S = dict(x=rec[key(now)], x1=rec[key(now - 1)], at=now, hist=[rec[key(a)] for a in range(now - 11, now + 1) if key(a) in rec])
             else:                                     # run on from the last real value to this world's month
                 r0 = random.Random(W["seed"] * 7919 + last)
                 x, x1 = rec[key(last)], rec[key(last - 1)]
+                hist = [rec[key(a)] for a in range(last - 11, last + 1) if key(a) in rec]
                 for a in range(last + 1, now + 1):
                     x, x1 = enso_next(D, a % 12, x, x1, r0), x
-                S = dict(x=x, x1=x1, at=now)
+                    hist = (hist + [round(x, 4)])[-12:]
+                S = dict(x=x, x1=x1, at=now, hist=hist)
             S.update(phase=None, told=[], strong=False)
             W["enso"] = S
         while S["at"] < now:
             a = S["at"] + 1
             nx = rec.get(key(a)) if key(a) in rec else enso_next(D, a % 12, S["x"], S["x1"], rnd)
             S["x1"], S["x"], S["at"] = S["x"], round(nx, 4), a
+            S["hist"] = (S.get("hist", []) + [S["x"]])[-12:]
         x = S["x"]
         phase = "el_nino" if x >= 0.5 else "la_nina" if x <= -0.5 else None
         name = {"el_nino": "El Ni\u00f1o", "la_nina": "La Ni\u00f1a"}
@@ -1098,22 +1123,22 @@ class World:
             if phase:
                 say(None, "CLIMATE", f"{name[phase]} has formed in the Pacific: forecasters warn of drought in some regions and floods in others."
                     if phase == "el_nino" else f"{name[phase]} has formed in the Pacific, bringing drought to some regions and heavy rain to others.")
-            S.update(phase=phase, told=[], strong=False)
+            S.update(phase=phase, told=[] if phase else S.get("told", []), strong=False)   # (effects outlast the phase: see ENSO_LAG)
         if phase and abs(x) >= 1.5 and not S.get("strong"):
             S["strong"] = True
             say(None, "CLIMATE", f"The {name[phase]} is now a strong one ({abs(x):.1f}\u00b0C {'above' if x > 0 else 'below'} normal in the Pacific).")
-        k = max(0.0, abs(x) - 0.5)
-        pat = (D.get("patterns") or {}).get(phase) or {} if phase else {}
+        fx = enso_effects(D, S.get("hist") or [x])           # what reaches harvests and people now (see ENSO_LAG)
         for c, n in N.items():
-            eff = {kind: round(min(2.5, w * k), 3) for kind, ws in pat.items() for cc, w in ws.items() if cc == c}
+            eff = fx.get(c)
             if eff:
                 n["enso"] = eff
-                if k >= 0.8 and c not in S["told"] and n.get("last") and n["pop"] >= 2e6:
+                if max(eff.values()) >= 0.8 and c not in S["told"] and n.get("last") and n["pop"] >= 2e6:
                     S["told"].append(c)
+                    ph = name["el_nino" if sum(S["hist"][-10:-3] or [x]) > 0 else "la_nina"]
                     if eff.get("dry", 0) >= 0.8:
-                        say(n, "CLIMATE", f"Drought brought by {name[phase]} withers harvests in {the(n['name'])}; food prices climb.")
+                        say(n, "CLIMATE", f"Drought brought by {ph} withers harvests in {the(n['name'])}; food prices climb.")
                     elif eff.get("flood", 0) >= 0.8:
-                        say(n, "CLIMATE", f"Floods brought by {name[phase]} drive thousands from their homes in {the(n['name'])}.")
+                        say(n, "CLIMATE", f"Floods brought by {ph} drive thousands from their homes in {the(n['name'])}.")
             else:
                 n.pop("enso", None)
         return ENSO_FX["world_food"] * max(0.0, x - 1.0)
@@ -3179,7 +3204,14 @@ class World:
                 n["anchor_k"] = round(self._lg(old) - self._lg(raw), 6)
             on = 10 / (1 + math.exp(-(self._lg(raw) + n["anchor_k"])))
             if ANCHOR_MIX < 1:
-                on = ANCHOR_MIX * on + (1 - ANCHOR_MIX) * max(0.0, min(10.0, raw + n["anchor"]))
+                if n.get("anchor_mix") != ANCHOR_MIX:
+                    # the blend changed (or is new): the added part is set once so this month's happiness stays where it
+                    # was, and only later moves follow the new blend (no jump on the globe)
+                    was_mix = n.get("anchor_mix", 1.0)
+                    old = was_mix * on + (1 - was_mix) * max(0.0, min(10.0, raw + n.get("anchor_add", n["anchor"])))
+                    n["anchor_add"] = round((old - ANCHOR_MIX * on) / (1 - ANCHOR_MIX) - raw, 6)
+                    n["anchor_mix"] = ANCHOR_MIX
+                on = ANCHOR_MIX * on + (1 - ANCHOR_MIX) * max(0.0, min(10.0, raw + n.get("anchor_add", n["anchor"])))
             return round(on, 5)
         return round(max(0.0, min(10.0, raw + n.get("anchor", 0.0))), 5)
 
