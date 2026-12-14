@@ -286,7 +286,7 @@ export function mountGlobe(root, opts = {}) {
   let tier = mode === "auto" ? autoTier : mode;
 
   let worldData = null, painting = false, repaintQueued = false;
-  let weather = null, weatherOn = false;
+  let weather = null, weatherOn = true;
   const cheapSky = () => tier === "low" || handheld;        // phones and Low: one picture, shorter wind paths
   let traffic = null, people = null, local = null, moon = null, atmoMat = null, peopleKey = "";
   let terrain = null, liftScan = 0, lights = null;
@@ -812,7 +812,7 @@ export function mountGlobe(root, opts = {}) {
     capBtn.setAttribute("aria-expanded", String(open)); capBtn.textContent = open ? "Hide notes" : "About this map";
   });
 
-  // ---- real clouds (off until ticked)
+  // ---- clouds (on from the start; the box turns them off)
   const wxLabel = document.getElementById("wxToggle"), wxBox = document.getElementById("wxBox");
   function setWeather(on) {
     weatherOn = !!on;
