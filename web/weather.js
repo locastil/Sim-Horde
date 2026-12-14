@@ -209,16 +209,23 @@ void main(){
   // tropical towers stay tropical, storm bands stay in the mid-latitudes, and each latitude keeps its real amount
   // of cloud), made thicker where the air rises (lows, fronts, the rain belt) and thinner where it sinks (highs)
   float l = liftAt(vUv), up = max(l, 0.0), dn = max(-l, 0.0);
-  float d = texture2D(detail, vec2(vUv.x + off.x, vUv.y)).r;
-  float target = clamp(d * (1.0 + rate.w * l) + rate.z * l, 0.0, 1.0);
+  // the borrowed cloud drifts with each latitude's usual wind (west in the tropics and near the poles, east in the
+  // mid-latitudes), so it moves the way real cloud at that latitude does
+  float la = (vUv.y - 0.5) * 180.0, a = abs(la);
+  float ubar = 13.0 * exp(-pow((a - 45.0) / 14.0, 2.0)) - 6.0 * exp(-pow(a / 16.0, 2.0)) - 3.0 * smoothstep(65.0, 80.0, a);
+  float drift = off.y * 3600.0 * ubar / (111320.0 * max(0.15, cos(la * 0.0174533)) * 360.0);
+  float d = texture2D(detail, vec2(vUv.x + off.x - drift, vUv.y)).r;
+  // rising air thickens the cloud that is there and spreads it (a lower power lifts the thin parts), sinking air
+  // thins it; the pattern itself, real cloud, stays
+  float target = pow(max(d, 0.0), l > 0.0 ? 1.0 / (1.0 + rate.w * up) : 1.0 + rate.z * dn);
   // cloud builds toward it, faster in rising air, and clears toward it, faster in sinking air
   float k = c < target ? rate.x * (0.4 + up) : rate.y * (0.4 + dn);
   c += (1.0 - exp(-hours * k)) * (target - c);
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 0.0, 0.0, 1.0);
 }`;
 const COPY_F = `uniform sampler2D src; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(src, vUv).r, 0.0, 0.0, 1.0); }`;
-// how fast cloud builds (per hour), how fast it clears (per hour), cloud added by rising air, how much rising air thickens it
-export const RATES = [0.08, 0.06, 0.25, 1.5];
+// how fast cloud builds (per hour), how fast it clears (per hour), how much sinking air thins it, how much rising air thickens it
+export const RATES = [0.15, 0.12, 2.0, 2.0];
 
 function monthOf(date) {                                 // "March 2062" -> 2.5 (the middle of March)
   const m = /([A-Za-z]+)\s+\d{4}/.exec(date || "");
@@ -302,7 +309,7 @@ void main(){
       advect.uniforms.src.value = cur.texture; advect.uniforms.dt.value = secs; pass(advect, hat);
       const u = stepM.uniforms; simT += h;
       u.C.value = cur.texture; u.H.value = hat.texture; u.detail.value = detail; u.dt.value = secs; u.hours.value = h;
-      u.off.value.set(0.31 + simT * 0.0011, 0, 0.63 - simT * 0.0009, 0);   // the borrowed texture drifts, so no pattern repeats
+      u.off.value.set(0.31, simT, 0, 0);   // the borrowed texture drifts, so no pattern repeats
       pass(stepM, nxt);
       const t = cur; cur = nxt; nxt = t;
     }
