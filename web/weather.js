@@ -44,7 +44,11 @@ const STEP_SECS = 0.5;                                   // the weather moves on
 const MAXW = 45;                                         // m/s the wind texture can hold
 
 // ---------------------------------------------------------------- reading the pictures
-const load = (src) => { const i = new Image(); i.crossOrigin = "anonymous"; i.src = src; return i.decode().then(() => i); };
+// a picture or file that hasn't come in time counts as missing (a satellite server that never answers used to stall
+// the whole sky, so on some visits no clouds ever appeared)
+const inTime = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timed out")), ms))]);
+const load = (src) => { const i = new Image(); i.crossOrigin = "anonymous"; i.src = src; return inTime(i.decode().then(() => i), 25000).catch((e) => { i.src = ""; throw e; }); };
+const getJSON = (url) => inTime(fetch(url).then((r) => r.json()), 15000);
 function pixelsOf(img, w, h) {
   const c = document.createElement("canvas"); c.width = w; c.height = h;
   const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h);
@@ -256,7 +260,7 @@ async function landMask() {                              // how much of each sky
 }
 // today's real pressure map (5-degree grid from the coordinator) on the sky's grid, or null
 async function realPressure() {
-  const w = await fetch("/api/v1/wind").then((r) => r.json());
+  const w = await getJSON("/api/v1/wind");
   if (!w || !w.p) return null;
   const h = Math.max(0, Math.min(w.hours - 1, Math.round((Date.now() - Date.parse(w.t0)) / 3600e3)));
   const src = w.p[h]; if (!src || !src.some((x) => x > 800)) return null;
@@ -344,7 +348,7 @@ void main(){
   }
 
   async function start() {
-    const [polar, clim, land] = await Promise.all([polarPicture().catch(() => null), fetch("/sky_climate.json").then((r) => r.json()).catch(() => null), landMask().catch(() => null)]);
+    const [polar, clim, land] = await Promise.all([polarPicture().catch(() => null), getJSON("/sky_climate.json").catch(() => null), landMask().catch(() => null)]);
     if (clim) useClimate(clim);
     if (land) setLand(land);
     // the real clouds: the newest hour all the satellites have posted (1 to 4 hours ago), or the best there is
