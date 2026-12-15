@@ -274,7 +274,11 @@ async function realPressure() {
 
 export function addWeather(world, cheap, renderer, tier, getDate) {
   const GW = DETAIL[cheap ? "cheap" : tier] || DETAIL.high, GH = GW / 2;
-  const geo = SATS.map((s) => pieces(s, GW));
+  // the satellite pictures are fetched at most 2048 wide: the satellite servers refuse bigger pictures (502), which
+  // left Epic with no real cloud to start from or borrow texture from, so it never showed any; the sky itself still
+  // runs at the tier's full size
+  const PW = Math.min(GW, 2048), PH = PW / 2;
+  const geo = SATS.map((s) => pieces(s, PW));
   const rt = () => new THREE.WebGLRenderTarget(GW, GH, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, wrapS: THREE.RepeatWrapping,
     minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false });
   let cur = rt(), nxt = rt(), cA = rt(), cB = rt(); const hat = rt();
@@ -346,11 +350,11 @@ void main(){
     // the real clouds: the newest hour all the satellites have posted (1 to 4 hours ago), or the best there is
     let pic = null, best = null; const lastGood = SATS.map(() => null);
     for (let h = 1; h <= 4 && !pic && !gone; h++) {
-      try { const d = await frame(hourAgo(h), GW, geo, polar, lastGood); if (!d.missing) pic = d; else if (!best || d.missing < best.missing) best = d; } catch (e) { /* not posted yet */ }
+      try { const d = await frame(hourAgo(h), PW, geo, polar, lastGood); if (!d.missing) pic = d; else if (!best || d.missing < best.missing) best = d; } catch (e) { /* not posted yet */ }
     }
-    pic = pic || best || new Uint8Array(GW * GH);
+    pic = pic || best || new Uint8Array(PW * PH);
     if (gone) return;
-    detail = new THREE.DataTexture(pic, GW, GH, THREE.RedFormat, THREE.UnsignedByteType);
+    detail = new THREE.DataTexture(pic, PW, PH, THREE.RedFormat, THREE.UnsignedByteType);
     detail.wrapS = detail.wrapT = THREE.RepeatWrapping; detail.magFilter = detail.minFilter = THREE.LinearFilter; detail.needsUpdate = true;
     copyM.uniforms.src.value = detail; pass(copyM, cur);
     // the real pressure map, if the coordinator has one; else a few simulated days to fill the sky with weather
