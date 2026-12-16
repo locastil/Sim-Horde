@@ -184,8 +184,11 @@ function stitch(z) {
     im.onload = () => {
       for (let k = 0; k < S; k++) {
         const a = latOf((y + k / S) / n), b = latOf((y + (k + 1) / S) / n);
-        const ya = (90 - a) / 180 * H, yb = (90 - b) / 180 * H;
-        g.drawImage(im, 0, (k * 256) / S, 256, 256 / S, x * 256, ya, 256, Math.max(1, yb - ya));
+        // on whole pixels: a strip starting or ending part-way through a pixel only half covered it, and the dark
+        // ocean painted underneath showed through as a thin line every strip (Dec 16, 2026: rows of faint lines
+        // across the Sahara and Arabia)
+        const ya = Math.round((90 - a) / 180 * H), yb = Math.round((90 - b) / 180 * H);
+        if (yb > ya) g.drawImage(im, 0, (k * 256) / S, 256, 256 / S, x * 256, ya, 256, yb - ya);
       }
       ok(true);
     };
