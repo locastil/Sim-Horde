@@ -400,8 +400,10 @@ void main(){
     },
     advance(hours) { if (ready) step(Math.max(1, Math.round(hours / (STEP_SECS * SIM_HOURS_PER_SEC)))); },   // for checking: jump ahead
     sky: () => sky,
+    speed: 1,                                              // for filming: weather this many times the world's pace
     update(dt, alt) {
       if (!ready) return;
+      dt *= api.speed || 1;
       acc += dt;
       let n = 0; while (acc >= STEP_SECS && n < 2) { acc -= STEP_SECS; n++; }
       if (acc > STEP_SECS) acc = 0;                       // a long pause (a hidden tab): skip ahead rather than catch up
