@@ -632,25 +632,34 @@ export function mountGlobe(root, opts = {}) {
     zoom = 1 + a1;
   }
   el.addEventListener("wheel", (e) => { e.preventDefault(); zoomBy(1 + Math.sign(e.deltaY) * 0.14, e.clientX, e.clientY); }, { passive: false });
-  // two-finger pinch on phones and tablets, with the same carry-on into the map
-  const touches = new Map(); let pinch0 = 0, mid0 = 0, ang0 = 0;
+  // two-finger pinch on phones and tablets, with the same carry-on into the map. The zoom follows the fingers
+  // continuously (before Dec 17, 2026 it only moved in 4% jumps, which felt like stutter on a tablet, and the small
+  // movements between the jumps were read as tilting and turning). Once the fingers have moved a little, the gesture
+  // is settled for as long as they stay down: a pinch zooms; moving both fingers up or down together tilts, and
+  // twisting turns.
+  const touches = new Map(); let pinch0 = 0, mid0 = 0, ang0 = 0, gesture = null, d0 = 0, my0 = 0, a0g = 0;
   el.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") touches.set(e.pointerId, [e.clientX, e.clientY]); });
   el.addEventListener("pointermove", (e) => {
     if (!touches.has(e.pointerId)) return;
     touches.set(e.pointerId, [e.clientX, e.clientY]);
     if (touches.size === 2) {
       const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      const my = (a[1] + b[1]) / 2, ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
-      if (pinch0) {
-        const f = pinch0 / d;
-        if (Math.abs(f - 1) > 0.04) { zoomBy(f, (a[0] + b[0]) / 2, my); pinch0 = d; }
-        else { pitch = Math.max(0, Math.min(pitchMax(), pitch - (my - mid0) * 0.008)); heading += ang - ang0; }   // two fingers up or down tilt; twisting turns
-      } else pinch0 = d;
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      if (!pinch0) { pinch0 = d; d0 = d; my0 = my; a0g = ang; gesture = null; }
+      else {
+        if (!gesture) {
+          const spread = Math.abs(d - d0), slide = Math.abs(my - my0), twist = Math.abs(Math.atan2(Math.sin(ang - a0g), Math.cos(ang - a0g))) * d / 2;
+          if (Math.max(spread, slide, twist) > 12) gesture = spread >= Math.max(slide, twist) ? "zoom" : "tilt";
+        }
+        if (gesture === "zoom" && d > 0) zoomBy(pinch0 / d, mx, my);
+        else if (gesture === "tilt") { pitch = Math.max(0, Math.min(pitchMax(), pitch - (my - mid0) * 0.008)); heading += Math.atan2(Math.sin(ang - ang0), Math.cos(ang - ang0)); }
+        pinch0 = d;
+      }
       mid0 = my; ang0 = ang;
       dragging = false;
     }
   });
-  const lift = (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch0 = 0; };
+  const lift = (e) => { touches.delete(e.pointerId); if (touches.size < 2) { pinch0 = 0; gesture = null; } };
   el.addEventListener("pointerup", lift); el.addEventListener("pointercancel", lift);
   // coming back up out of the map: look at the same place
   window.addEventListener("simhorde:focus", (e) => {
