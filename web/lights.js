@@ -14,7 +14,7 @@ const URL = (w, h) => "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi
 const SIZE = { low: 0, medium: 4096, high: 8192, epic: 8192 };
 
 // which country each point of the map is in: the country outlines drawn once into a 2048 x 1024 picture, each in its
-// own colour (an index), read by the shader to look up that country's glow
+// own colour (an index), kept as a country number per point
 const GW = 2048, GH = 1024, NMAX = 1024;
 let idP = null;
 function countryIds() {
@@ -36,13 +36,9 @@ function countryIds() {
       }
       g.fill("evenodd");
     });
-    const px = g.getImageData(0, 0, GW, GH);
-    for (let p = 0; p < px.data.length; p += 4) if (px.data[p + 2] !== 255) { px.data[p] = px.data[p + 1] = 0; }   // edge blends: no country
-    const rows = new Uint8Array(GW * GH * 4);                    // bottom row first, as the texture is read (south at v = 0)
-    for (let y = 0; y < GH; y++) rows.set(px.data.subarray((GH - 1 - y) * GW * 4, (GH - y) * GW * 4), y * GW * 4);
-    const t = new THREE.DataTexture(rows, GW, GH, THREE.RGBAFormat);
-    t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true;
-    return { tex: t, nums };
+    const px = g.getImageData(0, 0, GW, GH).data, idx = new Uint16Array(GW * GH);
+    for (let p = 0, i = 0; i < idx.length; i++, p += 4) idx[i] = px[p + 2] === 255 ? (px[p] << 8) | px[p + 1] : 0;   // edge blends: no country
+    return { idx, nums };
   }).catch(() => null));
 }
 
@@ -50,32 +46,33 @@ export function addLights(world, tier) {
   const W = SIZE[tier] || 0;
   if (!W) return { update() {}, dispose() {} };
   const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-  // each country's glow, as log2 steps in one byte (128 = as at the start, 20 steps to a doubling)
-  const gainData = new Uint8Array(NMAX * 4).fill(128);
-  const gainTex = new THREE.DataTexture(gainData, NMAX, 1, THREE.RGBAFormat);
-  gainTex.magFilter = gainTex.minFilter = THREE.NearestFilter; gainTex.needsUpdate = true;
-  const U = { uIds: { value: null }, uGain: { value: gainTex }, uUseIds: { value: 0 } };
+  // each country's glow painted into a picture of the planet (128 = as at the start, 20 steps to a doubling), read by
+  // the shader at the same place as the lights picture
+  const gc = document.createElement("canvas"); gc.width = GW; gc.height = GH;
+  const gg = gc.getContext("2d"), gimg = gg.createImageData(GW, GH);
+  const gainTex = new THREE.CanvasTexture(gc); gainTex.minFilter = gainTex.magFilter = THREE.LinearFilter; gainTex.generateMipmaps = false;
+  const U = { uGain: { value: gainTex }, uUseIds: { value: 0 } };
   let ids = null, pending = null;
   const applyGlow = (nations) => {
     if (!ids) { pending = nations; return; }
-    gainData.fill(128);
+    const byte = new Uint8Array(NMAX).fill(128);
     ids.nums.forEach((num, k) => {
       const n = nations && nations[num];
-      if (n && n.glow > 0) gainData[k * 4] = Math.max(0, Math.min(255, Math.round(128 + 20 * Math.log2(n.glow))));
+      if (n && n.glow > 0) byte[k] = Math.max(0, Math.min(255, Math.round(128 + 20 * Math.log2(n.glow))));
     });
-    gainTex.needsUpdate = true;
+    const o = gimg.data, I = ids.idx;
+    for (let i = 0, p = 0; i < I.length; i++, p += 4) { o[p] = byte[I[i]]; o[p + 3] = 255; }
+    gg.putImageData(gimg, 0, 0); gainTex.needsUpdate = true; U.uUseIds.value = 1;
   };
-  countryIds().then((r) => { if (!r) return; ids = r; U.uIds.value = r.tex; U.uUseIds.value = 1; if (pending) applyGlow(pending); });
+  countryIds().then((r) => { if (!r) return; ids = r; if (pending) applyGlow(pending); });
   // only the lit places, in sodium-lamp orange-white; the faint background of the picture stays dark
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uSun = SUN.uSun; Object.assign(sh.uniforms, U);
     sh.vertexShader = "varying vec3 vSunP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vSunP = position;");
-    sh.fragmentShader = "uniform sampler2D uIds; uniform sampler2D uGain; uniform float uUseIds;\n" + NIGHT_GLSL + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+    sh.fragmentShader = "uniform sampler2D uGain; uniform float uUseIds;\n" + NIGHT_GLSL + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
   { float l = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
     if (uUseIds > 0.5) {                                  // this country's growth since the start (see glow above)
-      vec3 id = texture2D(uIds, vMapUv).rgb;
-      float k = floor(id.r * 255.0 + 0.5) * 256.0 + floor(id.g * 255.0 + 0.5);
-      float gv = texture2D(uGain, vec2((k + 0.5) / ${NMAX}.0, 0.5)).r * 255.0;
+      float gv = texture2D(uGain, vMapUv).r * 255.0;
       l *= pow(exp2((gv - 128.0) / 20.0), 0.5);           // shown with the square root: brighter suburbs, not a white sheet
     }
     l = pow(smoothstep(0.18, 1.0, l), 1.8);
@@ -86,10 +83,13 @@ export function addLights(world, tier) {
   mesh.renderOrder = -1; mesh.visible = false; mesh.userData.glow = true;      // (like the old glow: under the dots, not lifted)
   world.add(mesh);
   let ready = false;
-  new THREE.TextureLoader().setCrossOrigin("anonymous").load(URL(W, W / 2), (t) => {
+  let gone = false;
+  const load = (tries) => new THREE.TextureLoader().setCrossOrigin("anonymous").load(URL(W, W / 2), (t) => {
+    if (gone) { t.dispose(); return; }
     t.anisotropy = 4;                                         // (raw brightness, as the picture was made) t.minFilter = THREE.LinearMipmapLinearFilter;
     mat.map = t; mat.needsUpdate = true; ready = true;
-  }, undefined, () => {});
+  }, undefined, () => { if (!gone && tries < 3) setTimeout(() => load(tries + 1), 5000 * (tries + 1)); });   // a lost request: try again
+  load(0);
   return {
     // full strength from space, fading out between about 300 and 60 km up
     setGlow(nations) { applyGlow(nations); },
@@ -97,6 +97,6 @@ export function addLights(world, tier) {
       const k = ready ? 0.4 * Math.max(0, Math.min(1, (alt - 0.03) / 0.12)) : 0;
       mat.opacity = k; mesh.visible = k > 0.005;
     },
-    dispose() { world.remove(mesh); mesh.geometry.dispose(); if (mat.map) mat.map.dispose(); gainTex.dispose(); mat.dispose(); },
+    dispose() { gone = true; world.remove(mesh); mesh.geometry.dispose(); if (mat.map) mat.map.dispose(); gainTex.dispose(); mat.dispose(); },
   };
 }
