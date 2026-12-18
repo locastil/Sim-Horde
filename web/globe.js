@@ -419,7 +419,7 @@ export function mountGlobe(root, opts = {}) {
     if (nuclear) nuclear.dispose();
     nuclear = addNuclear(world);                               // where nuclear weapons fell: destroyed cities, closed fallout rings (nuclear.js)
     lights = addLights(world, tier);                          // light pollution: the real night lights, faint (lights.js)
-    if (tdata.globe) lights.setGlow(tdata.globe.nations);     // each country's development since the start
+    if (tdata.globe && lights.setGlow) lights.setGlow(tdata.globe.nations);     // each country's development since the start
     people = addPeople(world, tier, null); dotScale(); document.querySelectorAll(".city-names, .street-names").forEach((b) => (b.textContent = "")); local = addLocal(world, tier); refreshPeople(true);
     traffic = addTraffic(world, tier, tdata.globe && tdata.cities ? tdata : null);
     moon = MOON ? addMoon(scene, world, camera) : null; if (moon && tdata.globe) moon.setWorld(tdata.globe);
@@ -580,7 +580,7 @@ export function mountGlobe(root, opts = {}) {
   async function setWorld(g, opts = {}) {
     worldData = { nations: g.nations, sea: g.sea };
     tdata.globe = g; tdata.instant = !!opts.quick; if (traffic && tdata.cities) traffic.setData(tdata);
-    if (lights) lights.setGlow(g.nations);
+    if (lights && lights.setGlow) lights.setGlow(g.nations);
     if (future) future.set(g.projects);
     if (moon) moon.setWorld(g);
     refreshPeople(!!opts.quick);
