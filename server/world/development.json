@@ -1,0 +1,1834 @@
+{
+ "source": "World Bank WDI (NY.GDP.PCAP.PP.KD, SE.SEC.ENRR, NE.TRD.GNFS.ZS, BX.KLT.DINV.WD.GD.ZS, SP.POP.TOTL)",
+ "growth": {
+  "log_income": -1.186,
+  "school": 3.017,
+  "log_trade": 0.019,
+  "fdi": 0.119
+ },
+ "investment": {
+  "log_income": 0.327,
+  "recent_growth": 0.166,
+  "log_trade": 3.878,
+  "log_pop": -0.064,
+  "const": -14.862333333333332
+ },
+ "test": {
+  "0.05": [
+   0.12,
+   0.233,
+   0.298
+  ],
+  "0.1": [
+   0.113,
+   0.213,
+   0.263
+  ],
+  "0.2": [
+   0.102,
+   0.191,
+   0.233
+  ],
+  "0.35": [
+   0.093,
+   0.179,
+   0.222
+  ],
+  "0.5": [
+   0.089,
+   0.176,
+   0.221
+  ],
+  "1.0": [
+   0.088,
+   0.175,
+   0.221
+  ]
+ },
+ "countries": {
+  "AFE": {
+   "ppp": 4164.7,
+   "ppp_year": 2024,
+   "school": 45.3,
+   "trade": 52.6,
+   "pop": null
+  },
+  "AFW": {
+   "ppp": 6121.3,
+   "ppp_year": 2024,
+   "school": 46.6,
+   "trade": 68.6,
+   "pop": null,
+   "estimated": [
+    "trade"
+   ]
+  },
+  "ARB": {
+   "ppp": 16724.0,
+   "ppp_year": 2024,
+   "school": 70.9,
+   "trade": 87.6,
+   "pop": null
+  },
+  "CSS": {
+   "ppp": 34145.7,
+   "ppp_year": 2024,
+   "school": 87.2,
+   "trade": 105.4,
+   "pop": null,
+   "estimated": [
+    "trade"
+   ]
+  },
+  "CEB": {
+   "ppp": 43157.8,
+   "ppp_year": 2024,
+   "school": 99.2,
+   "trade": 116.0,
+   "pop": null
+  },
+  "EAR": {
+   "ppp": 12079.6,
+   "ppp_year": 2024,
+   "school": 76.6,
+   "trade": 51.9,
+   "pop": null
+  },
+  "EAS": {
+   "ppp": 24099.9,
+   "ppp_year": 2024,
+   "school": 93.7,
+   "trade": 58.4,
+   "pop": null
+  },
+  "EAP": {
+   "ppp": 20454.5,
+   "ppp_year": 2024,
+   "school": 92.9,
+   "trade": 46.6,
+   "pop": null
+  },
+  "TEA": {
+   "ppp": 20684.8,
+   "ppp_year": 2024,
+   "school": 92.9,
+   "trade": 46.6,
+   "pop": null
+  },
+  "EMU": {
+   "ppp": 56237.7,
+   "ppp_year": 2024,
+   "school": 107.5,
+   "trade": 88.8,
+   "pop": null
+  },
+  "ECS": {
+   "ppp": 45164.2,
+   "ppp_year": 2024,
+   "school": 102.1,
+   "trade": 82.6,
+   "pop": null
+  },
+  "ECA": {
+   "ppp": 24681.3,
+   "ppp_year": 2024,
+   "school": 99.2,
+   "trade": 64.5,
+   "pop": null
+  },
+  "TEC": {
+   "ppp": 32866.4,
+   "ppp_year": 2024,
+   "school": 96.8,
+   "trade": 60.1,
+   "pop": null
+  },
+  "EUU": {
+   "ppp": 54530.7,
+   "ppp_year": 2024,
+   "school": 106.7,
+   "trade": 91.6,
+   "pop": null
+  },
+  "FCV": {
+   "ppp": 6051.5,
+   "ppp_year": 2024,
+   "school": 49.5,
+   "trade": 68.4,
+   "pop": null,
+   "estimated": [
+    "trade"
+   ]
+  },
+  "HPC": {
+   "ppp": 3253.5,
+   "ppp_year": 2024,
+   "school": 41.9,
+   "trade": 50.6,
+   "pop": null
+  },
+  "IBD": {
+   "ppp": 18350.0,
+   "ppp_year": 2024,
+   "school": 88.6,
+   "trade": 49.8,
+   "pop": null
+  },
+  "IBT": {
+   "ppp": 14640.3,
+   "ppp_year": 2024,
+   "school": 74.6,
+   "trade": 49.6,
+   "pop": null
+  },
+  "IDB": {
+   "ppp": 6830.3,
+   "ppp_year": 2024,
+   "school": 51.9,
+   "trade": 70.9,
+   "pop": null,
+   "estimated": [
+    "trade"
+   ]
+  },
+  "IDX": {
+   "ppp": 4288.5,
+   "ppp_year": 2024,
+   "school": 48.6,
+   "trade": 49.9,
+   "pop": null
+  },
+  "IDA": {
+   "ppp": 5161.1,
+   "ppp_year": 2024,
+   "school": 49.8,
+   "trade": 46.2,
+   "pop": null
+  },
+  "LTE": {
+   "ppp": 24865.5,
+   "ppp_year": 2024,
+   "school": 95.3,
+   "trade": 55.4,
+   "pop": null
+  },
+  "LCN": {
+   "ppp": 19960.8,
+   "ppp_year": 2024,
+   "school": 97.2,
+   "trade": 49.7,
+   "pop": null
+  },
+  "LAC": {
+   "ppp": 19120.5,
+   "ppp_year": 2024,
+   "school": 96.8,
+   "trade": 47.8,
+   "pop": null
+  },
+  "TLA": {
+   "ppp": 19850.6,
+   "ppp_year": 2024,
+   "school": 97.2,
+   "trade": 47.9,
+   "pop": null
+  },
+  "LDC": {
+   "ppp": 4017.4,
+   "ppp_year": 2024,
+   "school": 46.7,
+   "trade": 46.0,
+   "pop": null
+  },
+  "LMY": {
+   "ppp": 13639.8,
+   "ppp_year": 2024,
+   "school": 74.1,
+   "trade": 48.8,
+   "pop": null
+  },
+  "MEA": {
+   "ppp": 14344.9,
+   "ppp_year": 2024,
+   "school": 67.0,
+   "trade": 77.9,
+   "pop": null
+  },
+  "MNA": {
+   "ppp": 9897.3,
+   "ppp_year": 2024,
+   "school": 64.7,
+   "trade": 57.0,
+   "pop": null
+  },
+  "TMN": {
+   "ppp": 9939.6,
+   "ppp_year": 2024,
+   "school": 64.9,
+   "trade": 56.8,
+   "pop": null
+  },
+  "MIC": {
+   "ppp": 15054.8,
+   "ppp_year": 2024,
+   "school": 79.5,
+   "trade": 48.9,
+   "pop": null
+  },
+  "NAC": {
+   "ppp": 73737.6,
+   "ppp_year": 2024,
+   "school": 98.3,
+   "trade": 28.5,
+   "pop": null
+  },
+  "OED": {
+   "ppp": 53880.1,
+   "ppp_year": 2024,
+   "school": 104.1,
+   "trade": 56.8,
+   "pop": null
+  },
+  "OSS": {
+   "ppp": 25580.0,
+   "ppp_year": 2024,
+   "school": 85.9,
+   "trade": 150.6,
+   "pop": null
+  },
+  "PSS": {
+   "ppp": 7329.1,
+   "ppp_year": 2024,
+   "school": 83.8,
+   "trade": 107.2,
+   "pop": null
+  },
+  "PST": {
+   "ppp": 59615.3,
+   "ppp_year": 2024,
+   "school": 103.5,
+   "trade": 58.8,
+   "pop": null
+  },
+  "PRE": {
+   "ppp": 4664.3,
+   "ppp_year": 2024,
+   "school": 45.7,
+   "trade": 62.8,
+   "pop": null,
+   "estimated": [
+    "trade"
+   ]
+  },
+  "SST": {
+   "ppp": 25048.8,
+   "ppp_year": 2024,
+   "school": 85.7,
+   "trade": 142.5,
+   "pop": null
+  },
+  "SAS": {
+   "ppp": 9341.6,
+   "ppp_year": 2024,
+   "school": 76.9,
+   "trade": 44.4,
+   "pop": null
+  },
+  "TSA": {
+   "ppp": 9341.6,
+   "ppp_year": 2024,
+   "school": 76.9,
+   "trade": 44.4,
+   "pop": null
+  },
+  "SSF": {
+   "ppp": 4957.0,
+   "ppp_year": 2024,
+   "school": 45.8,
+   "trade": 54.0,
+   "pop": null
+  },
+  "SSA": {
+   "ppp": 4954.7,
+   "ppp_year": 2024,
+   "school": 45.8,
+   "trade": 53.9,
+   "pop": null
+  },
+  "TSS": {
+   "ppp": 4957.0,
+   "ppp_year": 2024,
+   "school": 45.8,
+   "trade": 54.0,
+   "pop": null
+  },
+  "WLD": {
+   "ppp": 21434.6,
+   "ppp_year": 2024,
+   "school": 77.6,
+   "trade": 57.4,
+   "pop": null
+  },
+  "AFG": {
+   "ppp": 1964.5,
+   "ppp_year": 2024,
+   "school": 57.4,
+   "trade": 83.8,
+   "pop": 41454762.0
+  },
+  "ALB": {
+   "ppp": 21607.8,
+   "ppp_year": 2024,
+   "school": 108.4,
+   "trade": 79.5,
+   "pop": 2811660.0
+  },
+  "DZA": {
+   "ppp": 15501.9,
+   "ppp_year": 2024,
+   "school": 105.2,
+   "trade": 40.1,
+   "pop": 46164222.0
+  },
+  "AND": {
+   "ppp": 66232.7,
+   "ppp_year": 2024,
+   "school": 101.9,
+   "trade": 119.7,
+   "pop": 80869.0,
+   "estimated": [
+    "trade"
+   ]
+  },
+  "AGO": {
+   "ppp": 8752.8,
+   "ppp_year": 2024,
+   "school": 51.5,
+   "trade": 49.8,
+   "pop": 36749909.0
+  },
+  "ATG": {
+   "ppp": 29298.8,
+   "ppp_year": 2024,
+   "school": 108.9,
+   "trade": 118.3,
+   "pop": 93331.0
+  },
+  "ARG": {
+   "ppp": 26766.6,
+   "ppp_year": 2024,
+   "school": 112.3,
+   "trade": 27.7,
+   "pop": 45538402.0
+  },
+  "ARM": {
+   "ppp": 20077.5,
+   "ppp_year": 2024,
+   "school": 90.9,
+   "trade": 151.1,
+   "pop": 2943398.0
+  },
+  "ABW": {
+   "ppp": 45519.7,
+   "ppp_year": 2024,
+   "school": 124.4,
+   "trade": 157.3,
+   "pop": 107946.0
+  },
+  "AUS": {
+   "ppp": 60415.7,
+   "ppp_year": 2024,
+   "school": 131.9,
+   "trade": 47.6,
+   "pop": 26451126.0
+  },
+  "AUT": {
+   "ppp": 64169.7,
+   "ppp_year": 2024,
+   "school": 100.6,
+   "trade": 107.7,
+   "pop": 9130434.0
+  },
+  "AZE": {
+   "ppp": 22090.5,
+   "ppp_year": 2024,
+   "school": 93.4,
+   "trade": 82.6,
+   "pop": 10318209.0
+  },
+  "BHS": {
+   "ppp": 38134.2,
+   "ppp_year": 2024,
+   "school": 79.5,
+   "trade": 80.1,
+   "pop": 399452.0
+  },
+  "BHR": {
+   "ppp": 59060.2,
+   "ppp_year": 2024,
+   "school": 99.0,
+   "trade": 157.5,
+   "pop": 1569674.0
+  },
+  "BGD": {
+   "ppp": 8486.8,
+   "ppp_year": 2024,
+   "school": 64.3,
+   "trade": 26.8,
+   "pop": 171466986.0
+  },
+  "BRB": {
+   "ppp": 21557.5,
+   "ppp_year": 2024,
+   "school": 104.4,
+   "trade": 95.6,
+   "pop": 282347.0,
+   "estimated": [
+    "trade"
+   ]
+  },
+  "BLR": {
+   "ppp": 29135.9,
+   "ppp_year": 2024,
+   "school": 100.4,
+   "trade": 128.2,
+   "pop": 9115679.0
+  },
+  "BEL": {
+   "ppp": 63355.7,
+   "ppp_year": 2024,
+   "school": 136.9,
+   "trade": 159.0,
+   "pop": 11712891.0
+  },
+  "BLZ": {
+   "ppp": 12502.6,
+   "ppp_year": 2024,
+   "school": 86.5,
+   "trade": 107.9,
+   "pop": 411112.0
+  },
+  "BEN": {
+   "ppp": 4605.3,
+   "ppp_year": 2024,
+   "school": 43.6,
+   "trade": 55.5,
+   "pop": 14111035.0
+  },
+  "BMU": {
+   "ppp": 104299.9,
+   "ppp_year": 2024,
+   "school": 74.4,
+   "trade": 80.2,
+   "pop": 64721.0
+  },
+  "BTN": {
+   "ppp": 15654.0,
+   "ppp_year": 2024,
+   "school": 86.2,
+   "trade": 79.1,
+   "pop": 786386.0
+  },
+  "BOL": {
+   "ppp": 11329.2,
+   "ppp_year": 2024,
+   "school": 95.3,
+   "trade": 47.0,
+   "pop": 12244161.0
+  },
+  "BIH": {
+   "ppp": 20578.5,
+   "ppp_year": 2024,
+   "school": 89.1,
+   "trade": 94.9,
+   "pop": 3185072.0
+  },
+  "BWA": {
+   "ppp": 18107.6,
+   "ppp_year": 2024,
+   "school": 70.6,
+   "trade": 69.4,
+   "pop": 2480242.0
+  },
+  "BRA": {
+   "ppp": 19652.4,
+   "ppp_year": 2024,
+   "school": 104.1,
+   "trade": 35.6,
+   "pop": 211140731.0
+  },
+  "BRN": {
+   "ppp": 79071.7,
+   "ppp_year": 2024,
+   "school": 91.2,
+   "trade": 132.6,
+   "pop": 458959.0
+  },
+  "BGR": {
+   "ppp": 34061.2,
+   "ppp_year": 2024,
+   "school": 94.8,
+   "trade": 110.2,
+   "pop": 6795805.0
+  },
+  "BFA": {
+   "ppp": 2548.5,
+   "ppp_year": 2024,
+   "school": 30.0,
+   "trade": 60.5,
+   "pop": 23025777.0
+  },
+  "BDI": {
+   "ppp": 1048.1,
+   "ppp_year": 2024,
+   "school": 44.9,
+   "trade": 30.8,
+   "pop": 13689455.0,
+   "estimated": [
+    "trade"
+   ]
+  },
+  "CPV": {
+   "ppp": 9825.5,
+   "ppp_year": 2024,
+   "school": 92.7,
+   "trade": 96.9,
+   "pop": 522335.0
+  },
+  "KHM": {
+   "ppp": 7011.6,
+   "ppp_year": 2024,
+   "school": 58.8,
+   "trade": 128.8,
+   "pop": 17423884.0
+  },
+  "CMR": {
+   "ppp": 4916.9,
+   "ppp_year": 2024,
+   "school": 44.8,
+   "trade": 34.4,
+   "pop": 28372690.0
+  },
+  "CAN": {
+   "ppp": 57534.1,
+   "ppp_year": 2024,
+   "school": 109.1,
+   "trade": 65.1,
+   "pop": 39299098.0
+  },
+  "CYM": {
+   "ppp": 80996.7,
+   "ppp_year": 2024,
+   "school": 84.8,
+   "trade": 105.5,
+   "pop": 73055.0
+  },
+  "CAF": {
+   "ppp": 1712.4,
+   "ppp_year": 2024,
+   "school": 15.8,
+   "trade": 33.1,
+   "pop": 5152415.0
+  },
+  "TCD": {
+   "ppp": 2412.6,
+   "ppp_year": 2024,
+   "school": 23.5,
+   "trade": 45.0,
+   "pop": 19319075.0
+  },
+  "CHL": {
+   "ppp": 30267.6,
+   "ppp_year": 2024,
+   "school": 104.0,
+   "trade": 64.0,
+   "pop": 19658833.0
+  },
+  "CHN": {
+   "ppp": 23841.5,
+   "ppp_year": 2024,
+   "school": 92.3,
+   "trade": 38.0,
+   "pop": 1422584930.0
+  },
+  "COL": {
+   "ppp": 18481.8,
+   "ppp_year": 2024,
+   "school": 91.0,
+   "trade": 36.3,
+   "pop": 52321152.0
+  },
+  "COM": {
+   "ppp": 3556.5,
+   "ppp_year": 2024,
+   "school": 54.8,
+   "trade": 42.6,
+   "pop": 850390.0
+  },
+  "COD": {
+   "ppp": 1601.7,
+   "ppp_year": 2024,
+   "school": 55.5,
+   "trade": 93.0,
+   "pop": 105789733.0
+  },
+  "COG": {
+   "ppp": 6152.6,
+   "ppp_year": 2024,
+   "school": 65.7,
+   "trade": 93.2,
+   "pop": 6182890.0
+  },
+  "CRI": {
+   "ppp": 27325.0,
+   "ppp_year": 2024,
+   "school": 121.8,
+   "trade": 69.9,
+   "pop": 5105526.0
+  },
+  "CIV": {
+   "ppp": 6747.0,
+   "ppp_year": 2024,
+   "school": 71.4,
+   "trade": 51.3,
+   "pop": 31165653.0
+  },
+  "HRV": {
+   "ppp": 43229.3,
+   "ppp_year": 2024,
+   "school": 104.4,
+   "trade": 103.5,
+   "pop": 3896023.0
+  },
+  "CUW": {
+   "ppp": 28814.4,
+   "ppp_year": 2024,
+   "school": 123.4,
+   "trade": 155.3,
+   "pop": 185437.0
+  },
+  "CYP": {
+   "ppp": 55543.9,
+   "ppp_year": 2024,
+   "school": 106.7,
+   "trade": 194.6,
+   "pop": 1344981.0
+  },
+  "CZE": {
+   "ppp": 47972.5,
+   "ppp_year": 2024,
+   "school": 96.9,
+   "trade": 131.5,
+   "pop": 10809722.0
+  },
+  "DNK": {
+   "ppp": 71667.8,
+   "ppp_year": 2024,
+   "school": 125.6,
+   "trade": 129.8,
+   "pop": 5948134.0
+  },
+  "DJI": {
+   "ppp": 6871.1,
+   "ppp_year": 2024,
+   "school": 68.8,
+   "trade": 241.2,
+   "pop": 1152951.0,
+   "estimated": [
+    "school"
+   ]
+  },
+  "DMA": {
+   "ppp": 18739.4,
+   "ppp_year": 2024,
+   "school": 102.6,
+   "trade": 92.6,
+   "pop": 66531.0,
+   "estimated": [
+    "trade"
+   ]
+  },
+  "DOM": {
+   "ppp": 24229.9,
+   "ppp_year": 2024,
+   "school": 76.4,
+   "trade": 51.8,
+   "pop": 11331269.0
+  },
+  "ECU": {
+   "ppp": 13922.4,
+   "ppp_year": 2024,
+   "school": 94.6,
+   "trade": 57.4,
+   "pop": 17980079.0
+  },
+  "EGY": {
+   "ppp": 16798.2,
+   "ppp_year": 2024,
+   "school": 84.8,
+   "trade": 39.6,
+   "pop": 114535772.0
+  },
+  "SLV": {
+   "ppp": 11647.0,
+   "ppp_year": 2024,
+   "school": 78.8,
+   "trade": 85.7,
+   "pop": 6309629.0
+  },
+  "GNQ": {
+   "ppp": 14997.8,
+   "ppp_year": 2024,
+   "school": 33.8,
+   "trade": 74.3,
+   "pop": 1847556.0
+  },
+  "EST": {
+   "ppp": 41990.5,
+   "ppp_year": 2024,
+   "school": 108.5,
+   "trade": 151.4,
+   "pop": 1367195.0
+  },
+  "SWZ": {
+   "ppp": 10382.2,
+   "ppp_year": 2024,
+   "school": 82.0,
+   "trade": 105.3,
+   "pop": 1230507.0
+  },
+  "ETH": {
+   "ppp": 2892.2,
+   "ppp_year": 2024,
+   "school": 33.9,
+   "trade": 17.4,
+   "pop": 128691695.0
+  },
+  "FRO": {
+   "ppp": 72188.9,
+   "ppp_year": 2024,
+   "school": 112.0,
+   "trade": 106.4,
+   "pop": 54738.0,
+   "estimated": [
+    "school"
+   ]
+  },
+  "FJI": {
+   "ppp": 13639.2,
+   "ppp_year": 2024,
+   "school": 98.1,
+   "trade": 118.4,
+   "pop": 924150.0
+  },
+  "FIN": {
+   "ppp": 56182.2,
+   "ppp_year": 2024,
+   "school": 142.4,
+   "trade": 83.1,
+   "pop": 5601185.0
+  },
+  "FRA": {
+   "ppp": 54894.8,
+   "ppp_year": 2024,
+   "school": 104.1,
+   "trade": 68.3,
+   "pop": 66438828.0
+  },
+  "GAB": {
+   "ppp": 18923.7,
+   "ppp_year": 2024,
+   "school": 71.1,
+   "trade": 86.1,
+   "pop": 2484790.0
+  },
+  "GMB": {
+   "ppp": 3069.7,
+   "ppp_year": 2024,
+   "school": 107.0,
+   "trade": 41.0,
+   "pop": 2697846.0
+  },
+  "GEO": {
+   "ppp": 23528.5,
+   "ppp_year": 2024,
+   "school": 116.7,
+   "trade": 103.5,
+   "pop": 3807494.0
+  },
+  "DEU": {
+   "ppp": 63437.9,
+   "ppp_year": 2024,
+   "school": 100.2,
+   "trade": 79.0,
+   "pop": 84548233.0
+  },
+  "GHA": {
+   "ppp": 7072.8,
+   "ppp_year": 2024,
+   "school": 75.7,
+   "trade": 68.9,
+   "pop": 33787916.0
+  },
+  "GRC": {
+   "ppp": 37586.6,
+   "ppp_year": 2024,
+   "school": 105.7,
+   "trade": 89.8,
+   "pop": 10242910.0
+  },
+  "GRL": {
+   "ppp": 71037.5,
+   "ppp_year": 2023,
+   "school": 111.7,
+   "trade": 91.9,
+   "pop": 55951.0,
+   "estimated": [
+    "school"
+   ]
+  },
+  "GRD": {
+   "ppp": 17615.0,
+   "ppp_year": 2024,
+   "school": 100.7,
+   "trade": 91.3,
+   "pop": 117094.0,
+   "estimated": [
+    "trade"
+   ]
+  },
+  "GTM": {
+   "ppp": 12644.0,
+   "ppp_year": 2024,
+   "school": 53.2,
+   "trade": 47.3,
+   "pop": 18124841.0
+  },
+  "GIN": {
+   "ppp": 6348.0,
+   "ppp_year": 2024,
+   "school": 35.6,
+   "trade": 48.0,
+   "pop": 14405469.0
+  },
+  "GNB": {
+   "ppp": 2710.6,
+   "ppp_year": 2024,
+   "school": 34.4,
+   "trade": 40.4,
+   "pop": 2153343.0
+  },
+  "GUY": {
+   "ppp": 70516.7,
+   "ppp_year": 2024,
+   "school": 91.4,
+   "trade": 194.4,
+   "pop": 826357.0
+  },
+  "HTI": {
+   "ppp": 2783.8,
+   "ppp_year": 2024,
+   "school": 52.1,
+   "trade": 18.7,
+   "pop": 11637402.0,
+   "estimated": [
+    "school"
+   ]
+  },
+  "HND": {
+   "ppp": 6590.8,
+   "ppp_year": 2024,
+   "school": 45.9,
+   "trade": 91.7,
+   "pop": 10644853.0
+  },
+  "HKG": {
+   "ppp": 66192.4,
+   "ppp_year": 2024,
+   "school": 107.0,
+   "trade": 359.4,
+   "pop": 7442738.0
+  },
+  "HUN": {
+   "ppp": 40747.2,
+   "ppp_year": 2024,
+   "school": 108.6,
+   "trade": 147.9,
+   "pop": 9686465.0
+  },
+  "ISL": {
+   "ppp": 68608.3,
+   "ppp_year": 2024,
+   "school": 112.7,
+   "trade": 86.2,
+   "pop": 387559.0
+  },
+  "IND": {
+   "ppp": 9455.9,
+   "ppp_year": 2024,
+   "school": 78.1,
+   "trade": 45.9,
+   "pop": 1438069597.0
+  },
+  "IDN": {
+   "ppp": 14470.7,
+   "ppp_year": 2024,
+   "school": 98.8,
+   "trade": 42.8,
+   "pop": 281190068.0
+  },
+  "IRN": {
+   "ppp": 17495.1,
+   "ppp_year": 2024,
+   "school": 85.1,
+   "trade": 51.9,
+   "pop": 90608708.0
+  },
+  "IRQ": {
+   "ppp": 11467.3,
+   "ppp_year": 2024,
+   "school": 75.1,
+   "trade": 84.4,
+   "pop": 45074055.0
+  },
+  "IRL": {
+   "ppp": 119789.2,
+   "ppp_year": 2024,
+   "school": 130.6,
+   "trade": 251.8,
+   "pop": 5196629.0
+  },
+  "ISR": {
+   "ppp": 47388.7,
+   "ppp_year": 2024,
+   "school": 96.9,
+   "trade": 54.6,
+   "pop": 9256311.0
+  },
+  "ITA": {
+   "ppp": 53402.5,
+   "ppp_year": 2024,
+   "school": 100.6,
+   "trade": 61.6,
+   "pop": 59499452.0
+  },
+  "JAM": {
+   "ppp": 11340.3,
+   "ppp_year": 2024,
+   "school": 84.5,
+   "trade": 81.8,
+   "pop": 2839785.0,
+   "estimated": [
+    "trade"
+   ]
+  },
+  "JPN": {
+   "ppp": 47479.8,
+   "ppp_year": 2024,
+   "school": 102.1,
+   "trade": 44.9,
+   "pop": 124370947.0
+  },
+  "JOR": {
+   "ppp": 10468.3,
+   "ppp_year": 2024,
+   "school": 91.8,
+   "trade": 146.0,
+   "pop": 11439220.0
+  },
+  "KAZ": {
+   "ppp": 35974.0,
+   "ppp_year": 2024,
+   "school": 97.2,
+   "trade": 56.9,
+   "pop": 20330109.0
+  },
+  "KEN": {
+   "ppp": 5841.6,
+   "ppp_year": 2024,
+   "school": 80.4,
+   "trade": 40.0,
+   "pop": 55339007.0
+  },
+  "KIR": {
+   "ppp": 3215.7,
+   "ppp_year": 2024,
+   "school": 90.3,
+   "trade": 100.9,
+   "pop": 132540.0
+  },
+  "KOR": {
+   "ppp": 55260.7,
+   "ppp_year": 2024,
+   "school": 96.3,
+   "trade": 85.1,
+   "pop": 51748744.0
+  },
+  "XKX": {
+   "ppp": 15716.3,
+   "ppp_year": 2024,
+   "school": 84.0,
+   "trade": 113.8,
+   "pop": null,
+   "estimated": [
+    "school"
+   ]
+  },
+  "KWT": {
+   "ppp": 46664.2,
+   "ppp_year": 2024,
+   "school": 95.4,
+   "trade": 94.0,
+   "pop": 4838781.0
+  },
+  "KGZ": {
+   "ppp": 7210.6,
+   "ppp_year": 2024,
+   "school": 91.3,
+   "trade": 130.1,
+   "pop": 7073523.0
+  },
+  "LAO": {
+   "ppp": 8600.3,
+   "ppp_year": 2024,
+   "school": 51.9,
+   "trade": 75.1,
+   "pop": 7665001.0
+  },
+  "LVA": {
+   "ppp": 37643.1,
+   "ppp_year": 2024,
+   "school": 102.6,
+   "trade": 127.0,
+   "pop": 1882399.0
+  },
+  "LBN": {
+   "ppp": 9899.9,
+   "ppp_year": 2024,
+   "school": 63.8,
+   "trade": 87.9,
+   "pop": 5773494.0
+  },
+  "LSO": {
+   "ppp": 2697.5,
+   "ppp_year": 2024,
+   "school": 59.4,
+   "trade": 129.7,
+   "pop": 2311476.0
+  },
+  "LBR": {
+   "ppp": 1646.1,
+   "ppp_year": 2024,
+   "school": 43.7,
+   "trade": 40.4,
+   "pop": 5493035.0,
+   "estimated": [
+    "trade"
+   ]
+  },
+  "LBY": {
+   "ppp": 12852.8,
+   "ppp_year": 2024,
+   "school": 97.6,
+   "trade": 139.0,
+   "pop": 7305659.0
+  },
+  "LTU": {
+   "ppp": 47905.0,
+   "ppp_year": 2024,
+   "school": 104.9,
+   "trade": 140.9,
+   "pop": 2854104.0
+  },
+  "LUX": {
+   "ppp": 128475.3,
+   "ppp_year": 2024,
+   "school": 108.6,
+   "trade": 351.3,
+   "pop": 665101.0
+  },
+  "MAC": {
+   "ppp": 111534.6,
+   "ppp_year": 2024,
+   "school": 94.7,
+   "trade": 142.9,
+   "pop": 713916.0
+  },
+  "MDG": {
+   "ppp": 1659.2,
+   "ppp_year": 2024,
+   "school": 34.1,
+   "trade": 57.5,
+   "pop": 31195937.0
+  },
+  "MWI": {
+   "ppp": 1634.2,
+   "ppp_year": 2024,
+   "school": 36.6,
+   "trade": 47.9,
+   "pop": 21104480.0
+  },
+  "MYS": {
+   "ppp": 34148.6,
+   "ppp_year": 2024,
+   "school": 80.3,
+   "trade": 137.8,
+   "pop": 35126295.0
+  },
+  "MDV": {
+   "ppp": 23099.3,
+   "ppp_year": 2024,
+   "school": 79.4,
+   "trade": 153.0,
+   "pop": 526009.0
+  },
+  "MLI": {
+   "ppp": 2917.8,
+   "ppp_year": 2024,
+   "school": 38.9,
+   "trade": 49.9,
+   "pop": 23769130.0
+  },
+  "MLT": {
+   "ppp": 60839.7,
+   "ppp_year": 2024,
+   "school": 103.0,
+   "trade": 253.3,
+   "pop": 532964.0
+  },
+  "MHL": {
+   "ppp": 7191.3,
+   "ppp_year": 2024,
+   "school": 85.8,
+   "trade": 124.2,
+   "pop": 38849.0
+  },
+  "MRT": {
+   "ppp": 6459.3,
+   "ppp_year": 2024,
+   "school": 36.0,
+   "trade": 92.4,
+   "pop": 5022442.0
+  },
+  "MUS": {
+   "ppp": 29868.4,
+   "ppp_year": 2024,
+   "school": 91.3,
+   "trade": 138.9,
+   "pop": 1273591.0
+  },
+  "MEX": {
+   "ppp": 21997.4,
+   "ppp_year": 2024,
+   "school": 103.1,
+   "trade": 75.9,
+   "pop": 129739761.0
+  },
+  "FSM": {
+   "ppp": 3933.8,
+   "ppp_year": 2024,
+   "school": 87.3,
+   "trade": 97.6,
+   "pop": 112646.0
+  },
+  "MDA": {
+   "ppp": 16395.5,
+   "ppp_year": 2024,
+   "school": 93.4,
+   "trade": 88.9,
+   "pop": 3067072.0
+  },
+  "MNG": {
+   "ppp": 16796.4,
+   "ppp_year": 2024,
+   "school": 96.8,
+   "trade": 138.4,
+   "pop": 3431938.0
+  },
+  "MNE": {
+   "ppp": 28105.6,
+   "ppp_year": 2024,
+   "school": 93.9,
+   "trade": 109.9,
+   "pop": 633553.0
+  },
+  "MAR": {
+   "ppp": 9224.9,
+   "ppp_year": 2024,
+   "school": 90.0,
+   "trade": 91.3,
+   "pop": 37712516.0
+  },
+  "MOZ": {
+   "ppp": 1500.6,
+   "ppp_year": 2024,
+   "school": 33.3,
+   "trade": 93.9,
+   "pop": 33635163.0
+  },
+  "MMR": {
+   "ppp": 5276.3,
+   "ppp_year": 2024,
+   "school": 77.0,
+   "trade": 65.4,
+   "pop": 54133800.0,
+   "estimated": [
+    "trade"
+   ]
+  },
+  "NAM": {
+   "ppp": 10276.4,
+   "ppp_year": 2024,
+   "school": 79.5,
+   "trade": 108.0,
+   "pop": 2963102.0
+  },
+  "NRU": {
+   "ppp": 11957.9,
+   "ppp_year": 2024,
+   "school": 91.5,
+   "trade": 160.5,
+   "pop": 11900.0
+  },
+  "NPL": {
+   "ppp": 5047.4,
+   "ppp_year": 2024,
+   "school": 90.4,
+   "trade": 40.2,
+   "pop": 29694614.0
+  },
+  "NLD": {
+   "ppp": 70490.8,
+   "ppp_year": 2024,
+   "school": 137.8,
+   "trade": 156.5,
+   "pop": 18092526.0
+  },
+  "NZL": {
+   "ppp": 48325.4,
+   "ppp_year": 2024,
+   "school": 114.2,
+   "trade": 50.7,
+   "pop": 5172837.0
+  },
+  "NIC": {
+   "ppp": 7661.1,
+   "ppp_year": 2024,
+   "school": 70.2,
+   "trade": 99.1,
+   "pop": 6823619.0
+  },
+  "NER": {
+   "ppp": 1795.7,
+   "ppp_year": 2024,
+   "school": 19.9,
+   "trade": 24.4,
+   "pop": 26159863.0
+  },
+  "NGA": {
+   "ppp": 7994.0,
+   "ppp_year": 2024,
+   "school": 46.9,
+   "trade": 74.3,
+   "pop": 227882949.0,
+   "estimated": [
+    "trade"
+   ]
+  },
+  "MKD": {
+   "ppp": 25497.0,
+   "ppp_year": 2024,
+   "school": 90.1,
+   "trade": 136.1,
+   "pop": 1831800.0
+  },
+  "NOR": {
+   "ppp": 94803.8,
+   "ppp_year": 2024,
+   "school": 116.3,
+   "trade": 79.6,
+   "pop": 5519167.0
+  },
+  "OMN": {
+   "ppp": 36709.7,
+   "ppp_year": 2024,
+   "school": 95.1,
+   "trade": 114.7,
+   "pop": 5049267.0
+  },
+  "PAK": {
+   "ppp": 5503.0,
+   "ppp_year": 2024,
+   "school": 48.3,
+   "trade": 27.5,
+   "pop": 247504505.0
+  },
+  "PLW": {
+   "ppp": 18498.2,
+   "ppp_year": 2024,
+   "school": 95.7,
+   "trade": 107.0,
+   "pop": 17751.0
+  },
+  "PAN": {
+   "ppp": 36398.2,
+   "ppp_year": 2024,
+   "school": 80.9,
+   "trade": 83.9,
+   "pop": 4458758.0
+  },
+  "PNG": {
+   "ppp": 4292.7,
+   "ppp_year": 2024,
+   "school": 52.8,
+   "trade": 131.1,
+   "pop": 10389638.0
+  },
+  "PRY": {
+   "ppp": 16367.5,
+   "ppp_year": 2024,
+   "school": 80.8,
+   "trade": 77.1,
+   "pop": 6844150.0
+  },
+  "PER": {
+   "ppp": 15708.8,
+   "ppp_year": 2024,
+   "school": 117.8,
+   "trade": 51.7,
+   "pop": 33845616.0
+  },
+  "PHL": {
+   "ppp": 10378.2,
+   "ppp_year": 2024,
+   "school": 85.3,
+   "trade": 65.9,
+   "pop": 114891199.0
+  },
+  "POL": {
+   "ppp": 45249.6,
+   "ppp_year": 2024,
+   "school": 107.9,
+   "trade": 100.0,
+   "pop": 38762847.0
+  },
+  "PRT": {
+   "ppp": 40169.9,
+   "ppp_year": 2024,
+   "school": 119.6,
+   "trade": 89.3,
+   "pop": 10430735.0
+  },
+  "PRI": {
+   "ppp": 44216.4,
+   "ppp_year": 2024,
+   "school": 110.4,
+   "trade": 94.6,
+   "pop": 3242022.0
+  },
+  "QAT": {
+   "ppp": 102277.4,
+   "ppp_year": 2024,
+   "school": 99.6,
+   "trade": 99.3,
+   "pop": 2979086.0
+  },
+  "ROU": {
+   "ppp": 40735.8,
+   "ppp_year": 2024,
+   "school": 80.8,
+   "trade": 76.8,
+   "pop": 19118482.0
+  },
+  "RUS": {
+   "ppp": 41891.2,
+   "ppp_year": 2024,
+   "school": 92.5,
+   "trade": 39.4,
+   "pop": 145440502.0
+  },
+  "RWA": {
+   "ppp": 3325.0,
+   "ppp_year": 2024,
+   "school": 49.7,
+   "trade": 71.7,
+   "pop": 13954473.0
+  },
+  "WSM": {
+   "ppp": 7687.2,
+   "ppp_year": 2024,
+   "school": 87.4,
+   "trade": 79.5,
+   "pop": 216673.0
+  },
+  "SMR": {
+   "ppp": 70951.8,
+   "ppp_year": 2023,
+   "school": 60.4,
+   "trade": 341.0,
+   "pop": 33761.0
+  },
+  "STP": {
+   "ppp": 5511.9,
+   "ppp_year": 2024,
+   "school": 87.8,
+   "trade": 44.3,
+   "pop": 230882.0
+  },
+  "SAU": {
+   "ppp": 63194.4,
+   "ppp_year": 2024,
+   "school": 110.7,
+   "trade": 56.4,
+   "pop": 33264289.0
+  },
+  "SEN": {
+   "ppp": 5078.9,
+   "ppp_year": 2024,
+   "school": 44.1,
+   "trade": 60.8,
+   "pop": 18077573.0
+  },
+  "SRB": {
+   "ppp": 26922.0,
+   "ppp_year": 2024,
+   "school": 89.8,
+   "trade": 111.6,
+   "pop": 6773204.0
+  },
+  "SYC": {
+   "ppp": 29288.0,
+   "ppp_year": 2024,
+   "school": 74.1,
+   "trade": 175.9,
+   "pop": 127961.0
+  },
+  "SLE": {
+   "ppp": 3098.8,
+   "ppp_year": 2024,
+   "school": 100.2,
+   "trade": 40.5,
+   "pop": 8460523.0
+  },
+  "SGP": {
+   "ppp": 134548.8,
+   "ppp_year": 2024,
+   "school": 102.8,
+   "trade": 313.3,
+   "pop": 5789092.0
+  },
+  "SXM": {
+   "ppp": 47303.2,
+   "ppp_year": 2024,
+   "school": 104.2,
+   "trade": 112.4,
+   "pop": 42775.0,
+   "estimated": [
+    "school",
+    "trade"
+   ]
+  },
+  "SVK": {
+   "ppp": 40302.5,
+   "ppp_year": 2024,
+   "school": 93.2,
+   "trade": 171.2,
+   "pop": 5518057.0
+  },
+  "SVN": {
+   "ppp": 48903.8,
+   "ppp_year": 2024,
+   "school": 107.6,
+   "trade": 155.3,
+   "pop": 2118394.0
+  },
+  "SLB": {
+   "ppp": 2353.5,
+   "ppp_year": 2024,
+   "school": 49.0,
+   "trade": 111.4,
+   "pop": 800014.0
+  },
+  "SOM": {
+   "ppp": 1422.4,
+   "ppp_year": 2024,
+   "school": 3.3,
+   "trade": 94.4,
+   "pop": 18358622.0
+  },
+  "ZAF": {
+   "ppp": 14163.2,
+   "ppp_year": 2024,
+   "school": 103.5,
+   "trade": 58.6,
+   "pop": 63212386.0
+  },
+  "ESP": {
+   "ppp": 48489.0,
+   "ppp_year": 2024,
+   "school": 118.5,
+   "trade": 70.1,
+   "pop": 47911583.0
+  },
+  "LKA": {
+   "ppp": 13793.1,
+   "ppp_year": 2024,
+   "school": 88.2,
+   "trade": 42.1,
+   "pop": 22971615.0
+  },
+  "KNA": {
+   "ppp": 30656.4,
+   "ppp_year": 2024,
+   "school": 137.5,
+   "trade": 103.1,
+   "pop": 46783.0,
+   "estimated": [
+    "trade"
+   ]
+  },
+  "LCA": {
+   "ppp": 24700.1,
+   "ppp_year": 2024,
+   "school": 87.9,
+   "trade": 98.5,
+   "pop": 179291.0,
+   "estimated": [
+    "trade"
+   ]
+  },
+  "VCT": {
+   "ppp": 18978.9,
+   "ppp_year": 2024,
+   "school": 124.9,
+   "trade": 92.9,
+   "pop": 101331.0,
+   "estimated": [
+    "trade"
+   ]
+  },
+  "SDN": {
+   "ppp": 1861.4,
+   "ppp_year": 2024,
+   "school": 43.5,
+   "trade": 2.0,
+   "pop": 50042800.0
+  },
+  "SUR": {
+   "ppp": 19051.6,
+   "ppp_year": 2024,
+   "school": 76.1,
+   "trade": 91.0,
+   "pop": 628892.0
+  },
+  "SWE": {
+   "ppp": 63160.6,
+   "ppp_year": 2024,
+   "school": 132.0,
+   "trade": 104.8,
+   "pop": 10551493.0
+  },
+  "CHE": {
+   "ppp": 85438.0,
+   "ppp_year": 2024,
+   "school": 101.4,
+   "trade": 130.4,
+   "pop": 8870564.0
+  },
+  "SYR": {
+   "ppp": 4579.4,
+   "ppp_year": 2022,
+   "school": 38.7,
+   "trade": 35.4,
+   "pop": 23594623.0
+  },
+  "TJK": {
+   "ppp": 4755.9,
+   "ppp_year": 2024,
+   "school": 86.9,
+   "trade": 59.1,
+   "pop": 10389807.0
+  },
+  "TZA": {
+   "ppp": 3713.3,
+   "ppp_year": 2024,
+   "school": 28.2,
+   "trade": 39.1,
+   "pop": 66617607.0
+  },
+  "THA": {
+   "ppp": 21882.2,
+   "ppp_year": 2024,
+   "school": 93.6,
+   "trade": 135.7,
+   "pop": 71702436.0
+  },
+  "TLS": {
+   "ppp": 3985.3,
+   "ppp_year": 2024,
+   "school": 84.7,
+   "trade": 94.9,
+   "pop": 1384292.0
+  },
+  "TGO": {
+   "ppp": 3351.2,
+   "ppp_year": 2024,
+   "school": 63.4,
+   "trade": 60.3,
+   "pop": 8223853.0
+  },
+  "TON": {
+   "ppp": 7198.7,
+   "ppp_year": 2024,
+   "school": 91.9,
+   "trade": 76.9,
+   "pop": 104613.0
+  },
+  "TTO": {
+   "ppp": 32048.0,
+   "ppp_year": 2024,
+   "school": 92.9,
+   "trade": 104.1,
+   "pop": 1502938.0,
+   "estimated": [
+    "trade"
+   ]
+  },
+  "TUN": {
+   "ppp": 12774.9,
+   "ppp_year": 2024,
+   "school": 90.3,
+   "trade": 106.3,
+   "pop": 12200434.0
+  },
+  "TUR": {
+   "ppp": 36206.3,
+   "ppp_year": 2024,
+   "school": 108.0,
+   "trade": 54.8,
+   "pop": 87270502.0
+  },
+  "TKM": {
+   "ppp": 18470.7,
+   "ppp_year": 2024,
+   "school": 94.6,
+   "trade": 28.7,
+   "pop": 7364437.0
+  },
+  "TCA": {
+   "ppp": 33390.5,
+   "ppp_year": 2024,
+   "school": 119.7,
+   "trade": 105.0,
+   "pop": 46221.0,
+   "estimated": [
+    "trade"
+   ]
+  },
+  "TUV": {
+   "ppp": 5801.8,
+   "ppp_year": 2024,
+   "school": 90.7,
+   "trade": 67.4,
+   "pop": 9837.0,
+   "estimated": [
+    "trade"
+   ]
+  },
+  "UGA": {
+   "ppp": 2879.7,
+   "ppp_year": 2024,
+   "school": 25.1,
+   "trade": 42.7,
+   "pop": 48656606.0
+  },
+  "UKR": {
+   "ppp": 16371.4,
+   "ppp_year": 2024,
+   "school": 86.2,
+   "trade": 79.7,
+   "pop": 37732833.0
+  },
+  "ARE": {
+   "ppp": 71423.9,
+   "ppp_year": 2024,
+   "school": 102.1,
+   "trade": 200.5,
+   "pop": 10642089.0
+  },
+  "GBR": {
+   "ppp": 53626.4,
+   "ppp_year": 2024,
+   "school": 110.7,
+   "trade": 61.5,
+   "pop": 68682965.0
+  },
+  "USA": {
+   "ppp": 75698.2,
+   "ppp_year": 2024,
+   "school": 97.2,
+   "trade": 25.0,
+   "pop": 343477330.0
+  },
+  "URY": {
+   "ppp": 32149.5,
+   "ppp_year": 2024,
+   "school": 121.8,
+   "trade": 51.5,
+   "pop": 3388083.0
+  },
+  "UZB": {
+   "ppp": 12605.4,
+   "ppp_year": 2024,
+   "school": 96.8,
+   "trade": 50.6,
+   "pop": 35652311.0
+  },
+  "VUT": {
+   "ppp": 3837.0,
+   "ppp_year": 2024,
+   "school": 127.4,
+   "trade": 73.4,
+   "pop": 320422.0
+  },
+  "VNM": {
+   "ppp": 14396.4,
+   "ppp_year": 2024,
+   "school": 93.4,
+   "trade": 174.2,
+   "pop": 100352189.0
+  },
+  "VIR": {
+   "ppp": 46479.3,
+   "ppp_year": 2022,
+   "school": 121.7,
+   "trade": 205.6,
+   "pop": 85712.0
+  },
+  "PSE": {
+   "ppp": 4190.9,
+   "ppp_year": 2024,
+   "school": 48.7,
+   "trade": 74.6,
+   "pop": 5409201.0
+  },
+  "ZMB": {
+   "ppp": 3708.1,
+   "ppp_year": 2024,
+   "school": 56.8,
+   "trade": 62.5,
+   "pop": 20723967.0
+  },
+  "ZWE": {
+   "ppp": 5215.3,
+   "ppp_year": 2024,
+   "school": 52.4,
+   "trade": 41.5,
+   "pop": 16340829.0
+  }
+ },
+ "school_line": [
+  18.386847591636403,
+  -93.69261547001072
+ ]
+}

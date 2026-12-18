@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-14",
+ "updated": "2026-12-18",
  "baseline": {
   "happiness": 0.78,
   "happiness_note": "the simulation's match with real happiness surveys in its own 2015-2023 run",
@@ -739,6 +739,14 @@
    "source": "Climate: ERA5 reanalysis (ECMWF), daily mean sea-level pressure 2022-2023, via Open-Meteo (CC BY 4.0). Starting weather: Open-Meteo's forecast sea-level pressure and NOAA (GOES), EUMETSAT (Meteosat), JMA (Himawari) and NASA GIBS satellite pictures. Tropical storm basins and seasons: NOAA. Warming by year: IPCC AR6 WGI Summary for Policymakers (SSP2-4.5). Climate-change effects: IPCC AR6 and the WMO Task Team assessment (Knutson et al., 2020), read simply as amounts per degree.",
    "status": "kept",
    "why": "Kept December 14, 2026. Storms were fitted so that the simulated day-to-day swings in pressure match the real ones at every latitude, in January and July: within about 1 hPa on average, where real swings run from about 1 hPa at the equator to 13 hPa in the Southern Ocean (before the fit, the weather poleward of 55 degrees north swung a third as much as the real). Cloud was checked two simulated weeks on against the real satellite picture it started from: cover 35.5% vs 35.6%, within 6 points at every latitude, and in the 2065 climate 30.3% vs 28.4%. Earlier versions lost half their cloud within a day, stretched it into streaks or wound it into tight little spirals; fixed by carrying only part of each storm's swirl, keeping each latitude's real amount of cloud, and moving the borrowed real cloud texture on the same winds. The per-degree climate-change amounts are this model's own simple reading of the assessments, not figures they give per degree."
+  },
+  {
+   "id": "development",
+   "name": "Development and investment",
+   "status": "kept",
+   "what": "Countries no longer grow at a fixed pace of their own. Each month every country's usual pace moves toward what the real rules of development say for it: poorer countries catch up, more children in secondary school lifts growth, and investment from abroad adds about 0.12 points of growth a year for every 1% of the economy it brings. That investment is drawn mostly by openness to trade, then by recent growth. The rules decide who grows faster or slower, not how fast the world grows: the world's average pace stays where it was. Helpers are the catalysts: a country in a helper's spotlight draws extra investment from abroad (2% of its economy while the spotlight lasts), and with it a little more growth. That part is a game rule, not a measured one. Worlds already running pick it up without a new start.",
+   "source": "World Bank World Development Indicators, 1995-2024: income per person (PPP, constant 2021 dollars), foreign direct investment (% of GDP), trade (% of GDP), secondary school enrolment, population; political stability from the Worldwide Governance Indicators (tested, left out). Population: United Nations via Our World in Data.",
+   "why": "Kept December 18, 2026. The rules were fitted on 2000-2012 and tested on what really happened next, 2012-2024, in 153 countries, with the same world-wide booms and slumps given to both versions. Error in income per person by 2024: 0.222 with the rules, the way the engine runs them, against 0.361 with each country's fixed pace (39% smaller; 2016: 0.093 vs 0.128, 2020: 0.179 vs 0.262). Political stability was tried too, and it made the test worse (0.226): in those years unstable countries such as Nigeria and Pakistan grew fast while stable rich ones grew slowly, so it's left out. In a 20-year run of the live world the average pace held (0.68 with and without), while the gap between rich and poor countries stopped widening (it had grown by 13%)."
   }
  ],
  "migration_baseline": {

@@ -130,6 +130,14 @@ HOLD_SECS = 45              # at the start of a month, a detail piece waits this
 # Dec 7, 2026: 0.75 after the strength check (strength_check.py): on real 2015-2023 conditions every strength matched the
 # surveys about equally; 0.75 moved happiness year to year at the real pace (0.130 a year against a real 0.131).
 TRAJECTORY = 0.75
+# development and investment (world/development.json; development_test.py, Dec 18, 2026): each month every country's
+# usual pace moves toward what the real rules say for it: poorer countries catch up, school lifts growth, and investment
+# from abroad adds 0.12 points of growth per 1% of GDP (investment itself is drawn by trade, recent growth and size).
+# The rules are centred, so the world's average pace stays as it was; only who grows faster or slower changes.
+# Tested on 2012-2024 (153 countries): error in income per person 0.222 against 0.361 for fixed paces.
+# pull: share of the way a year (0.35 tested best). help: a game rule, not from data: a helper's spotlight draws this
+# much extra investment (% of GDP) while it lasts.
+DEVELOPMENT = dict(on=True, pull=0.35, help=2.0)
 # FLOW: the same for people moving between countries and for births: who leaves and why, people emigrating, refugees
 # fleeing a war, births falling as incomes rise (split from TRAJECTORY Dec 6, 2026, so the two can be tuned apart:
 # tune_strengths.py). 0.5 = half strength.
@@ -1079,6 +1087,52 @@ class World:
         if not CONFLICT_REACH or not n.get("conflict"):
             return 1.0
         return min(1.0, CONFLICT_REACH[n.get("conflict_level", 1)] / max(1.0, n["pop"]))
+
+    def develop(self, live):
+        """Development targets for this month (see DEVELOPMENT): {code: (target usual pace, investment % of GDP)}."""
+        if not DEVELOPMENT["on"]:
+            return {}
+        D = getattr(self, "_devdata", None)
+        if D is None:
+            try:
+                D = json.load(open(wfile("development.json"), encoding="utf-8"))
+            except (OSError, ValueError):
+                D = {}
+            self._devdata = D
+        if not D:
+            return {}
+        G, I, C = D["growth"], D["investment"], D["countries"]
+        raw = self.raw_nations()
+        rule, out = {}, {}
+        for n in live:
+            L, ec, r = n.get("life"), n.get("econ"), raw.get(n["code"])
+            if not L or not ec or not r or not r.get("gdp") or not L.get("gdp"):
+                continue
+            c = C.get(n["code"]) or {}
+            ly = math.log(L["gdp"] * (c.get("ppp", r["gdp"]) / r["gdp"]))       # income per person now, real PPP scale
+            school = c.get("school") or max(5.0, D["school_line"][0] * ly + D["school_line"][1])
+            lt = math.log(max(5.0, n.get("open") or c.get("trade") or 50))
+            past = ec.get("usual", 2.0)
+            fdi = I["const"] + I["log_income"] * ly + I["recent_growth"] * past + I["log_trade"] * lt + I["log_pop"] * math.log(max(1e4, n["pop"]))
+            fdi = max(-2.0, min(15.0, fdi))
+            rule[n["code"]] = G["log_income"] * ly + G["school"] * min(130, school) / 100 + G["log_trade"] * lt + G["fdi"] * fdi
+            help_ = DEVELOPMENT["help"] if n.get("spotlight") else 0.0       # helpers as catalysts (game rule)
+            out[n["code"]] = [None, fdi + help_, G["fdi"] * help_]
+        if not rule:
+            return {}
+        # centred so the average target equals today's average usual pace, also where targets meet the limits
+        # (-1% and 8% a year): the shift is found in a few steps
+        um = sum(n["econ"]["usual"] for n in live if n["code"] in rule) / len(rule)
+        off = um - sum(rule.values()) / len(rule)
+        clip = lambda x: max(-1.0, min(8.0, x))
+        for _ in range(30):
+            gap = um - sum(clip(rule[k] + off) for k in rule) / len(rule)
+            if abs(gap) < 1e-4:
+                break
+            off += gap
+        for k, v in out.items():
+            v[0] = clip(rule[k] + off) if not v[2] else clip(rule[k] + off + v[2])
+        return out
 
     def regime_fix(self, live, rnd):
         """Once per world: the real kind of government (world/regimes.json, from Regimes of the World) for countries
@@ -2707,7 +2761,11 @@ class World:
             pg = n.get("program")
             if pg and pg.get("months", 0) > 0:
                 pg["months"] -= 1
+            was_lit = n.get("spotlight")
             n["spotlight"] = n["code"] in lit
+            if n["spotlight"] and not was_lit and DEVELOPMENT["on"] and DEVELOPMENT["help"] > 0 and rnd.random() < 0.3:
+                say(n, "ECONOMY", rnd.choice([f"With the world's attention on {the(n['name'])}, foreign investors take a closer look; new factories are announced.",
+                                              f"Investors follow the spotlight to {the(n['name'])}: new firms and jobs are on the way."]))
             n["attention"] = 1.0 if n["spotlight"] else 0.0
             if n["spotlight"] and n.get("last") and not (pg and pg.get("months", 0) > 0):
                 self.spotlight_program(n, e, say)
@@ -3050,6 +3108,8 @@ class World:
             say(None, "ECONOMY", "Bumper harvests around the world bring food prices down; families' grocery bills ease.")
         spike += enso_food
         hit_infl, news = {}, []
+        dev_t = self.develop(live)
+        dev_m = 1 - (1 - DEVELOPMENT["pull"]) ** (1 / 12)
         for ev in events:
             if ev[2] and ev[4] in ("CONFLICT", "WAR", "COUP"):
                 hit_infl[ev[2]] = hit_infl.get(ev[2], 0) + rnd.uniform(2, 6)
@@ -3060,6 +3120,10 @@ class World:
         for n in live:
             ec = n.setdefault("econ", dict(infl=4.0, growth=3.0, anchor=4.0, usual=3.0, rate=4.5, stag=False, real=False))
             poor = 1 - n.get("rich", 0.5)
+            dt = dev_t.get(n["code"])
+            if dt:                                                       # development and investment (see DEVELOPMENT)
+                ec["usual"] = round(max(-1.0, min(8.0, ec["usual"] + dev_m * (dt[0] - ec["usual"]))), 3)
+                ec["fdi"] = round(dt[1], 2)
             # prices drift back toward their usual level; shocks hit importers and poorer countries harder
             shock = spike * (0.6 + 0.8 * poor) * (0.7 + 0.6 * min(1.5, n.get("open", 50) / 100)) + hit_infl.get(n["code"], 0.0)
             en = n.get("enso")
