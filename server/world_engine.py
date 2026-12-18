@@ -138,6 +138,32 @@ TRAJECTORY = 0.75
 # pull: share of the way a year (0.35 tested best). help: a game rule, not from data: a helper's spotlight draws this
 # much extra investment (% of GDP) while it lasts.
 DEVELOPMENT = dict(on=True, pull=0.35, help=2.0)
+# the future made visible (Dec 18, 2026), so a world in 2150 doesn't look like 2026:
+#  - city lights: each country's night lights scale with its whole economy (income per person times people) since the
+#    start, to the power 1.5: nights brighten about 1.5% for each 1% of GDP (Beyer, Hu and Yao, IMF/World Bank, VIIRS).
+#  - sea level: the IPCC's middle path (AR6, SSP2-4.5 medians, metres above 1995-2014): 0.09 in 2030, 0.20 in 2050,
+#    0.56 in 2100, 0.92 in 2150, then on at the 2100-2150 pace.
+#  - technology eras and building projects: game rules, not data. An era is invented when the richest tenth of
+#    countries reach its income (dollars a person, PPP) and reaches each country when its own income does; projects
+#    are built where economies are rich and growing, sea walls where the sea has risen, spaceports and fusion plants
+#    once their era has come.
+FUTURE = dict(on=True, glow_elast=1.5, projects_per_year=0.12, keep=150)
+SEA_LEVEL = [(2005, 0.0), (2030, 0.09), (2050, 0.20), (2100, 0.56), (2150, 0.92)]
+ERAS = [   # (income, short name, invented, reaches a country)
+    (90e3, "self-driving vehicles", "Self-driving vehicles now carry most traffic in the world's richest countries.", "Self-driving vehicles take over the roads of {c}."),
+    (130e3, "fusion power", "The first fusion power plants join the grid.", "{C} switches on its first fusion power plant."),
+    (190e3, "robot workers", "Robots now do most factory and farm work in the richest countries.", "Robots take over most factory and farm work in {c}."),
+    (280e3, "gene cures", "Gene therapies can now cure most inherited diseases.", "Gene therapies that cure inherited diseases reach hospitals in {c}."),
+    (420e3, "lab-grown food", "Lab-grown food becomes cheaper than farming; fields begin returning to forest.", "Lab-grown food replaces most farming in {c}."),
+    (650e3, "Moon bases", "Permanent bases open on the Moon.", "{C} opens its own base on the Moon."),
+    (1.0e6, "Mars cities", "The first cities on Mars are founded.", "Settlers from {c} found a city on Mars."),
+    (1.6e6, "orbital industry", "Factories in orbit now make much of the world's high-tech goods.", "{C} builds factories in orbit."),
+    (2.5e6, "asteroid mining", "Asteroid mines now supply most of the world's metals.", "{C} starts mining asteroids."),
+]
+LANDLOCKED = set("AFG AND ARM AUT AZE BLR BTN BOL BWA BFA BDI CAF TCD CZE SWZ ETH HUN KAZ XKX KGZ LAO LSO LIE LUX MWI MLI MDA MNG NPL NER MKD PRY RWA SMR SRB SSD CHE TJK UGA UZB VAT ZMB ZWE SVK".split())
+PROJECTS = dict(   # kind: (weight, years to build lo-hi)
+    rail=(3.0, (4, 8)), newcity=(1.5, (8, 15)), solar=(2.5, (2, 3)), seawall=(2.0, (3, 6)),
+    fusion=(2.0, (5, 8)), spaceport=(1.0, (4, 7)), elevator=(0.5, (12, 20)))
 # FLOW: the same for people moving between countries and for births: who leaves and why, people emigrating, refugees
 # fleeing a war, births falling as incomes rise (split from TRAJECTORY Dec 6, 2026, so the two can be tuned apart:
 # tune_strengths.py). 0.5 = half strength.
@@ -1133,6 +1159,120 @@ class World:
         for k, v in out.items():
             v[0] = clip(rule[k] + off) if not v[2] else clip(rule[k] + off + v[2])
         return out
+
+    def sea_level(self, year):
+        """Global sea level, metres above 1995-2014 (see SEA_LEVEL)."""
+        P = SEA_LEVEL
+        if year >= P[-1][0]:
+            return P[-1][1] + (P[-1][1] - P[-2][1]) / (P[-1][0] - P[-2][0]) * (year - P[-1][0])
+        for (y0, v0), (y1, v1) in zip(P, P[1:]):
+            if year <= y1:
+                return v0 + (v1 - v0) * max(0.0, year - y0) / (y1 - y0)
+        return 0.0
+
+    def glow(self, n):
+        """Night lights against the start (see FUTURE): the whole economy's growth, to the power 1.5."""
+        r = self.raw_nations().get(n["code"]) or {}
+        L = n.get("life") or {}
+        if not r.get("gdp") or not r.get("pop") or not L.get("gdp"):
+            return 1.0
+        x = (L["gdp"] * n["pop"]) / (r["gdp"] * r["pop"])
+        return max(0.02, min(60.0, x ** FUTURE["glow_elast"]))
+
+    def future_month(self, e, live, say, rnd):
+        """Technology eras and building projects (see FUTURE, ERAS, PROJECTS: game rules), and the sea level."""
+        year = self.sim_year()
+        if not FUTURE["on"] or not year:
+            return
+        W = self.w
+        sea = self.sea_level(year + (e % 12) / 12)
+        W["sea"] = round(sea, 3)
+        inc = {n["code"]: (n.get("life") or {}).get("gdp") or 0.0 for n in live}
+        # eras: invented when the richest tenth of countries get there; one new one a month at most
+        F = W.setdefault("future", dict(eras=0))
+        rich = sorted(inc.values())
+        frontier = rich[int(0.9 * (len(rich) - 1))] if rich else 0.0
+        if F["eras"] < len(ERAS) and frontier >= ERAS[F["eras"]][0]:
+            say(None, "TECH", ERAS[F["eras"]][2])
+            F["eras"] += 1
+        told = 0
+        for n in live:
+            k = sum(1 for T in ERAS[:F["eras"]] if inc[n["code"]] >= T[0])
+            old = n.get("era")
+            n["era"] = k
+            if old is not None and k > old and n["pop"] >= 15e6 and told < 3:
+                say(n, "TECH", ERAS[k - 1][3].format(c=the(n["name"]), C=cap(the(n["name"]))))
+                told += 1
+        # building projects
+        if not hasattr(self, "_places"):
+            try:
+                self._places = json.load(open(wfile("future_places.json"), encoding="utf-8"))["cities"]
+            except (OSError, ValueError, KeyError):
+                self._places = {}
+        P = W.setdefault("projects", [])
+        for p in P:                                     # openings
+            if p["state"] == 0 and e >= p["open"]:
+                p["state"] = 1
+                n = W["nations"].get(p["code"])
+                if n and (n["pop"] >= 40e6 or p["kind"] in ("spaceport", "elevator")):
+                    say(n, "BUILD", f"{p['name']} opens.")
+        busy = {(p["code"], p["kind"]) for p in P if p["state"] == 0}
+        elevators = sum(1 for p in P if p["kind"] == "elevator")
+        for n in live:
+            cs = self._places.get(n.get("num") or "") or []
+            if not cs:
+                continue
+            y, ec = inc[n["code"]], n.get("econ") or {}
+            rate = (FUTURE["projects_per_year"] * min(1.5, y / 30000) ** 0.5 * max(0.3, min(2.5, math.sqrt(n["pop"] / 30e6)))
+                    * (0.6 + max(0.0, min(1.4, ec.get("growth", 0.0) / 3))))
+            if n["conflict"] or rnd.random() >= monthly(rate):
+                continue
+            era = n.get("era", 0)
+            coast = [c for c in cs if c[4]]
+            opts = {}
+            if y >= 12000 and len(cs) >= 2: opts["rail"] = PROJECTS["rail"][0]
+            if y >= 8000 and n["pop"] >= 10e6: opts["newcity"] = PROJECTS["newcity"][0]
+            if y >= 6000: opts["solar"] = PROJECTS["solar"][0]
+            if coast and n["code"] not in LANDLOCKED and sea >= 0.2 and y >= 15000: opts["seawall"] = PROJECTS["seawall"][0] * sea
+            if era >= 2: opts["fusion"] = PROJECTS["fusion"][0]
+            if era >= 6 and y >= 50000: opts["spaceport"] = PROJECTS["spaceport"][0]
+            eq = [c for c in cs if abs(c[1]) <= 8]
+            if era >= 8 and eq and elevators < 3: opts["elevator"] = PROJECTS["elevator"][0]
+            opts = {k: w for k, w in opts.items() if (n["code"], k) not in busy}
+            if not opts:
+                continue
+            kind = rnd.choices(list(opts), weights=list(opts.values()))[0]
+            c0 = cs[0] if kind != "seawall" else rnd.choice(coast[:3])
+            if kind == "elevator": c0 = eq[0]
+            a, b = [c0[1], c0[2]], None
+            def near(c, km):
+                t = rnd.uniform(0, 2 * math.pi); d = rnd.uniform(0.5, 1.0) * km
+                return [round(c[1] + d / 111 * math.cos(t), 3), round(c[2] + d / (111 * max(0.2, math.cos(math.radians(c[1])))) * math.sin(t), 3)]
+            if kind == "rail":
+                c1 = rnd.choice(cs[1:4]); b = [c1[1], c1[2]]
+                name = f"The high-speed line from {c0[0]} to {c1[0]}"
+            elif kind == "newcity":
+                a = near(c0, 40); name = f"A new city near {c0[0]}"
+            elif kind == "solar":
+                c0 = rnd.choice(cs[:4]); a = near(c0, 35); name = f"A giant solar farm near {c0[0]}"
+            elif kind == "seawall":
+                name = f"The {c0[0]} sea wall"
+            elif kind == "fusion":
+                c0 = rnd.choice(cs[:4]); a = near(c0, 25); name = f"The {c0[0]} fusion power plant"
+            elif kind == "spaceport":
+                c0 = min(cs[:5], key=lambda c: abs(c[1])); a = near(c0, 30); name = f"The {c0[0]} spaceport"
+            else:
+                name = f"The {c0[0]} space elevator"; elevators += 1
+            lo, hi = PROJECTS[kind][1]
+            P.append(dict(kind=kind, code=n["code"], num=n.get("num"), name=name, a=a, b=b, start=e,
+                          open=e + 12 * rnd.randint(lo, hi), state=0))
+            busy.add((n["code"], kind))
+            if n["pop"] >= 60e6 or kind in ("spaceport", "elevator"):
+                say(n, "BUILD", f"Work begins on {name[0].lower() + name[1:]} in {the(n['name'])}.")
+        if len(P) > FUTURE["keep"]:                     # the oldest finished ones make room
+            done = [p for p in P if p["state"] == 1]
+            drop = {id(p) for p in done[:len(P) - FUTURE["keep"]]}
+            W["projects"] = [p for p in P if id(p) not in drop]
 
     def regime_fix(self, live, rnd):
         """Once per world: the real kind of government (world/regimes.json, from Regimes of the World) for countries
@@ -3094,6 +3234,7 @@ class World:
 
         # ---- prices and growth
         self.regime_fix(live, rnd)
+        self.future_month(e, live, say, rnd)
         enso_food = self.enso_step(e, say)
         spike = 0.0
         if rnd.random() < monthly(ECON["energy_spike"]):
@@ -3575,6 +3716,7 @@ class World:
                                          debt=round((n.get("fiscal") or {}).get("debt", 0)), deficit=round(-(n.get("fiscal") or {}).get("bal", 0), 1),
                                          debt_real=(n.get("fiscal") or {}).get("real", False), austerity=n.get("austerity", 0) > 0,
                                          netmig=n.get("mig_last"),
+                                         glow=round(self.glow(n), 3), era=n.get("era", 0), tech=ERAS[n["era"] - 1][1] if n.get("era") else None,
                                          netmig_real=round(n["netmig_real"] / n["pop"] * 1000, 2) if n.get("netmig_real") is not None and n["pop"] > 1000 else None)
             self.maybe_close()
             done = sum(1 for j in self.jobs.values() if j["status"] == "done")
@@ -3591,4 +3733,6 @@ class World:
                         people=round(sum(n["pop"] for n in N.values())), simulated=sum(n["agents"] for n in N.values()),
                         happiness=self.unruled(last[1]) if last else None, fit=W.get("happy_fit"), mig_fit=W.get("mig_fit"), conflicts=last[3] if last else 0, levels=levels,
                         simulated_detail=sum(n.get("detail_agents", n["agents"]) if n.get("detail") else n["agents"] for n in N.values()),
+                        sea=W.get("sea"), eras=[x[1] for x in ERAS[:(W.get("future") or {}).get("eras", 0)]],
+                        projects=[[p["kind"], p["name"], p["a"], p["b"], p["state"], p["num"]] for p in W.get("projects", [])],
                         nations=nations, events=ev, county_fit=W.get("county_fit"), region_fit=W.get("region_fit"), series=[[x[0], self.unruled(x[1]), x[3], x[4]] for x in W["world_series"][-240:]], source=W.get("data", {}).get("source"))

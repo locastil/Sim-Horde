@@ -12,6 +12,7 @@ import { addMoon } from "/moon.js";
 import { addWeather } from "/weather.js";
 import { addTerrain, U as TERRAIN } from "/terrain.js";
 import { addLights } from "/lights.js";
+import { addFuture } from "/future.js";
 import { inRing } from "/ringtest.js";
 import { addNight, addSunlight, updateSun } from "/sun.js";
 import { addNuclear } from "/nuclear.js";
@@ -215,6 +216,30 @@ function imageryFor(W) {
   return (imagery.get(4) && imagery.get(4).img) || fetchImagery(3, () => fetchImagery(4));
 }
 
+// the sea the simulated world has risen to (IPCC AR6, SSP2-4.5: the engine's "sea", metres above 1995-2014): low coastal
+// land goes under. geo/lowland.png holds, for each 0.088° cell, the share of its land at or below 1, 2 and 3 m (red,
+// green, blue), from the same AWS terrain tiles (Mapzen Terrarium, zoom 5) as the relief; land already below the sea
+// (polders behind dikes) is left dry.
+let lowP = null, floodCache = null;
+async function floodLayer(sea) {
+  if (!(sea > 0.02)) return null;
+  const key = Math.round(sea * 50);
+  if (floodCache && floodCache.key === key) return floodCache.cv;
+  const im = await (lowP || (lowP = img("/geo/lowland.png").catch(() => null)));
+  if (!im) return null;
+  const cv = document.createElement("canvas"); cv.width = im.width; cv.height = im.height;
+  const g = cv.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0);
+  const d = g.getImageData(0, 0, cv.width, cv.height), o = d.data, s = Math.min(3, sea);
+  for (let p = 0; p < o.length; p += 4) {
+    const r = o[p], gg = o[p + 1], b = o[p + 2];
+    const f = s <= 1 ? r * s : s <= 2 ? r + (gg - r) * (s - 1) : gg + (b - gg) * (s - 2);
+    o[p] = 22; o[p + 1] = 46; o[p + 2] = 70; o[p + 3] = Math.min(255, f * 1.15);    // shallow new sea
+  }
+  g.putImageData(d, 0, 0);
+  floodCache = { key, cv };
+  return cv;
+}
+
 async function paintBase(tier, W, H, world) {
   const T = TIERS[tier];
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
@@ -224,6 +249,7 @@ async function paintBase(tier, W, H, world) {
   ctx.fillStyle = sea; ctx.fillRect(0, 0, W, H);
   const photo = imageryFor(W);
   if (photo) ctx.drawImage(photo, 0, 0, W, H);              // the real planet; borders drawn over it, no painted land
+  { const fl = await floodLayer(world && world.sea); if (fl) { ctx.imageSmoothingEnabled = true; ctx.drawImage(fl, 0, 0, W, H); } }
   const spec = null;                                     // no shine map: nothing is reflective
   let sctx = null;
   if (spec) { spec.width = W / 2; spec.height = H / 2; sctx = spec.getContext("2d"); sctx.fillStyle = "#fff"; sctx.fillRect(0, 0, W / 2, H / 2); sctx.fillStyle = "#000"; }
@@ -292,7 +318,7 @@ export function mountGlobe(root, opts = {}) {
   let weather = null, weatherOn = true;
   const cheapSky = () => tier === "low" || handheld;        // phones and Low: one picture, shorter wind paths
   let traffic = null, people = null, local = null, moon = null, atmoMat = null, peopleKey = "";
-  let terrain = null, liftScan = 0, lights = null;
+  let terrain = null, liftScan = 0, lights = null, future = null;
   // the city lights only need redrawing when which countries are at war changes
   const warKey = () => Object.entries((tdata.globe && tdata.globe.nations) || {}).filter(([, n]) => n.conflict).map(([k]) => k).join();
   const refreshPeople = (force) => {
@@ -388,9 +414,12 @@ export function mountGlobe(root, opts = {}) {
     sat = addSat(world, tier);                                     // the real ground close up: aerial and satellite pictures (sat.js)
     addLines(T, myBuild); spotGroup = null; drawSpots();
     if (lights) lights.dispose();
+    if (future) future.dispose();
+    future = addFuture(world); if (tdata.globe) future.set(tdata.globe.projects);   // the simulated world's building projects (future.js)
     if (nuclear) nuclear.dispose();
     nuclear = addNuclear(world);                               // where nuclear weapons fell: destroyed cities, closed fallout rings (nuclear.js)
     lights = addLights(world, tier);                          // light pollution: the real night lights, faint (lights.js)
+    if (tdata.globe) lights.setGlow(tdata.globe.nations);     // each country's development since the start
     people = addPeople(world, tier, null); dotScale(); document.querySelectorAll(".city-names, .street-names").forEach((b) => (b.textContent = "")); local = addLocal(world, tier); refreshPeople(true);
     traffic = addTraffic(world, tier, tdata.globe && tdata.cities ? tdata : null);
     moon = MOON ? addMoon(scene, world, camera) : null; if (moon && tdata.globe) moon.setWorld(tdata.globe);
@@ -485,6 +514,7 @@ export function mountGlobe(root, opts = {}) {
     if (people) people.update(dt);
     if (performance.now() - sunAt > 20000) { sunAt = performance.now(); updateSun(); }   // the sunrise line creeps on
     if (lights) lights.update(alt());
+    if (future) future.update(now, alt());
     { const fig = document.getElementById("globe"), close = alt() < 0.3; if (fig && close !== fig.classList.contains("close-in")) fig.classList.toggle("close-in", close); }
     if (local) { world.updateMatrixWorld(); camera.updateMatrixWorld(); const keep = SLOW("streets", () => local.update(dt, lon, lat, alt(), camera.aspect, scaleTag, camera, streetNames)); if (people) { people.setFade(keep, alt()); SLOW("dots", () => people.view(lon, lat, alt())); } world.updateMatrixWorld(); camera.updateMatrixWorld(); local.labels(camera, cityNames, lon, lat, alt(), camera.aspect); }
     SLOW("draw", () => renderer.render(scene, camera));
@@ -548,8 +578,10 @@ export function mountGlobe(root, opts = {}) {
   /* --- the world's happiness */
   // quick: a scenario playing back month by month (the lights recolour at once; the land and borders stay as they are)
   async function setWorld(g, opts = {}) {
-    worldData = { nations: g.nations };
+    worldData = { nations: g.nations, sea: g.sea };
     tdata.globe = g; tdata.instant = !!opts.quick; if (traffic && tdata.cities) traffic.setData(tdata);
+    if (lights) lights.setGlow(g.nations);
+    if (future) future.set(g.projects);
     if (moon) moon.setWorld(g);
     refreshPeople(!!opts.quick);
     drawSpots();
@@ -708,6 +740,15 @@ export function mountGlobe(root, opts = {}) {
     peopleBox.innerHTML = `<button class="gp-x" type="button" aria-label="Close">×</button><p class="gp-h">People here <i>simulated</i></p><ol>${ps.map(one).join("")}</ol>` +
       `<p class="gp-note">${esc(ps[0].note)}</p>`;
   }
+  // development: night lights against the start, the newest technology era reached, projects being built or open (future.js)
+  function futureText(n, id) {
+    let t = "";
+    if (n.glow != null && Math.abs(n.glow - 1) > 0.1) t += `<br>Night lights ${n.glow >= 1 ? n.glow.toFixed(n.glow < 10 ? 1 : 0) + "× brighter" : (1 / n.glow).toFixed(n.glow > 0.1 ? 1 : 0) + "× dimmer"} than at the start`;
+    if (n.tech) t += `<br>Technology: ${esc(n.tech)} <span style="opacity:.6">(game rule)</span>`;
+    const ps = ((tdata.globe && tdata.globe.projects) || []).filter((p) => p[5] === id);
+    if (ps.length) t += "<br>" + ps.slice(0, 3).map((p) => esc(p[1]) + (p[4] ? "" : " (being built)")).join("<br>") + (ps.length > 3 ? `<br>and ${ps.length - 3} more projects` : "");
+    return t;
+  }
   function hover(e) {
     hitId = null;
     if (!earth) return;
@@ -727,7 +768,7 @@ export function mountGlobe(root, opts = {}) {
       }
       if (hit) {
         const flags = [hit.conflict ? conflictText(hit) : "", hit.protests ? "protests" : ""].filter(Boolean);
-        tip.innerHTML = `<b>${esc(hit.name)}</b> <i style="opacity:.6">simulated</i><br>${esc(hit.gov)}: ${esc(hit.ruling)} hold${/^the ruling|^the armed|^the opposition/.test(hit.ruling) ? "s" : ""} power<br>Happiness ${hit.happiness.toFixed(1)} / 10` + (hit.survey != null ? ` <span style="opacity:.6">(real surveys at the start: ${hit.survey.toFixed(1)}, on their own scale)</span>` : "") + (flags.length ? `<br>${flags.join(", ")}` : "") + (hit.netmig != null ? `<br>Migration ${hit.netmig > 0 ? "+" : ""}${hit.netmig.toFixed(1)} per 1,000 a year` + (hit.netmig_real != null ? ` <span style="opacity:.6">(real: ${hit.netmig_real > 0 ? "+" : ""}${hit.netmig_real.toFixed(1)})</span>` : "") : "") + (hit.detail && hit.detail !== "Low" ? `<br><span style="opacity:.6">Simulated at ${esc(hit.detail)} detail</span>` : "") + (hit.spotlight ? `<br>In the spotlight: volunteers' computing power is on this country this month` : "") + (hit.mediation ? `<br>Mediators in talks, aid arriving` : hit.aid ? `<br>International aid arriving` : "") + (hit.debt != null && hit.debt > 0 ? `<br>Public debt ${hit.debt}% of GDP` + (hit.deficit > 0 ? `, deficit ${hit.deficit.toFixed(1)}%` : hit.deficit < 0 ? `, surplus ${(-hit.deficit).toFixed(1)}%` : "") + (hit.austerity ? " (spending cuts after a debt crisis)" : "") : "") + (alt() < MEET_ALT ? `<br><span style="opacity:.6">Click to meet people who live here</span>` : `<br><span style="opacity:.6">Zoom in, or double-click, to see its people and traffic</span>`);
+        tip.innerHTML = `<b>${esc(hit.name)}</b> <i style="opacity:.6">simulated</i><br>${esc(hit.gov)}: ${esc(hit.ruling)} hold${/^the ruling|^the armed|^the opposition/.test(hit.ruling) ? "s" : ""} power<br>Happiness ${hit.happiness.toFixed(1)} / 10` + (hit.survey != null ? ` <span style="opacity:.6">(real surveys at the start: ${hit.survey.toFixed(1)}, on their own scale)</span>` : "") + futureText(hit, hitId) + (flags.length ? `<br>${flags.join(", ")}` : "") + (hit.netmig != null ? `<br>Migration ${hit.netmig > 0 ? "+" : ""}${hit.netmig.toFixed(1)} per 1,000 a year` + (hit.netmig_real != null ? ` <span style="opacity:.6">(real: ${hit.netmig_real > 0 ? "+" : ""}${hit.netmig_real.toFixed(1)})</span>` : "") : "") + (hit.detail && hit.detail !== "Low" ? `<br><span style="opacity:.6">Simulated at ${esc(hit.detail)} detail</span>` : "") + (hit.spotlight ? `<br>In the spotlight: volunteers' computing power is on this country this month` : "") + (hit.mediation ? `<br>Mediators in talks, aid arriving` : hit.aid ? `<br>International aid arriving` : "") + (hit.debt != null && hit.debt > 0 ? `<br>Public debt ${hit.debt}% of GDP` + (hit.deficit > 0 ? `, deficit ${hit.deficit.toFixed(1)}%` : hit.deficit < 0 ? `, surplus ${(-hit.deficit).toFixed(1)}%` : "") + (hit.austerity ? " (spending cuts after a debt crisis)" : "") : "") + (alt() < MEET_ALT ? `<br><span style="opacity:.6">Click to meet people who live here</span>` : `<br><span style="opacity:.6">Zoom in, or double-click, to see its people and traffic</span>`);
       } else if (Math.abs(la) < 80) { tip.hidden = true; return; }
       tip.style.left = e.clientX - r.left + "px"; tip.style.top = e.clientY - r.top + "px"; tip.hidden = false;
       return;

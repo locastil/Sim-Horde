@@ -27,7 +27,7 @@
     WAR: ["War", "pol"], NUCLEAR: ["Nuclear", "pol"], PEACE: ["Ceasefire", "pol"], REBUILD: ["Rebuilding", "pol"], BORDER: ["Border", "pol"], ELECTION: ["Election", "pol"],
     TRANSITION: ["Transition", "pol"], BACKSLIDING: ["Backsliding", "pol"], OPENING: ["Opening up", "pol"],
     AID: ["Aid", "pol"], MEDIATION: ["Peace talks", "pol"], CONCESSION: ["Protest win", "pol"], REFORM: ["Reform", "pol"],
-    RAPPROCHEMENT: ["Making up", "pol"], HEALTH: ["Health", "pol"], TECH: ["Technology", "mkt"], BOOM: ["Boom", "mkt"],
+    RAPPROCHEMENT: ["Making up", "pol"], HEALTH: ["Health", "pol"], TECH: ["Technology", "mkt"], BUILD: ["Building", "mkt"], BOOM: ["Boom", "mkt"],
     RELIEF: ["Debt relief", "mkt"], LIFT: ["Sanctions lifted", "trade"],
     DEBT: ["Debt crisis", "mkt"], HACK: ["Hacking", "pol"], SOCIAL: ["Social media", "pol"], AUTOMATION: ["Automation", "mkt"],
   };
