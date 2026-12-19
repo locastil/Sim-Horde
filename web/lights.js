@@ -17,7 +17,7 @@ const SIZE = { low: 0, medium: 4096, high: 8192, epic: 8192 };
 // own colour (an index), kept as a country number per point
 const GW = 2048, GH = 1024, NMAX = 1024;
 let idP = null;
-function countryIds() {
+export function countryIds() {
   return idP || (idP = fetch("/geo/countries_low.json").then((r) => r.json()).then((d) => {
     const c = document.createElement("canvas"); c.width = GW; c.height = GH;
     const g = c.getContext("2d", { willReadFrequently: true });
