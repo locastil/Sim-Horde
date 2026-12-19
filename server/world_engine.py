@@ -1301,14 +1301,15 @@ class World:
                     say(n, "BUILD", f"{p['name']} opens.")
         sea = []
         for p in P:                                     # lines from before the routes (Dec 19, 2026): route them once
-            if p["kind"] == "rail" and p.get("b") and "via" not in p:
+            if p["kind"] == "rail" and p.get("b"):
                 n = W["nations"].get(p["code"])
                 cs0 = self._places.get((n or {}).get("num") or "") or []
                 at = lambda q: next((c for c in cs0 if abs(c[1] - q[0]) < 0.01 and abs(c[2] - q[1]) < 0.01), None)
                 ca, cb = at(p["a"]), at(p["b"])
-                if ca and cb and ca[5:6] != cb[5:6]:
+                if ca and cb and len(ca) > 5 and len(cb) > 5 and ca[5] != cb[5]:
                     sea.append(p); continue             # across open sea (island to island): a railway can't, so it goes
-                p["via"] = self.rail_route(p["a"], p["b"], cs0)
+                if "via" not in p:
+                    p["via"] = self.rail_route(p["a"], p["b"], cs0)
         if sea:
             W["projects"] = P = [p for p in P if not any(p is x for x in sea)]
         busy = {(p["code"], p["kind"]) for p in P if p["state"] == 0}
