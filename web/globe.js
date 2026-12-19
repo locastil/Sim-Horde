@@ -291,7 +291,7 @@ async function paintBase(tier, W, H, world) {
   if (!photo) await shadeRelief(ctx, W, H, tier);          // with the real picture, the mountains are lit live by the sun (sun.js)
   // no outlines for conflict or protest: the globe reads as the real planet, with the simulation's people and
   // traffic on it; a country's popup says what it's going through
-  return { cv, spec };
+  return { cv, spec, photo: !!photo };
 }
 
 // happiness, 0-10: coral (less happy) through amber and green to blue (happier)
@@ -325,7 +325,7 @@ export function mountGlobe(root, opts = {}) {
   let mode = (urlQ && (TIERS[urlQ] || urlQ === "auto")) ? urlQ : "auto";     // everyone starts on Auto each visit
   let tier = mode === "auto" ? autoTier : mode;
 
-  let worldData = null, painting = false, repaintQueued = false;
+  let worldData = null, painting = false, repaintQueued = false, building = false;
   let weather = null, weatherOn = true;
   const cheapSky = () => tier === "low" || handheld;        // phones and Low: one picture, shorter wind paths
   let traffic = null, people = null, local = null, moon = null, atmoMat = null, peopleKey = "";
@@ -394,7 +394,7 @@ export function mountGlobe(root, opts = {}) {
   // through the planet on some cards as a pale blue veil over the whole Earth.)
   const BEHIND = "{ vec3 rd = normalize(p); float b = dot(rd, C), h = b * b - dot(C, C) + 1.0; if (h > 0.0 && b - sqrt(h) > 0.0 && b - sqrt(h) < length(p) - 0.0005) discard; }\n";
   async function build() {
-    const myBuild = ++built;
+    const myBuild = ++built; building = true;
     const T = TIERS[tier];
     root.classList.add("loading");
     if (renderer && weather && weather.save) weather.save();      // the running weather carries over to the new globe (weather.js)
@@ -413,6 +413,11 @@ export function mountGlobe(root, opts = {}) {
     tilt = new THREE.Group(); world = new THREE.Group(); tilt.add(world); scene.add(tilt);
 
     tex = new THREE.CanvasTexture(live); tex.colorSpace = THREE.SRGBColorSpace;
+    building = false;
+    if (!painted.photo) {                              // painted before the planet's picture came in: paint again once it has
+      const go = () => { if (myBuild !== built || !worldData) return; if (painting) repaintQueued = true; else repaintBase(); };
+      if (imageryFor(W)) setTimeout(go, 0); else fetchImagery(W >= 4096 ? 4 : 3, go);
+    }
     tex.anisotropy = T.spec ? renderer.capabilities.getMaxAnisotropy() : 1;
     // every tier lit the same way: a plain matte surface (no shine or reflection anywhere) under one even light,
     // so no tier, and no direction you turn the globe, is brighter than another
@@ -612,7 +617,9 @@ export function mountGlobe(root, opts = {}) {
     if (repaintQueued) { repaintQueued = false; setWorld({ nations: worldData.nations }); }
   }
   // NASA's picture of the planet arrived: paint it in under the borders
-  window.addEventListener("simhorde:imagery", () => { if (!tex || !worldData) return; if (painting) repaintQueued = true; else repaintBase(); });
+  // (if it arrives while the globe is being built, the build checks for it when done: Dec 19, 2026, the embedded globe
+  // on other sites stayed on the plain dark map because the picture came in mid-build and the repaint was skipped)
+  window.addEventListener("simhorde:imagery", () => { if (!tex || !worldData || building) return; if (painting) repaintQueued = true; else repaintBase(); });
 
   /* --- input */
   const el = canvasWrap;
