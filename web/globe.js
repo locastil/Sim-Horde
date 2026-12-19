@@ -13,6 +13,7 @@ import { addWeather } from "/weather.js";
 import { addTerrain, U as TERRAIN } from "/terrain.js";
 import { addLights } from "/lights.js";
 import { addFuture } from "/future.js";
+import { addLand } from "/land.js";
 import { inRing } from "/ringtest.js";
 import { addNight, addSunlight, updateSun } from "/sun.js";
 import { addNuclear } from "/nuclear.js";
@@ -318,7 +319,7 @@ export function mountGlobe(root, opts = {}) {
   let weather = null, weatherOn = true;
   const cheapSky = () => tier === "low" || handheld;        // phones and Low: one picture, shorter wind paths
   let traffic = null, people = null, local = null, moon = null, atmoMat = null, peopleKey = "";
-  let terrain = null, liftScan = 0, lights = null, future = null;
+  let terrain = null, liftScan = 0, lights = null, future = null, land = null;
   // the city lights only need redrawing when which countries are at war changes
   const warKey = () => Object.entries((tdata.globe && tdata.globe.nations) || {}).filter(([, n]) => n.conflict).map(([k]) => k).join();
   const refreshPeople = (force) => {
@@ -405,6 +406,7 @@ export function mountGlobe(root, opts = {}) {
     // every tier lit the same way: a plain matte surface (no shine or reflection anywhere) under one even light,
     // so no tier, and no direction you turn the globe, is brighter than another
     const mat = addSunlight(addNight(new THREE.MeshLambertMaterial({ map: tex })), true);   // day, night and the sun on the mountains (sun.js)
+    land = addLand(mat); if (tdata.globe) land.setWorld(tdata.globe);     // the simulated satellite picture: seasons, snow, droughts, cities, forests (land.js)
     scene.add(new THREE.AmbientLight(0xffffff, 2.65));
     earth = new THREE.Mesh(new THREE.SphereGeometry(1, T.seg, T.seg / 2), mat);
     world.add(earth);
@@ -582,6 +584,7 @@ export function mountGlobe(root, opts = {}) {
     tdata.globe = g; tdata.instant = !!opts.quick; if (traffic && tdata.cities) traffic.setData(tdata);
     if (lights && lights.setGlow) lights.setGlow(g.nations);
     if (future) future.set(g.projects);
+    if (land) land.setWorld(g);
     if (moon) moon.setWorld(g);
     refreshPeople(!!opts.quick);
     drawSpots();
