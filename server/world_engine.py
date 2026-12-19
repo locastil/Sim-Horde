@@ -160,6 +160,20 @@ ERAS = [   # (income, short name, invented, reaches a country)
     (1.6e6, "orbital industry", "Factories in orbit now make much of the world's high-tech goods.", "{C} builds factories in orbit."),
     (2.5e6, "asteroid mining", "Asteroid mines now supply most of the world's metals.", "{C} starts mining asteroids."),
 ]
+# What developments do for the countries that get them (Dec 18, 2026; a game rule, sized against the reforms in
+# REFORM_FX, so a fusion plant counts for about as much as a minimum-wage law). Levers as in REFORM_FX: income (% more
+# that people live on), stress, hale (years of healthy life), dens (crowding), hours (working hours a week).
+#  - a finished project, built up over two years after it opens, for as long as it stands; the sea wall only once the
+#    sea has risen 0.3 m. All projects together give at most +3% income and -0.03 stress.
+#  - while a project is being built, the work lifts growth: each 1% of GDP spent raises output 0.4% (IMF public
+#    investment estimates); a project costs its share of GDP (cost), spread over the years it takes.
+#  - a technology era, built up over ten years after it reaches the country.
+PROJECT_FX = dict(rail=dict(income=0.5, stress=-0.003), newcity=dict(income=0.5, dens=-0.03), solar=dict(income=0.3),
+                  seawall=dict(stress=-0.01), fusion=dict(income=0.8), spaceport=dict(income=0.3), elevator=dict(income=1.0))
+PROJECT_COST = dict(rail=1.0, newcity=2.0, solar=0.5, seawall=0.5, fusion=1.0, spaceport=0.5, elevator=3.0)   # % of GDP
+BUILD_MULT = 0.4
+ERA_FX = [dict(stress=-0.003, hale=0.2), dict(income=1.0), dict(income=1.0, hours=-1.0), dict(hale=2.0),
+          dict(income=0.5), dict(income=0.5), dict(income=0.5), dict(income=0.5), dict(income=0.5)]
 LANDLOCKED = set("AFG AND ARM AUT AZE BLR BTN BOL BWA BFA BDI CAF TCD CZE SWZ ETH HUN KAZ XKX KGZ LAO LSO LIE LUX MWI MLI MDA MNG NPL NER MKD PRY RWA SMR SRB SSD CHE TJK UGA UZB VAT ZMB ZWE SVK".split())
 PROJECTS = dict(   # kind: (weight, years to build lo-hi)
     rail=(3.0, (4, 8)), newcity=(1.5, (8, 15)), solar=(2.5, (2, 3)), seawall=(2.0, (3, 6)),
@@ -778,7 +792,36 @@ class World:
         if pg and pg.get("months", 0) > 0:
             for lever, v in PROGRAMS[pg["kind"]]["fx"].items():
                 out[lever] = out.get(lever, 0.0) + v
+        if FUTURE["on"]:                               # developments (see PROJECT_FX, ERA_FX)
+            pf = {}
+            for p in self.w.get("projects") or []:
+                if p["code"] != n["code"] or p["state"] != 1:
+                    continue
+                if p["kind"] == "seawall" and (self.w.get("sea") or 0) < 0.3:
+                    continue
+                ramp = min(1.0, max(0.0, (e - p["open"]) / 24))
+                for lever, v in PROJECT_FX.get(p["kind"], {}).items():
+                    pf[lever] = pf.get(lever, 0.0) + v * ramp
+            pf["income"] = min(3.0, pf.get("income", 0.0)); pf["stress"] = max(-0.03, pf.get("stress", 0.0))
+            for k, since in enumerate(n.get("era_since") or []):
+                ramp = min(1.0, max(0.0, (e - since) / 120))
+                for lever, v in ERA_FX[k].items():
+                    pf[lever] = pf.get(lever, 0.0) + v * ramp
+            for lever, v in pf.items():
+                if v:
+                    out[lever] = out.get(lever, 0.0) + v
         return out
+
+    def build_boost(self, n):
+        """Growth from projects being built in a country this year (see PROJECT_COST, BUILD_MULT), in points."""
+        if not FUTURE["on"]:
+            return 0.0
+        g = 0.0
+        for p in self.w.get("projects") or []:
+            if p["code"] == n["code"] and p["state"] == 0:
+                years = max(1.0, (p["open"] - p["start"]) / 12)
+                g += BUILD_MULT * PROJECT_COST.get(p["kind"], 0.5) / years
+        return min(1.5, g)
 
     def spotlight_program(self, n, e, say):
         """What a spotlit country needs most, from the five programs (see PROGRAMS)."""
@@ -1200,6 +1243,9 @@ class World:
             k = sum(1 for T in ERAS[:F["eras"]] if inc[n["code"]] >= T[0])
             old = n.get("era")
             n["era"] = k
+            es = n.setdefault("era_since", [])            # when each era arrived (see ERA_FX); falling back keeps what was built
+            while len(es) < k:
+                es.append(e)
             if old is not None and k > old and n["pop"] >= 15e6 and told < 3:
                 say(n, "TECH", ERAS[k - 1][3].format(c=the(n["name"]), C=cap(the(n["name"]))))
                 told += 1
@@ -3294,6 +3340,7 @@ class World:
             dev -= 0.15 * spike * (0.5 + poor)
             dev -= 0.2 if n["coup_recent"] else 0
             dev -= UBI["growth"] * (n.get("ubi") or {}).get("t", 0.0) / 0.15     # the tax that pays for a basic income
+            dev += self.build_boost(n)                                   # projects being built (see PROJECT_COST)
             g = ec["growth"] + 0.08 * (ec["usual"] - ec["growth"]) + TRAJECTORY * dev + SWING * noise   # real-pace swings (see SWING)
             infl, g = max(-3.0, min(400.0, infl)), max(-20.0, min(15.0, g))
             was = ec.get("stag", False)
