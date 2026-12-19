@@ -163,16 +163,19 @@ ERAS = [   # (income, short name, invented, reaches a country)
 # What developments do for the countries that get them (Dec 18, 2026; a game rule, sized against the reforms in
 # REFORM_FX, so a fusion plant counts for about as much as a minimum-wage law). Levers as in REFORM_FX: income (% more
 # that people live on), stress, hale (years of healthy life), dens (crowding), hours (working hours a week).
-#  - a finished project, built up over two years after it opens, for as long as it stands; the sea wall only once the
-#    sea has risen 0.3 m. All projects together give at most +3% income and -0.03 stress.
+#  - a finished project, built up over two years after it opens, for as long as it stands (a sea wall: nothing yet,
+#    as the sea's damage isn't simulated). All projects together give at most +3% income.
 #  - while a project is being built, the work lifts growth: each 1% of GDP spent raises output 0.4% (IMF public
 #    investment estimates); a project costs its share of GDP (cost), spread over the years it takes.
 #  - a technology era, built up over ten years after it reaches the country.
-PROJECT_FX = dict(rail=dict(income=0.5, stress=-0.003), newcity=dict(income=0.5, dens=-0.03), solar=dict(income=0.3),
-                  seawall=dict(stress=-0.01), fusion=dict(income=0.8), spaceport=dict(income=0.3), elevator=dict(income=1.0))
+# Dec 18, 2026, technology and happiness test (tech_happiness_test.py: 147 countries, 2010-2017, tested on 2017-2023):
+# as internet, electricity, phones and clean cooking spread, countries got no happier beyond what their income did, so
+# developments help only through income, health and time (levers measured elsewhere), not by easing stress directly.
+PROJECT_FX = dict(rail=dict(income=0.5), newcity=dict(income=0.5, dens=-0.03), solar=dict(income=0.3),
+                  seawall=dict(), fusion=dict(income=0.8), spaceport=dict(income=0.3), elevator=dict(income=1.0))
 PROJECT_COST = dict(rail=1.0, newcity=2.0, solar=0.5, seawall=0.5, fusion=1.0, spaceport=0.5, elevator=3.0)   # % of GDP
 BUILD_MULT = 0.4
-ERA_FX = [dict(stress=-0.003, hale=0.2), dict(income=1.0), dict(income=1.0, hours=-1.0), dict(hale=2.0),
+ERA_FX = [dict(hale=0.2), dict(income=1.0), dict(income=1.0, hours=-1.0), dict(hale=2.0),
           dict(income=0.5), dict(income=0.5), dict(income=0.5), dict(income=0.5), dict(income=0.5)]
 LANDLOCKED = set("AFG AND ARM AUT AZE BLR BTN BOL BWA BFA BDI CAF TCD CZE SWZ ETH HUN KAZ XKX KGZ LAO LSO LIE LUX MWI MLI MDA MNG NPL NER MKD PRY RWA SMR SRB SSD CHE TJK UGA UZB VAT ZMB ZWE SVK".split())
 PROJECTS = dict(   # kind: (weight, years to build lo-hi)
