@@ -197,15 +197,25 @@ function stitch(z) {
     im.onerror = () => ok(false);
     im.src = EOX_T(z, x, y);
   });
-  const jobs = []; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) jobs.push([x, y]);
-  let next = 0, good = 0;
-  const lane = async () => { while (next < jobs.length) { const [x, y] = jobs[next++]; if (await one(x, y)) good++; } };
-  return Promise.all(Array.from({ length: 12 }, lane)).then(() => (good > jobs.length * 0.8 ? cv : null));
+  // tiles that fail are tried again, up to 4 more rounds a few seconds apart (Dec 19, 2026: when the tile server was
+  // slow, a fifth of the tiles failing meant the whole picture was dropped for good, and the globe stayed on the
+  // plain dark map until a reload)
+  let todo = []; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) todo.push([x, y]);
+  const total = todo.length;
+  const round = async () => {
+    const jobs = todo, failed = []; let next = 0;
+    const lane = async () => { while (next < jobs.length) { const j = jobs[next++]; if (!(await one(j[0], j[1]))) failed.push(j); } };
+    await Promise.all(Array.from({ length: 12 }, lane)); todo = failed;
+  };
+  return (async () => {
+    for (let r = 0; r < 5 && todo.length; r++) { if (r) await new Promise((w) => setTimeout(w, 3000 * r)); await round(); }
+    return total - todo.length > total * 0.8 ? cv : null;
+  })();
 }
 function fetchImagery(z, then) {
   if (!imagery.has(z)) {
     const slot = { img: null, wait: [] }; imagery.set(z, slot);
-    stitch(z).then((cv) => { if (!cv) return; slot.img = cv; slot.wait.forEach((f) => f()); window.dispatchEvent(new Event("simhorde:imagery")); });
+    stitch(z).then((cv) => { if (!cv) { imagery.delete(z); return; } slot.img = cv; slot.wait.forEach((f) => f()); window.dispatchEvent(new Event("simhorde:imagery")); });
   }
   const slot = imagery.get(z);
   if (then) { if (slot.img) then(); else slot.wait.push(then); }
