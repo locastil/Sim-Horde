@@ -479,7 +479,7 @@
    "source": "World Bank (SG.LAW.INDX)",
    "quick": null,
    "status": "set_aside",
-   "why": "Not tested yet: too few countries came back from the download. To try again with the full yearly file."
+   "why": "Tested December 18, 2026, with the full yearly file (189 countries; World Bank via Our World in Data), as stress where women have fewer legal freedoms. It helped the year-to-year ups and downs a little (0.316 to 0.313 and 0.306) and made no region worse, but on unseen countries it helped one half (0.853 to 0.856) and hurt the other (0.807 to 0.803), so it doesn't pass. The closest of the set-aside items; set aside again."
   },
   {
    "id": "household",
@@ -521,7 +521,7 @@
    "quick": null,
    "what": "The top 10%'s share of wealth (who captures gains from rising asset prices) and typical household wealth (a cushion in recessions and price spikes).",
    "source": "World Inequality Database; UBS Global Wealth Report",
-   "why": "Proposed, not yet tested. Outside rich countries the figures are largely estimates, and wealth inequality tracks income inequality closely, so it may add nothing new."
+   "why": "Tested December 18, 2026: the richest 10%'s share of wealth (World Inequality Database via Our World in Data, 215 countries), as stress. The test chose no strength for it at all: it changed neither the match on unseen countries nor the year-to-year ups and downs. As expected, income inequality, already in the model, carries what it says. Typical household wealth isn't published country by country, so the cushion side wasn't tried."
   },
   {
    "id": "climate",
@@ -530,7 +530,7 @@
    "quick": null,
    "what": "Disasters hitting crops and homes, then food insecurity, then people moving: mostly within their own country, short-distance and temporary, and rarely across a border. Later, the warming and rainfall changes projected for each country.",
    "source": "Disaster displacement: IDMC. Food insecurity: FAO. Disasters by country and year: EM-DAT. Projections: World Bank Climate Change Knowledge Portal (CMIP6)",
-   "why": "Proposed, not yet tested. The world now has its own weather on the globe (see \"The world's own weather\", added December 14, 2026: its storms, hurricanes and clouds, with a climate that warms with the simulated year), but nothing in the simulation reacts to it yet: no crops, homes or people are hit by its storms or droughts. The test comes first: if knowing a country's disasters doesn't improve our past-year predictions of migration and happiness, the weather stays a picture. First check (migration drivers test, below): heat and disasters didn't improve which countries people leave, though heat does seem to trap the poorest."
+   "why": "Tested December 18, 2026, as stress, two ways. People hit by droughts, floods and storms (EM-DAT via Our World in Data, 206 countries, per person a year): the test chose no strength for it; nothing changed. Food insecurity (FAO, 157 countries): it lowered the match on one half of the countries (0.853 to 0.844), changed nothing on the other, and didn't help the year-to-year ups and downs. Neither passes, so the world's weather stays a picture for now. Earlier: heat and disasters didn't improve which countries people leave."
   },
   {
    "id": "migdrivers",
