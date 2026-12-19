@@ -1,11 +1,11 @@
-// The simulated world's building projects on the globe (Dec 18, 2026): high-speed lines as arcs between cities, and a
+// The simulated world's building projects on the globe (Dec 18, 2026): high-speed lines along the ground from city to city, and a
 // point of light for each new city, solar farm, sea wall, fusion plant, spaceport and space elevator. Built where the
 // simulation's economies are rich and growing (a game rule, not data: see FUTURE in world_engine.py). Ones still being
 // built pulse faintly; finished ones shine steadily.
 import * as THREE from "/vendor/three.min.js";
 
 const COLOR = { rail: 0x9fd8ff, newcity: 0xffe08a, solar: 0xffc24d, seawall: 0x6fe0d0, fusion: 0xd59bff, spaceport: 0xffffff, elevator: 0xffffff };
-const R = 1.0025;
+const R = 1.0025, RAIL = 1.0008;            // points sit just above the ground; rail lines on it
 const xyz = (lat, lon, r = R) => {
   const a = lat * Math.PI / 180, phi = (lon + 180) * Math.PI / 180, c = Math.cos(a);   // as the globe's own (globe.js)
   return new THREE.Vector3(-Math.cos(phi) * c * r, Math.sin(a) * r, Math.sin(phi) * c * r);
@@ -23,15 +23,18 @@ export function addFuture(world) {
     clear();
     if (!projects || !projects.length) return;
     const P = [], C = [];
-    for (const [kind, , a, b, state] of projects) {
+    for (const [kind, , a, b, state, , via] of projects) {
       const col = new THREE.Color(COLOR[kind] || 0xffffff);
       if (kind === "rail" && b) {
-        // a great-circle arc between the two cities, just above the ground
-        const A = pos(a[0], a[1]).normalize(), B = pos(b[0], b[1]).normalize(), line = [];
-        const ang = A.angleTo(B), n = Math.max(8, Math.round(ang * 400));
-        for (let i = 0; i <= n; i++) {
-          const t = i / n, v = A.clone().multiplyScalar(Math.sin((1 - t) * ang)).add(B.clone().multiplyScalar(Math.sin(t * ang))).divideScalar(Math.sin(ang) || 1);
-          line.push(v.normalize().multiplyScalar(R));
+        // a railway, not a flight: from city to city along the way (the engine's route), each hop flat on the ground
+        const stops = [a, ...(via || []), b], line = [];
+        for (let k = 0; k + 1 < stops.length; k++) {
+          const A = pos(stops[k][0], stops[k][1]).normalize(), B = pos(stops[k + 1][0], stops[k + 1][1]).normalize();
+          const ang = A.angleTo(B), n = Math.max(4, Math.round(ang * 400));
+          for (let i = k ? 1 : 0; i <= n; i++) {
+            const t = i / n, v = A.clone().multiplyScalar(Math.sin((1 - t) * ang)).add(B.clone().multiplyScalar(Math.sin(t * ang))).divideScalar(Math.sin(ang) || 1);
+            line.push(v.normalize().multiplyScalar(RAIL));
+          }
         }
         const m = new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: state ? 0.85 : 0.35, depthWrite: false, blending: THREE.AdditiveBlending });
         const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(line), m);

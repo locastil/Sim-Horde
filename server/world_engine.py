@@ -1231,6 +1231,31 @@ class World:
         x = (L["gdp"] * n["pop"]) / (r["gdp"] * r["pop"])
         return max(0.02, min(60.0, x ** FUTURE["glow_elast"]))
 
+    @staticmethod
+    def km(a, b):
+        R = math.pi / 180
+        x = math.sin(a[0] * R) * math.sin(b[0] * R) + math.cos(a[0] * R) * math.cos(b[0] * R) * math.cos((a[1] - b[1]) * R)
+        return 6371 * math.acos(max(-1.0, min(1.0, x)))
+
+    def rail_route(self, a, b, cities):
+        """The cities a rail line runs through between a and b (Dec 19, 2026): those of the country's largest that lie
+        along the way, within a corridor a quarter as wide as the line is long, in order. Drawn hop by hop on the globe,
+        so a line follows the land like a railway instead of one arc like a flight."""
+        L = self.km(a, b)
+        if L < 300:
+            return []
+        out = []
+        for c in cities:
+            p = [c[1], c[2]]
+            da, db = self.km(a, p), self.km(p, b)
+            if da < 80 or db < 80:
+                continue
+            t = (da * da - db * db + L * L) / (2 * L * L)              # how far along (0 at a, 1 at b)
+            off = math.sqrt(max(0.0, da * da - (t * L) ** 2))          # how far off the straight line
+            if 0.05 < t < 0.95 and off < 0.25 * L:
+                out.append((t, [round(p[0], 3), round(p[1], 3)]))
+        return [p for _, p in sorted(out)]
+
     def future_month(self, e, live, say, rnd):
         """Technology eras and building projects (see FUTURE, ERAS, PROJECTS: game rules), and the sea level."""
         year = self.sim_year()
@@ -1271,6 +1296,10 @@ class World:
                 n = W["nations"].get(p["code"])
                 if n and (n["pop"] >= 40e6 or p["kind"] in ("spaceport", "elevator")):
                     say(n, "BUILD", f"{p['name']} opens.")
+        for p in P:                                     # lines from before the routes (Dec 19, 2026): route them once
+            if p["kind"] == "rail" and p.get("b") and "via" not in p:
+                n = W["nations"].get(p["code"])
+                p["via"] = self.rail_route(p["a"], p["b"], self._places.get((n or {}).get("num") or "") or [])
         busy = {(p["code"], p["kind"]) for p in P if p["state"] == 0}
         elevators = sum(1 for p in P if p["kind"] == "elevator")
         for n in live:
@@ -1304,7 +1333,11 @@ class World:
                 t = rnd.uniform(0, 2 * math.pi); d = rnd.uniform(0.5, 1.0) * km
                 return [round(c[1] + d / 111 * math.cos(t), 3), round(c[2] + d / (111 * max(0.2, math.cos(math.radians(c[1])))) * math.sin(t), 3)]
             if kind == "rail":
-                c1 = rnd.choice(cs[1:4]); b = [c1[1], c1[2]]
+                # a partner city a real high-speed line could reach: 150-1,500 km away (the longest real ones, like
+                # Beijing-Guangzhou, run about 2,300 km, but most are under 1,500)
+                near = [c for c in cs[1:] if 150 <= self.km([c0[1], c0[2]], [c[1], c[2]]) <= 1500]
+                c1 = rnd.choice(near[:3]) if near else min(cs[1:], key=lambda c: self.km([c0[1], c0[2]], [c[1], c[2]]))
+                b = [c1[1], c1[2]]
                 name = f"The high-speed line from {c0[0]} to {c1[0]}"
             elif kind == "newcity":
                 a = near(c0, 40); name = f"A new city near {c0[0]}"
@@ -1320,6 +1353,7 @@ class World:
                 name = f"The {c0[0]} space elevator"; elevators += 1
             lo, hi = PROJECTS[kind][1]
             P.append(dict(kind=kind, code=n["code"], num=n.get("num"), name=name, a=a, b=b, start=e,
+                          via=self.rail_route(a, b, cs) if kind == "rail" and b else None,
                           open=e + 12 * rnd.randint(lo, hi), state=0))
             busy.add((n["code"], kind))
             if n["pop"] >= 60e6 or kind in ("spaceport", "elevator"):
@@ -3794,5 +3828,5 @@ class World:
                         happiness=self.unruled(last[1]) if last else None, fit=W.get("happy_fit"), mig_fit=W.get("mig_fit"), conflicts=last[3] if last else 0, levels=levels,
                         simulated_detail=sum(n.get("detail_agents", n["agents"]) if n.get("detail") else n["agents"] for n in N.values()),
                         sea=W.get("sea"), eras=[x[1] for x in ERAS[:(W.get("future") or {}).get("eras", 0)]],
-                        projects=[[p["kind"], p["name"], p["a"], p["b"], p["state"], p["num"]] for p in W.get("projects", [])],
+                        projects=[[p["kind"], p["name"], p["a"], p["b"], p["state"], p["num"], p.get("via") or []] for p in W.get("projects", [])],
                         nations=nations, events=ev, county_fit=W.get("county_fit"), region_fit=W.get("region_fit"), series=[[x[0], self.unruled(x[1]), x[3], x[4]] for x in W["world_series"][-240:]], source=W.get("data", {}).get("source"))
