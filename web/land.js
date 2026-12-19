@@ -91,6 +91,7 @@ export function addLand(m) {
     float lum = dot(col, vec3(0.3, 0.55, 0.15));
     float veg = clamp((col.g - max(col.r, col.b) * 0.92) * 14.0, 0.0, 1.0);          // green plants
     float field = clamp((col.r - col.b) * 6.0, 0.0, 1.0) * (1.0 - smoothstep(0.18, 0.35, lum));   // tan, not desert-bright
+    field *= smoothstep(0.62, 0.75, col.g / max(col.r, 0.001));   // farmland is greener than desert sand and rock (Dec 19, 2026: deserts were read as fields)
     // a dry season browns the plants, a wet one greens them (El Nino / La Nina in the simulation)
     float moist = (st.r * 255.0 - 128.0) / 255.0;
     if (moist < 0.0) col = mix(col, col * vec3(1.25, 0.9, 0.55), clamp(-moist * 1.6, 0.0, 0.7) * max(veg, field));
@@ -98,7 +99,10 @@ export function addLand(m) {
     // cities: built-up land around the real night lights, spreading as the economy grows
     float L = texture2D(uCity, q).r;
     float g = exp2((st.g * 255.0 - 128.0) / 20.0);
-    float u0 = smoothstep(0.22, 0.55, L), u1 = smoothstep(0.22, 0.55, L * sqrt(g));
+    // only where there are real lights now: the picture's faint background, scaled up, had turned whole fast-growing
+    // countries grey (Dec 19, 2026); and a city spreads at most to where its lights are a quarter as bright
+    float lit = smoothstep(0.08, 0.14, L);
+    float u0 = smoothstep(0.22, 0.55, L), u1 = max(u0, smoothstep(0.22, 0.55, L * sqrt(min(g, 16.0))) * lit);
     float du = u1 - u0;
     if (du > 0.0) col = mix(col, vec3(0.30, 0.29, 0.28), du * 0.65);
     else col = mix(col, col * vec3(0.85, 1.05, 0.8), -du * 0.5);
