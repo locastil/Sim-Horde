@@ -387,6 +387,7 @@ export function mountGlobe(root, opts = {}) {
     const myBuild = ++built;
     const T = TIERS[tier];
     root.classList.add("loading");
+    if (renderer && weather && weather.save) weather.save();      // the running weather carries over to the new globe (weather.js)
     if (renderer) { cancelAnimationFrame(raf); renderer.dispose(); renderer.domElement.remove(); scene.traverse((o) => { o.geometry && o.geometry.dispose(); o.material && o.material.dispose(); }); tex && tex.dispose(); specTex && specTex.dispose(); }
     const W = Math.min(T.tex, gpu.maxTex), H = W / 2;
     const painted = await paintBase(tier, W, H, worldData);

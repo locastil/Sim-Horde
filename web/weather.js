@@ -276,7 +276,12 @@ async function realPressure() {
   return P;
 }
 
+// the running weather, carried across a rebuild of the globe (a change of quality level makes a new renderer, which
+// loses everything on the graphics card): saved just before, picked up by the next sky, so it carries on as it was
+// instead of starting over from the satellites (Dec 19, 2026: Auto switching levels left the sky empty for ~30 s)
+let carried = null;
 export function addWeather(world, cheap, renderer, tier, getDate) {
+  const keep = carried; carried = null;
   const GW = DETAIL[cheap ? "cheap" : tier] || DETAIL.high, GH = GW / 2;
   // the satellite pictures are fetched at most 2048 wide: the satellite servers refuse bigger pictures (502), which
   // left Epic with no real cloud to start from or borrow texture from, so it never showed any; the sky itself still
@@ -347,7 +352,18 @@ void main(){
     mat.uniforms.A.value = nxt.texture; mat.uniforms.B.value = cur.texture;   // the step before, and this one
   }
 
+  function resume(k) {                                   // carry on from the weather saved before the rebuild
+    detail = new THREE.DataTexture(k.pic, k.pw, k.pw / 2, THREE.RedFormat, THREE.UnsignedByteType);
+    detail.wrapS = detail.wrapT = THREE.RepeatWrapping; detail.magFilter = detail.minFilter = THREE.LinearFilter; detail.needsUpdate = true;
+    const was = new THREE.DataTexture(k.cloud, k.cw, k.ch, THREE.RGBAFormat, THREE.HalfFloatType);
+    was.wrapS = THREE.RepeatWrapping; was.magFilter = was.minFilter = THREE.LinearFilter; was.needsUpdate = true;
+    copyM.uniforms.src.value = was; pass(copyM, cur); pass(copyM, nxt); was.dispose();
+    sky = k.sky; seedP = k.seedP; started = k.started; simT = k.simT;
+    fillSky(windTex, sky); mat.uniforms.A.value = mat.uniforms.B.value = cur.texture; fade = 1; ready = true;
+    console.info(`Clouds: the same simulated sky, carried over to the new quality level (${GW} x ${GH})`);
+  }
   async function start() {
+    if (keep) { try { return resume(keep); } catch (e) { console.warn("Couldn't carry the sky over; starting it afresh.", e); } }
     const [polar, clim, land] = await Promise.all([polarPicture().catch(() => null), getJSON("/sky_climate.json").catch(() => null), landMask().catch(() => null)]);
     if (clim) useClimate(clim);
     if (land) setLand(land);
@@ -385,6 +401,14 @@ void main(){
       setYear((getDate && yearOf(getDate())) || new Date().getUTCFullYear());
       sky = new Sky(mo); if (seedP) sky.seed(seedP, realMonth()); else sky.spinUp(144);
       fillSky(windTex, sky); mat.uniforms.A.value = mat.uniforms.B.value = cur.texture;
+    },
+    // before the globe is rebuilt: keep the running weather for the next sky (the clouds read back from the graphics card)
+    save() {
+      if (!ready || carried) return;
+      try {
+        const cloud = new Uint16Array(GW * GH * 4); renderer.readRenderTargetPixels(cur, 0, 0, GW, GH, cloud);
+        carried = { pic: detail.image.data, pw: detail.image.width, cloud, cw: GW, ch: GH, sky, seedP, started, simT };
+      } catch (e) { carried = null; }
     },
     setShown(on) { shown = !!on; if (!shown) clouds.visible = false; },
     // for checking: the weather's numbers, and the cloud cover by latitude (2-degree bands, south first)
