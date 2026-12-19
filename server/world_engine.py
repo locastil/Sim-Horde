@@ -1245,7 +1245,10 @@ class World:
         if L < 300:
             return []
         out = []
+        land = next((c[5:6] for c in cities if abs(c[1] - a[0]) < 0.01 and abs(c[2] - a[1]) < 0.01), None)
         for c in cities:
+            if land is not None and c[5:6] != land:                     # only cities on the line's own land
+                continue
             p = [c[1], c[2]]
             da, db = self.km(a, p), self.km(p, b)
             if da < 80 or db < 80:
@@ -1296,10 +1299,18 @@ class World:
                 n = W["nations"].get(p["code"])
                 if n and (n["pop"] >= 40e6 or p["kind"] in ("spaceport", "elevator")):
                     say(n, "BUILD", f"{p['name']} opens.")
+        sea = []
         for p in P:                                     # lines from before the routes (Dec 19, 2026): route them once
             if p["kind"] == "rail" and p.get("b") and "via" not in p:
                 n = W["nations"].get(p["code"])
-                p["via"] = self.rail_route(p["a"], p["b"], self._places.get((n or {}).get("num") or "") or [])
+                cs0 = self._places.get((n or {}).get("num") or "") or []
+                at = lambda q: next((c for c in cs0 if abs(c[1] - q[0]) < 0.01 and abs(c[2] - q[1]) < 0.01), None)
+                ca, cb = at(p["a"]), at(p["b"])
+                if ca and cb and ca[5:6] != cb[5:6]:
+                    sea.append(p); continue             # across open sea (island to island): a railway can't, so it goes
+                p["via"] = self.rail_route(p["a"], p["b"], cs0)
+        if sea:
+            W["projects"] = P = [p for p in P if not any(p is x for x in sea)]
         busy = {(p["code"], p["kind"]) for p in P if p["state"] == 0}
         elevators = sum(1 for p in P if p["kind"] == "elevator")
         for n in live:
@@ -1314,7 +1325,7 @@ class World:
             era = n.get("era", 0)
             coast = [c for c in cs if c[4]]
             opts = {}
-            if y >= 12000 and len(cs) >= 2: opts["rail"] = PROJECTS["rail"][0]
+            if y >= 12000 and len([c for c in cs[1:] if c[5:6] == cs[0][5:6]]) >= 1: opts["rail"] = PROJECTS["rail"][0]   # another city on the same land
             if y >= 8000 and n["pop"] >= 10e6: opts["newcity"] = PROJECTS["newcity"][0]
             if y >= 6000: opts["solar"] = PROJECTS["solar"][0]
             if coast and n["code"] not in LANDLOCKED and sea >= 0.2 and y >= 15000: opts["seawall"] = PROJECTS["seawall"][0] * sea
@@ -1335,8 +1346,9 @@ class World:
             if kind == "rail":
                 # a partner city a real high-speed line could reach: 150-1,500 km away (the longest real ones, like
                 # Beijing-Guangzhou, run about 2,300 km, but most are under 1,500)
-                near = [c for c in cs[1:] if 150 <= self.km([c0[1], c0[2]], [c[1], c[2]]) <= 1500]
-                c1 = rnd.choice(near[:3]) if near else min(cs[1:], key=lambda c: self.km([c0[1], c0[2]], [c[1], c[2]]))
+                land = [c for c in cs[1:] if c[5:6] == c0[5:6]]            # on the same land (bridges and tunnels count)
+                near = [c for c in land if 150 <= self.km([c0[1], c0[2]], [c[1], c[2]]) <= 1500]
+                c1 = rnd.choice(near[:3]) if near else min(land, key=lambda c: self.km([c0[1], c0[2]], [c[1], c[2]]))
                 b = [c1[1], c1[2]]
                 name = f"The high-speed line from {c0[0]} to {c1[0]}"
             elif kind == "newcity":
