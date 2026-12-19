@@ -79,12 +79,14 @@ export function addLand(m) {
     vec3 col = diffuseColor.rgb;
     // the season: the month's real colour against the picture's own summer (computed on screen colours, so squared
     // for the light the shader works in)
-    vec3 lr = mix(texture2D(uSeaA, q).rgb, texture2D(uSeaB, q).rgb, uMix) * 255.0;
-    col *= pow(clamp(exp2((lr - 128.0) / 40.0), 0.35, 2.5), vec3(2.2));
     // what lies on the ground now: snow, less of it as the world warms (the thinnest first: 8% a degree)
-    float sn = mix(texture2D(uSnowA, q).r, texture2D(uSnowB, q).r, uMix);
+    float sn0 = mix(texture2D(uSnowA, q).r, texture2D(uSnowB, q).r, uMix);
     float cut = clamp(0.08 * uWarm, 0.0, 0.9);
-    sn = clamp((sn - cut) / (1.0 - cut), 0.0, 1.0);
+    float sn = clamp((sn0 - cut) / (1.0 - cut), 0.0, 1.0);
+    vec3 ratio = clamp(exp2((mix(texture2D(uSeaA, q).rgb, texture2D(uSeaB, q).rgb, uMix) * 255.0 - 128.0) / 40.0), 0.4, 2.2);
+    ratio = mix(ratio, vec3(1.0), clamp(sn0 * 1.5, 0.0, 1.0));             // where snow lies, the snow below stands for it
+    float rl = dot(ratio, vec3(0.3, 0.55, 0.15));
+    col *= pow(rl, 2.2) * (ratio / rl);                                    // brightness in light terms; the tint as it is
     vec4 st = texture2D(uState, q);
     float lum = dot(col, vec3(0.3, 0.55, 0.15));
     float veg = clamp((col.g - max(col.r, col.b) * 0.92) * 14.0, 0.0, 1.0);          // green plants
