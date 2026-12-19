@@ -101,8 +101,8 @@ export function addLand(m) {
     float g = exp2((st.g * 255.0 - 128.0) / 20.0);
     // only where there are real lights now: the picture's faint background, scaled up, had turned whole fast-growing
     // countries grey (Dec 19, 2026); and a city spreads at most to where its lights are a quarter as bright
-    float lit = smoothstep(0.08, 0.14, L);
-    float u0 = smoothstep(0.22, 0.55, L), u1 = max(u0, smoothstep(0.22, 0.55, L * sqrt(min(g, 16.0))) * lit);
+    // (the Black Marble picture shows bare land at about 0.13-0.16 even with no lights: only the light above that grows)
+    float u0 = smoothstep(0.22, 0.55, L), u1 = max(u0, smoothstep(0.22, 0.55, 0.18 + max(0.0, L - 0.18) * sqrt(min(g, 16.0))));
     float du = u1 - u0;
     if (du > 0.0) col = mix(col, vec3(0.30, 0.29, 0.28), du * 0.65);
     else col = mix(col, col * vec3(0.85, 1.05, 0.8), -du * 0.5);
