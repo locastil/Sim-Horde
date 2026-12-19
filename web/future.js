@@ -4,7 +4,7 @@
 // built pulse faintly; finished ones shine steadily.
 import * as THREE from "/vendor/three.min.js";
 
-const COLOR = { rail: 0x9fd8ff, newcity: 0xffe08a, solar: 0xffc24d, seawall: 0x6fe0d0, fusion: 0xd59bff, spaceport: 0xffffff, elevator: 0xffffff };
+const COLOR = { rail: 0xffffff, newcity: 0xffe08a, solar: 0xffc24d, seawall: 0x6fe0d0, fusion: 0xd59bff, spaceport: 0xffffff, elevator: 0xffffff };
 const R = 1.0025, RAIL = 1.0008;            // points sit just above the ground; rail lines on it
 const xyz = (lat, lon, r = R) => {
   const a = lat * Math.PI / 180, phi = (lon + 180) * Math.PI / 180, c = Math.cos(a);   // as the globe's own (globe.js)
@@ -36,7 +36,8 @@ export function addFuture(world) {
             line.push(v.normalize().multiplyScalar(RAIL));
           }
         }
-        const m = new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: state ? 0.85 : 0.35, depthWrite: false, blending: THREE.AdditiveBlending });
+        const m = new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: state ? 0.45 : 0.2, depthWrite: false });   // faded white
+        m.userData.full = state ? 0.45 : 0.2;
         const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(line), m);
         group.add(l); if (!state) building.push(m);
       } else {
@@ -55,7 +56,7 @@ export function addFuture(world) {
     set,
     update(now, alt) {
       const s = Math.sin(now / 600) * 0.5 + 0.5;
-      for (const m of building) m.opacity = 0.2 + 0.3 * s;
+      for (const m of building) m.opacity = 0.12 + 0.16 * s;
       group.visible = alt < 3.5;                         // from far out the dots would only be noise
       if (pts) pts.material.size = alt > 1.2 ? 4 : alt > 0.3 ? 5 : 7;
     },
