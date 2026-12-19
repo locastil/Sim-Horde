@@ -3775,6 +3775,8 @@ class World:
                                          debt_real=(n.get("fiscal") or {}).get("real", False), austerity=n.get("austerity", 0) > 0,
                                          netmig=n.get("mig_last"),
                                          glow=round(self.glow(n), 3), era=n.get("era", 0), tech=ERAS[n["era"] - 1][1] if n.get("era") else None,
+                                         dry=round((n.get("enso") or {}).get("dry", 0.0), 3), wet=round(((n.get("enso") or {}).get("rain", 0.0) + (n.get("enso") or {}).get("flood", 0.0)), 3),
+                                         regrow=round(max(0.0, (W["epoch"] - n["era_since"][4]) / 12), 1) if len(n.get("era_since") or []) >= 5 else 0.0,
                                          netmig_real=round(n["netmig_real"] / n["pop"] * 1000, 2) if n.get("netmig_real") is not None and n["pop"] > 1000 else None)
             self.maybe_close()
             done = sum(1 for j in self.jobs.values() if j["status"] == "done")
