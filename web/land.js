@@ -2,7 +2,7 @@
 // changed by the simulated world, the same way the clouds are a real sky that the simulation then runs.
 //  - seasons: real monthly ground colour (NASA's MISR natural-colour reflectance, each month averaged over 2006-2015,
 //    via NASA GIBS) against the high-summer look of the base picture, so the ground greens, browns and whitens with the
-//    simulated month: season/cMM.jpg (colour change, 128 = none, 40 steps to a doubling) and season/sMM.jpg (snow).
+//    simulated month: season/cMM.png (colour change, 128 = none, 40 steps to a doubling; mostly brightness, smoothed) and season/sMM.png (snow).
 //  - warming: spring snow cover shrinks about 8% per degree of global warming (Mudryk et al. 2020, CMIP6); the thinnest
 //    snow goes first. Warming is the simulated year's (skysim.js), counted from the pictures' 2010.
 //  - dry and wet seasons: the simulation's El Nino / La Nina droughts brown a country's vegetation, its rains green it.
@@ -60,7 +60,7 @@ export function addLand(m) {
     if (mi === month) return;
     const first = month < 0; month = mi;
     const mm = String(mi + 1).padStart(2, "0");
-    const [c, s] = await Promise.all([tex(`/season/c${mm}.jpg`), tex(`/season/s${mm}.jpg`)]);
+    const [c, s] = await Promise.all([tex(`/season/c${mm}.png`), tex(`/season/s${mm}.png`)]);
     if (!c || !s || mi !== month) return;
     if (first) { U.uSeaA.value = U.uSeaB.value = c; U.uSnowA.value = U.uSnowB.value = s; U.uMix.value = 1; return; }
     U.uSeaA.value = U.uSeaB.value; U.uSnowA.value = U.uSnowB.value; U.uSeaB.value = c; U.uSnowB.value = s; U.uMix.value = 0;
