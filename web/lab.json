@@ -711,7 +711,7 @@
     "note": "Policy size test: a basic income of 15% switched on everywhere, everything else held still for a year, raises happiness by +0.22 points on average (0.61 in the country it helps most). Kenya's village-wide cash transfers (Egger, Haushofer, Miguel, Niehaus & Walker 2022) give about +0.1 to +0.3. Twenty simulated years on a copy of the world: Romania, Hungary, Brunei and Iceland adopted one; Iceland ended its after three years."
    },
    "status": "next",
-   "why": "Added December 6, 2026. Its effect on happiness is inside the real range (policy size test, December 7, 2026); its drag on growth is a first setting, not tested: no country has had one in the years the surveys cover."
+   "why": "Added December 6, 2026. Its effect on happiness is inside the real range (policy size test, December 7, 2026); its drag on growth is a first setting, not tested: no country has had one in the years the surveys cover. Checked December 18, 2026, against the real trials. Finland (2017-18): recipients rated their lives 7.3 out of 10 against 6.8, with no significant change in work. The largest US trial (OpenResearch, $1,000 a month for three years): well-being rose in the first year, then returned to normal, and recipients worked 1-2 hours a week less. When everyone gets it, work held up: Alaska's yearly dividend had no effect on employment (Jones and Marinescu 2022), and in Kenya's village-wide trial recipients didn't work less. So the easing of stress now lasts about two years and fades away by the third, leaving the lasting gain to the income it moves toward poorer people; and the drag on growth is cut from 0.15 to 0.05, a small allowance for the flat tax that pays for it, which no trial tested."
   },
   {
    "id": "reform_levers",

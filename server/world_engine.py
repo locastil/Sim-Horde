@@ -213,7 +213,13 @@ MIG_FLOW = 1.0
 # from the higher tax. No country has a full national UBI today; the nearest were Iran's (2010) and Mongolia's (2010-12)
 # near-universal cash payments, so it is rare: about one adoption every five years worldwide, likelier in democracies,
 # in unequal countries and where automation has taken jobs; a debt crisis or a change of government can end it.
-UBI = dict(per_year=0.2, size=(0.08, 0.20), stress=0.06, growth=0.15, repeal_per_year=0.03, repeal_austerity=0.5)
+# Dec 18, 2026, against the real trials: the relief from less stress lasts about two years and then fades to nothing
+# by the third (Finland and Kenya still saw it at two years; the largest US trial, OpenResearch 2020-23, saw well-being
+# return to normal after the first year), leaving the lasting gain to the income it moves toward poorer people. The drag
+# on growth is cut from 0.15 to 0.05: universal payments didn't reduce work (Alaska's dividend, Jones and Marinescu
+# 2022; Kenya's village-wide trial), and what is left stands for the flat tax, which no trial tested.
+UBI = dict(per_year=0.2, size=(0.08, 0.20), stress=0.06, growth=0.05, repeal_per_year=0.03, repeal_austerity=0.5,
+           relief_full=24, relief_gone=36)
 # Immigration and asylum laws: no fixed limits on who a country takes in. Each country has two laws, one for
 # migrants and one for refugees (1.0 = as it starts; lower is stricter). Now and then a government tightens one,
 # likelier the more newcomers have arrived lately and the more stressed its people are; or loosens one, likelier
@@ -2544,7 +2550,9 @@ class World:
         rf = self.reform_fx(n)                         # reforms: healthier lives, and the everyday stress some of them ease
         p["stress"] += rf.get("stress", 0.0) - HAPPY_PUSH.get("life_expectancy", 0.0) * rf.get("hale", 0.0) / LE_SD
         if n.get("ubi"):                               # a basic income: the security of a floor under everyone
-            p["stress"] -= UBI["stress"] * n["ubi"]["t"] / 0.15
+            age = self.w["epoch"] - n["ubi"].get("since", self.w["epoch"])       # months it has been paid
+            fade = max(0.0, min(1.0, (UBI["relief_gone"] - age) / (UBI["relief_gone"] - UBI["relief_full"])))
+            p["stress"] -= UBI["stress"] * n["ubi"]["t"] / 0.15 * fade
         if n.get("un_pk", 0) > 0:                      # peacekeepers: safer roads and markets
             p["stress"] -= UN["pk_stress"]
         if n.get("sanctions", 0) > 0:                  # sanctions: shortages, lost jobs, people looking to leave

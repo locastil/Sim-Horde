@@ -759,6 +759,35 @@ def build_pack():
 WORLD = None
 
 
+def test_runner():
+    """Starts a Model lab test on this PC when run_test.flag appears (Dec 18, 2026, added with the owner's approval), so
+    a test can be begun while the owner is away. The flag holds one script name; only scripts in this folder whose names
+    end in _test.py run, with this same Python (the one with the simulation's libraries), in the background with no
+    window. Output goes to logs\<script>.log; the flag is removed as the test starts."""
+    import re, subprocess
+    here = os.path.dirname(os.path.abspath(__file__))
+    flag = os.path.join(here, "run_test.flag")
+    while True:
+        time.sleep(30)
+        if not os.path.exists(flag):
+            continue
+        try:
+            name = open(flag, encoding="utf-8").read().strip()
+            os.remove(flag)
+        except OSError:
+            continue
+        script = os.path.join(here, name)
+        if not re.fullmatch(r"[a-z0-9_]+_test\.py", name) or not os.path.isfile(script):
+            print(f"run_test.flag: '{name}' is not a test script here; not run", flush=True)
+            continue
+        os.makedirs(os.path.join(here, "logs"), exist_ok=True)
+        log = open(os.path.join(here, "logs", name[:-3] + ".log"), "w", encoding="utf-8")
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        subprocess.Popen([sys.executable, script], cwd=here, stdout=log, stderr=subprocess.STDOUT, creationflags=flags,
+                         env=dict(os.environ, PYTHONUNBUFFERED="1"))
+        print(f"run_test.flag: started {name} (logs/{name[:-3]}.log)", flush=True)
+
+
 def main():
     global T, TMETA, WORLD, INVITE
     ap = argparse.ArgumentParser()
@@ -790,6 +819,7 @@ def main():
     if WORLD:
         pub_refresh()
         threading.Thread(target=public_views, daemon=True).start()
+    threading.Thread(target=test_runner, daemon=True).start()
     ThreadingHTTPServer((a.host, a.port), H).serve_forever()
 
 
