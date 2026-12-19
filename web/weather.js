@@ -354,7 +354,10 @@ void main(){
     // the real clouds: the newest hour all the satellites have posted (1 to 4 hours ago), or the best there is
     let pic = null, best = null; const lastGood = SATS.map(() => null);
     for (let h = 1; h <= 4 && !pic && !gone; h++) {
-      try { const d = await frame(hourAgo(h), PW, geo, polar, lastGood); if (!d.missing) pic = d; else if (!best || d.missing < best.missing) best = d; } catch (e) { /* not posted yet */ }
+      // (one slow satellite doesn't hold the sky back: its neighbours and the polar picture cover its part. Dec 19, 2026:
+      // EUMETSAT's Indian Ocean server took 22-28 s a picture, so every hour came back incomplete and the clouds
+      // only appeared after all four hours had been tried, minutes after the globe)
+      try { const d = await frame(hourAgo(h), PW, geo, polar, lastGood); if (d.missing <= 1) pic = d; else if (!best || d.missing < best.missing) best = d; } catch (e) { /* not posted yet */ }
     }
     pic = pic || best || new Uint8Array(PW * PH);
     if (gone) return;
