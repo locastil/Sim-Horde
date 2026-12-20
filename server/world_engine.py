@@ -226,7 +226,7 @@ UBI = dict(per_year=0.2, size=(0.08, 0.20), stress=0.06, growth=0.05, repeal_per
 # with an ageing population, few out of work and few recent arrivals. A law changes how strongly the country draws
 # migrants, and its share of the refugees from a neighbor's war. (Everyone starts at 1.0: real immigration-policy
 # figures are a next step.)
-LAW_PER_YEAR = dict(tighten=6.0, loosen=4.0)     # world totals a year, each of the two laws
+LAW_PER_YEAR = dict(tighten=4.0, loosen=6.0)     # world totals a year, each of the two laws: real changes since 1945 were 54% looser, 36% stricter (DEMIG POLICY, 6,500 changes in 45 countries; de Haas, Natter & Vezzoli 2018), so 6 loosenings a year to 4 tightenings (it was the other way round)
 LAW_STEP = 0.75                                  # a tightening multiplies the law by this; a loosening divides by it
 LAW_RANGE = (0.25, 2.0)
 REFUGEE_MAX = 120.0         # the most of a war zone's people who flee in a year, per 1,000 (12%: about the worst ever seen)
