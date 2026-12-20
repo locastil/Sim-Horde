@@ -1308,7 +1308,7 @@ class World:
                 n = W["nations"].get(p["code"])
                 if n and (n["pop"] >= 40e6 or p["kind"] in ("spaceport", "elevator")):
                     say(n, "BUILD", f"{p['name']} opens.")
-        sea = []
+        oversea = []
         for p in P:                                     # lines from before the routes (Dec 19, 2026): route them once
             if p["kind"] == "rail" and p.get("b"):
                 n = W["nations"].get(p["code"])
@@ -1316,11 +1316,11 @@ class World:
                 at = lambda q: next((c for c in cs0 if abs(c[1] - q[0]) < 0.01 and abs(c[2] - q[1]) < 0.01), None)
                 ca, cb = at(p["a"]), at(p["b"])
                 if ca and cb and len(ca) > 5 and len(cb) > 5 and ca[5] != cb[5]:
-                    sea.append(p); continue             # across open sea (island to island): a railway can't, so it goes
+                    oversea.append(p); continue         # across open sea (island to island): a railway can't, so it goes
                 if "via" not in p:
                     p["via"] = self.rail_route(p["a"], p["b"], cs0)
-        if sea:
-            W["projects"] = P = [p for p in P if not any(p is x for x in sea)]
+        if oversea:
+            W["projects"] = P = [p for p in P if not any(p is x for x in oversea)]
         busy = {(p["code"], p["kind"]) for p in P if p["state"] == 0}
         elevators = sum(1 for p in P if p["kind"] == "elevator")
         for n in live:
