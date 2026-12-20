@@ -259,6 +259,10 @@ REFUGEE_CAP = {1: 3.0, 2: REFUGEE_MAX}       # per 1,000 people a year
 # Who actually leaves, beyond how many want to: tested on real 2015-2023 migration in migration_test.py and
 # chosen on half the countries, scored on the other half (see the Model lab page). Standard units per country
 # come from world/migration_vars.json; a country with no figure counts as typical.
+# Ties abroad: the share of a country's leavers that go where its own emigrants already live (ties_test.py, chosen on
+# half the countries of origin and scored on the other half, two decades of the UN's migrant counts: 0.9 to 1.0)
+TIES = 0.9
+TIES_ROOM = 0.05 / 12                     # the most a place takes in a month, as a share of its people
 MIG_PUSH = dict(remittances=1.2, immigrants=1.5)      # in a broad range that scores about the same (0.43 vs 0.06 now)
 # Day-to-day hardship beyond income: healthy life expectancy (WHO). Tested on real 2015-2023 happiness in
 # happiness_test.py and happiness_test2.py, chosen on half the countries and scored on the other half (see the
@@ -1890,9 +1894,11 @@ class World:
                 m = max(0.0, d.get("netmig_real") or 0.0) / 1000 + 0.02 * d["pop"] / 1e6 * (d["stats"].get("gdp") or 3000) / 10000
             return m * (0.3 if d.get("sanctions", 0) > 0 else 1.0) * d.get("law_migrants", 1.0)
         P = {d["code"]: pull(d) for d in live}
+        T = self.ties_seed()
         for n in live:
             n["migrants_in"] = 0.0
             n.setdefault("mig_year", 0.0)
+        plan, room, N_ = [], {}, {n["code"]: n for n in live}
         for o in live:
             out = min(want.get(o["code"], 0.0) * k, o["pop"] * 0.002) * MIG_FLOW
             if out <= 0:
@@ -1903,17 +1909,79 @@ class World:
             tot = sum(w for _, w in ws)
             if tot <= 0:
                 continue
-            o["pop"] -= out; o["mig_year"] -= out
+            ws0, tot0 = ws, tot                          # the general pull, for whoever doesn't fit where their ties are
+            # ties abroad: most leavers go where people from their own country already live (TIES; ties_test.py:
+            # on two real decades, 2000-10 and 2010-20, it put the new emigrants in the right places about twice as
+            # often, overlap 0.28 -> 0.53 and 0.29 -> 0.51). Seeded once from the UN's 2024 count of who lives where,
+            # then built by the world's own moves. Places that draw no one now (war, collapse) get none.
+            if TIES and OWN_WORLD:
+                if "ties" not in o:
+                    o["ties"] = dict(T.get(o["code"], {}))
+                ti = o["ties"]
+                # a community counts as big as its new home has grown since the count: a place twice the size has room
+                # for twice the arrivals (in the real world that ratio barely moves, so the test is the same)
+                g0 = self._ties_pop
+                tw = {d["code"]: ti.get(d["code"], 0.0) * d["pop"] / (g0.get(d["code"]) or d["pop"])
+                      * (0.3 if d.get("sanctions", 0) > 0 else 1.0) * d.get("law_migrants", 1.0) for d, _ in ws}
+                tt = sum(tw.values())
+                if tt > 0:
+                    ws = [(d, (1 - TIES) * w / tot + TIES * tw[d["code"]] / tt) for d, w in ws]
+                    tot = 1.0
+            plan.append((o, out, ws, tot, ws0, tot0))
             for d, w in ws:
-                x = out * w / tot
+                room[d["code"]] = room.get(d["code"], 0.0) + out * w / tot
+        # no place takes in more than TIES_ROOM of its people a month (about 5% a year, the highest real rates, in the
+        # Gulf states); whoever doesn't fit stays home (Dec 19, 2026: ties seeded from today's counts, in a world whose
+        # populations have moved far from today's, sent more people to Portugal in a month than it had)
+        fit = {c: min(1.0, TIES_ROOM * N_[c]["pop"] / v) if v > 0 else 1.0 for c, v in room.items()}
+        free = {c: max(0.0, TIES_ROOM * N_[c]["pop"] - room.get(c, 0.0)) for c in N_}
+        for o, out, ws, tot, ws0, tot0 in plan:
+            go = [(d, out * w / tot * fit[d["code"]]) for d, w in ws]
+            spill = out - sum(x for _, x in go)
+            if spill > 0:                                # the rest by the general pull, to places with room left
+                open_ = [(d, w) for d, w in ws0 if free.get(d["code"], 0.0) > 0]
+                t2 = sum(w for _, w in open_)
+                if t2 > 0:
+                    extra = {d["code"]: spill * w / t2 for d, w in open_}
+                    go = [(d, x + extra.pop(d["code"], 0.0)) for d, x in go] + [(N_[c], x) for c, x in extra.items()]
+            out = sum(x for _, x in go)
+            o["pop"] -= out; o["mig_year"] -= out
+            for d, x in go:
                 d["pop"] += x; d["mig_year"] += x; d["migrants_in"] += x / max(1.0, d["pop"])
                 d["arrived"] = d.get("arrived", 0.0) + x / max(1.0, d["pop"])
                 if OWN_WORLD and d.get("diaspora") is not None:
                     d["diaspora"] += x * 12 / 240               # arrivals build the community that draws the next ones (steady state: a year's arrivals)
+                if TIES and OWN_WORLD and "ties" in o:
+                    o["ties"][d["code"]] = o["ties"].get(d["code"], 0.0) + x
         if OWN_WORLD:
             for d in live:
                 if d.get("diaspora"):
                     d["diaspora"] *= 1 - 1 / 240             # and it slowly settles in (a memory of about 20 years)
+                if d.get("ties"):                            # emigrants abroad grow old, return or lose touch: about 40 years
+                    ti = d["ties"]
+                    for c in list(ti):
+                        ti[c] *= 1 - 1 / 480
+                        if ti[c] < 50:
+                            del ti[c]
+
+    def ties_seed(self):
+        """Each country's emigrants by where they live: UN DESA International Migrant Stock 2024 (CC BY 3.0 IGO)."""
+        if not hasattr(self, "_ties"):
+            self._ties, self._ties_pop = {}, {}
+            try:
+                for n in json.load(open(wfile("base_nations.json"), encoding="utf-8"))["nations"]:
+                    self._ties_pop[n["iso3"]] = float(n["pop"] or 0) or None      # each place's people at the count
+                yrs = json.load(open(wfile("migrant_stock_pairs.json"), encoding="utf-8"))["years"]
+                code = {int(n["num"]): n["code"] for n in self.w["nations"].values() if str(n.get("num") or "").isdigit()}
+                for dn, on, m in yrs["2024"]:
+                    d, o = code.get(dn), code.get(on)
+                    if d and o and d != o:
+                        self._ties.setdefault(o, {})[d] = float(m)
+                for o, t in self._ties.items():                  # the 60 biggest communities: the rest rounds to nothing
+                    self._ties[o] = dict(sorted(t.items(), key=lambda kv: -kv[1])[:60])
+            except Exception:
+                self._ties = {}
+        return self._ties
 
     def fit_migration(self):
         """Once a simulated year: how the world's net migration by country compares with the real figures.
