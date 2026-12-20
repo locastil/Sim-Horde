@@ -523,7 +523,8 @@ REFORMS = [  # what it does, and a rough yearly cost to the government as % of G
 #   standard units between countries   edu / wealth: the education and wealth drivers, in standard units   gini: points
 #   off inequality   dens: crowding   hale: years of healthy life   stress: everyday stress (negative is less)
 REFORM_FX = dict(
-    health=dict(hale=1.0, stress=-0.01), min_wage=dict(income=1.0), free_school=dict(edu=0.3), parental_leave=dict(stress=-0.01),
+    health=dict(hale=1.0, stress=-0.01), min_wage=dict(income=1.5),   # was 1.0; Dec 19, 2026: direct evidence (Germany 2015: +0.15 points for those covered, Gulal & Ayaita 2020) is about +0.008 to +0.017 for a whole country
+    free_school=dict(edu=0.3), parental_leave=dict(stress=-0.01),
     pensions=dict(income=2.0), worker_rights=dict(stress=-0.01), housing=dict(dens=-0.05, stress=-0.01), equal_pay=dict(income=0.5),
     child_benefits=dict(income=1.5), unions=dict(wealth=-0.1), dv_law=dict(stress=-0.01), school_meals=dict(income=0.5),
     unemp_support=dict(stress=-0.015), job_training=dict(edu=0.1, unemp=0.05), four_day=dict(hours=-0.5),
