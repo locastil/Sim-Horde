@@ -444,8 +444,13 @@ CONFLICT_END = 0.075         # chance a civil conflict ends in a given year... p
 CONFLICT_END_M = 1 - (1 - 0.075) ** (1 / 12)
 # Good news. Things go right too, not only wrong: governments pass social reforms, protests win concessions,
 # corruption gets cleaned up, economies boom, harvests are good, debts are forgiven, sanctions are lifted after
-# talks, rivals make up, health campaigns and new technology reach people. World totals a year below are rough
-# first settings (not yet fitted to data, see the Model lab); each one eases stress (and the wish to leave) for a while.
+# talks, rivals make up, health campaigns and new technology reach people. World totals a year below; each one eases
+# stress (and the wish to leave) for a while. Checked against real counts (Dec 19, 2026), and all already matched:
+#   boom 4: about 83 sustained growth takeoffs in 1957-1992 among about 110 countries (Hausmann, Pritchett & Rodrik
+#           2005), about 2.4 a year, so about 4 for the world's 200
+#   health 4: countries that eliminated at least one tropical disease went from 42 (2020) to 63 (mid-2026) (WHO)
+#   relief 1.5: about 37 countries completed HIPC debt relief since 2000 (IMF), about 1.6 a year
+# reform, lift, rapprochement and tech are still rough first settings, with no real count to check them against.
 # anticorruption: 2 a year (Dec 8, 2026): countries whose Transparency International score rose 5+ points and held,
 # 2012-2023, about 2 a year (it was 4)
 GOOD_PER_YEAR = dict(reform=14.0, anticorruption=2.0, boom=4.0, relief=1.5, lift=1.5, rapprochement=1.0, health=4.0, tech=5.0)
@@ -577,13 +582,13 @@ AID_RELIEF = dict(stress=0.20, leave=1.0, stab=0.05)
 #  debt:        relief like the HIPC initiative: debt cut by 30%, and the freed money goes to services (poverty-reducing
 #               spending rose about 2 points of GDP under HIPC): less stress for two years.
 #  philanthropy: foundations' vaccination and disease programs (Gavi, the Global Fund): healthier lives, +0.3 years of
-#               healthy life while it runs, and a little less stress. Three years.
+#               healthy life while it runs. Three years.
 PROGRAMS = dict(
     cash=dict(months=24, fx=dict(income=2.0, gini=0.5, stress=-0.005)),
     mental=dict(months=36, fx=dict(stress=-0.01)),
     observers=dict(months=72, fx={}),
     debt=dict(months=24, fx=dict(stress=-0.01), cut=0.3),
-    philanthropy=dict(months=36, fx=dict(hale=0.3, stress=-0.005)))
+    philanthropy=dict(months=36, fx=dict(hale=0.3)))      # no stress cut: with one it came out twice the research size (program_size_test.py, Dec 19, 2026)
 # The United Nations (un_month): one body acting on the world's crises, on rules taken from how the real one works.
 #  - Humanitarian appeals (OCHA, WFP, UNHCR): every country in serious need gets an appeal, a year at a time, the
 #    neediest first, at most UN["appeals"] at once (about 40 in recent years); appeals are only about half funded
