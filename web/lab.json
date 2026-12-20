@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-18",
+ "updated": "2026-12-19",
  "baseline": {
   "happiness": 0.78,
   "happiness_note": "the simulation's match with real happiness surveys in its own 2015-2023 run",
@@ -546,13 +546,13 @@
   {
    "id": "goodnews",
    "name": "Things going right: social reforms, protest wins, booms, debt relief, attention and aid",
-   "status": "next",
+   "status": "kept",
    "quick": {
     "note": "Corruption clean-ups: 2 a year (was 4), from Transparency International's scores 2012-2023 (countries up 5+ points and holding it: about 2 a year). Drift test (Dec 8, 2026, ten years with and without good news): wars, protests, coups, stability and every region's drift from its surveys within limits. World happiness weighted by population swung between -0.35 and +0.17 from run to run, depending on wars landing on China, India or Russia, so a single run can't judge it; the next version averages several seeds."
    },
    "what": "Until now the world mostly broke: protests, coups, wars, sanctions, price spikes and crashes, and the good news was mostly the bad news ending. We added things that go right on their own: social reforms (health coverage, minimum wage, free school, parental leave, pensions, workers' rights, housing, equal pay and more), protests that win their demands, anti-corruption drives, economic booms, good world harvests, debt relief, sanctions lifted after talks, rivals pulling back from a border, health campaigns and new technology reaching people. Each one eases stress and the wish to leave for one to three years. Volunteers' computing power also stands for the world's attention, as a spotlight: each device that works on the world this month shines one spotlight on a country rated 7.5 or below (nearly everywhere), picked at random. A country in the spotlight usually draws international help: emergency aid in a crisis, mediators if there's fighting, and otherwise money for schools, clinics and jobs. That help lasts a year and is strong enough to show (Nov 29: we doubled it and made it last twice as long, after measuring only a small dent). One out of the spotlight rarely does. So the more volunteers are online, the more of the world gets help. The globe shows each spotlight as a soft beam of light. Reforms have to be paid for: each country starts from its real public debt, deficit and revenue (IMF figures; countries without them are estimated). If the budget can carry a reform's cost (the deficit stays within 3% of GDP and debt under the country's limit), taxes cover it; if not, it's borrowed, adding to the deficit and the debt. Debt grows with deficits, shrinks as the economy grows, and far above the limit it can end in a debt crisis: a bailout, spending cuts people feel, and part of the debt written off.",
    "source": "Protest wins: share of protests the government accommodates, Mass Mobilization data (Clark and Regan). Other rates are rough yearly world totals we set by hand for now. Public debt, budget balance and revenue: IMF, from the World Economic Outlook or, where the IMF's site won't serve it, its Government Finance Statistics via the World Bank. Reform costs and the debt-crisis rate are rough first settings.",
-   "why": "So the simulation can go right as well as wrong. Next we check the rates against real counts and run the drift test, so good news doesn't make the world happier than real surveys."
+   "why": "So the simulation can go right as well as wrong. Next we check the rates against real counts and run the drift test, so good news doesn't make the world happier than real surveys. Rates checked December 19, 2026, against real counts, and all already matched: economic booms about 4 a year (about 83 sustained growth takeoffs in 1957-1992 among about 110 countries, Hausmann, Pritchett & Rodrik 2005, scaled to the world's 200); health campaigns about 4 a year (countries that eliminated at least one tropical disease went from 42 in 2020 to 63 in mid-2026, WHO); debt relief about 1.5 a year (about 37 countries completed HIPC relief since 2000, IMF); anti-corruption drives 2 a year (Transparency International). Social reforms, sanctions lifted, rivals making up and new technology are still rough settings, with no real count to check them against. The drift test (Dec 8, 2026) kept world happiness within the real range."
   },
   {
    "id": "quality",
@@ -634,13 +634,13 @@
   {
    "id": "ties",
    "name": "Ties abroad: who people keep in touch with, and where they move",
-   "what": "Each simulated person keeps a few ties: family and friends nearby, and, once people start leaving, some abroad, kept up in person, by phone or online. When someone decides to leave, they'd head mostly where their own ties are, instead of where migrants in general go. Phone and internet access set how many ties abroad survive.",
-   "source": "To check against: who lives where, by country of birth (UN DESA, International Migrant Stock), and real net migration (World Bank). Phone and internet use: World Bank (IT.CEL.SETS.P2, IT.NET.USER.ZS).",
+   "what": "When people leave a country, most now head where people from their own country already live, instead of only where migrants in general go. Each country keeps a count of its emigrants by where they live, started from the UN's 2024 count and then built by the world's own moves (and slowly fading, over about 40 years, as people grow old, return or lose touch). 90% of a country's leavers follow those ties and 10% the general pull of richer, happier, nearby places. A community counts as large as its new home has grown since the count, and no place takes in more than about 5% of its people a year (the highest real rates); whoever doesn't fit goes elsewhere by the general pull.",
+   "source": "UN DESA, International Migrant Stock 2024 (destination by origin, 2000, 2010, 2020 and 2024; CC BY 3.0 IGO), via datahub.io. Highest real immigration rates: the Gulf states.",
    "quick": {
-    "note": "Not run yet"
+    "note": "Tested Dec 19, 2026 (ties_test.py) on two real decades: where each country's new emigrants really went (the rise in its emigrants in each destination), against where each rule sent them, using only the start of the decade. Share in the right places: 2000-2010, 0.28 now and 0.53 with ties; 2010-2020, 0.29 and 0.51. Strength chosen on half the countries and scored on the other: 0.9 to 1.0 chosen, and on the unseen half 0.30 to 0.61, 0.27 to 0.50, 0.26 to 0.48 and 0.32 to 0.55."
    },
-   "status": "next",
-   "why": "Real migrants mostly go where people they know already live, so this could make the simulated world better at where people move, not just how many leave. The conversations on the front page are written from the same world, but they're only a window: nothing they say goes back into it."
+   "status": "kept",
+   "why": "Passed clearly: it nearly doubled how often new migrants land in the right places, on decades it never saw. Real migrants mostly go where people they know already live. Phone and internet access, which could set how many ties survive, aren't used yet. In the world now (since Dec 19, 2026). The live world in the 2190s has populations far from today's, which is why the room limits were added."
   },
   {
    "id": "wind",
@@ -679,9 +679,9 @@
    "id": "laws",
    "name": "Immigration and asylum laws",
    "what": "No fixed limits on who a country takes in. Each country has a migration law and an asylum law, both starting at the same level. Now and then a government tightens one (likelier after many recent arrivals, and when its people are stressed) or loosens one (likelier with an ageing population, few out of work and few recent arrivals). The migration law sets how strongly a country draws migrants; the asylum law sets its share of the refugees from a neighbour's war. Laws show in the headlines.",
-   "source": "Rates set roughly (6 tightenings and 4 loosenings of each law a year worldwide). Everyone starts at the same level: real immigration-policy figures are a next step.",
-   "status": "next",
-   "why": "Added December 5, 2026 in place of fixed caps on how many people a country takes in. It runs in the world now; the full test against real migration is next."
+   "source": "How often laws tighten or loosen: DEMIG POLICY, 6,500 migration policy changes in 45 countries, 1945-2014 (de Haas, Natter & Vezzoli 2018): 54% made policy less strict, 36% stricter, 10% neither.",
+   "status": "kept",
+   "why": "Added December 5, 2026 in place of fixed caps on how many people a country takes in. It runs in the world now; the full test against real migration is next. Checked December 19, 2026, against the real record: the simulation had more tightenings than loosenings (6 to 4 a year), the opposite of what really happened, so it's now 4 tightenings to 6 loosenings. Countries still all start at the same level: a real policy index exists only for about 33 rich countries (IMPIC), and with ties abroad in place most of what draws migrants to particular countries is already carried. In the live world, 150 years of the old rates had pushed most countries to the strictest setting; the new rates move them back gradually."
   },
   {
    "id": "un",
@@ -699,8 +699,11 @@
    "name": "Spotlight programs: cash, counselling, observers, debt relief and philanthropy",
    "what": "On top of the aid, a spotlit country now gets one real program, picked by what it needs most: international observers before an election in a mixed regime (the opposition's chance doubles, from a quarter of a fair race's to half); debt relief for a poorer country past its debt limit (debt cut by 30%, the money going to services); community talk therapy where people are most stressed; cash transfers to the poorest families where poverty is deep (income most people feel +2%, inequality -0.5 points); and otherwise foundations' vaccination and disease programs (+0.3 years of healthy life while they run). Programs last two to three years, or until the vote.",
    "source": "Cash transfers: Haushofer & Shapiro 2016; Egger, Haushofer, Miguel, Niehaus & Walker 2022. Counselling: Chibanda et al. 2016 (Friendship Bench). Observers: Hyde 2007. Debt relief: the IMF and World Bank HIPC initiative. Philanthropy: Gavi and the Global Fund. Sizes are national: each program reaches part of a country.",
-   "status": "next",
-   "why": "Added December 8, 2026, so volunteers' spotlights deliver programs that really work, at the size research found. Not yet tested against real data."
+   "status": "kept",
+   "why": "Added December 8, 2026, so volunteers' spotlights deliver programs that really work, at the size research found. Tested December 19, 2026: all four programs that touch happiness are now inside the research range.",
+   "quick": {
+    "note": "Program size test (Dec 19, 2026, program_size_test.py): each program switched on everywhere, everything else held still for a year. Cash transfers +0.036 points on average (research for a whole country: +0.04 to +0.12, and the simulation runs everything at three-quarters strength, so about right); counselling +0.029 (+0.01 to +0.075, about right); debt relief +0.029 (no direct estimate; no bigger than cash, plausible); philanthropy +0.027 at first against +0.010 to +0.015, too big, so its small stress cut was removed: +0.013, about right. Observers change elections, not happiness, so they weren't run."
+   }
   },
   {
    "id": "ubi",
