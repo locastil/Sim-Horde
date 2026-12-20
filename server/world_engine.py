@@ -253,6 +253,18 @@ ANCHOR_MEMORY = 1 / 96                     # how fast the settling level follows
 #    follows the simulated pull of each place (richer, happier, at peace) and the diaspora that has built up there
 #  - a country's usual growth follows its own simulated growth, with a long memory
 OWN_WORLD = True
+# Births and deaths (Dec 19, 2026): each country's natural growth is what real countries at its income have (the
+# median in its income band), by the UN's projection for the year (World Population Prospects 2024, medium; 2100's
+# after 2100), plus its own difference at the start, fading over NAT_CURVE years. Before, the rate only fell with each
+# doubling of income, without a floor until -2%: countries that stayed poor kept high birth rates forever, rich ones
+# slid to -2% a year (and that -2% added 2 points a year to their income per person: China reached $8 million each by
+# 2191). Real today: about +3% a year in the poorest countries, about 0 above $25,000 a person.
+NAT_CURVE = 25
+# NAT_DRIFT: how much of the UN's fall over time at each income level is added on top of countries getting richer (the
+# UN's projection already expects them to): checked from today's real countries with income per person growing 2% a
+# year, 0.5 gives 9.67 billion people in 2050, 10.38 in 2080 and 10.40 in 2100 (UN: 9.66, 10.29 at the peak, 10.18);
+# all of it gave 9.3 at the peak, none of it 13.7 in 2100.
+NAT_DRIFT = 0.5
 BIRTH_TRANSITION = 0.7                     # percentage points of natural growth lost per e-fold rise in income
 GROWTH_MEMORY = 1 / 120                    # how fast usual growth follows the country's own simulated growth, a month
 REFUGEE_CAP = {1: 3.0, 2: REFUGEE_MAX}       # per 1,000 people a year
@@ -3249,6 +3261,40 @@ class World:
         y = min(ys, key=lambda k: abs(int(k) - year))
         return max(-2.0, min(4.0, float(ys[y])))
 
+    def nat_curve(self, year, gdp):
+        """Births minus deaths (percent a year) for a country of this income in this year: the median of real countries
+        in its income band (World Bank income per person, 2023 bands), by the UN's projection for that year (2100 past it)."""
+        if not hasattr(self, "_natc"):
+            self._natc = {}
+            raw = self.raw_nations()
+            B = getattr(self, "_births", None) or (self.natural_rate("USA", 2023) is not None and self._births) or {}
+            edges = (0, 1500, 3000, 6000, 12000, 25000, 50000, 1e12)
+            self._natx = [math.log(x) for x in (1000, 2100, 4200, 8500, 17000, 35000, 70000)]
+            self._natb = [[c for c, r in raw.items() if r.get("gdp") and edges[i] <= r["gdp"] < edges[i + 1] and c in B] for i in range(7)]
+            self._natB = B
+        y = max(2023, min(2100, int(year)))
+        ys = self._natc.get(y)
+        if ys is None:
+            ys = []
+            for cs in self._natb:
+                v = sorted(float(self._natB[c][str(y)]) for c in cs if str(y) in self._natB[c])
+                ys.append(v[len(v) // 2] if v else (ys[-1] if ys else 2.0))
+            for i in range(1, len(ys)):                  # never higher at a higher income
+                ys[i] = min(ys[i], ys[i - 1])
+            self._natc[y] = ys
+        x, X = math.log(max(100.0, gdp)), self._natx
+        def at(v):
+            if x <= X[0]:
+                return v[0]
+            if x >= X[-1]:
+                return v[-1]
+            i = max(k for k in range(len(X)) if X[k] <= x)
+            return v[i] + (v[i + 1] - v[i]) * (x - X[i]) / (X[i + 1] - X[i])
+        if y == 2023:
+            return at(ys)
+        base = self.nat_curve(2023, gdp)
+        return base + NAT_DRIFT * (at(ys) - base)
+
     def grow(self, months=1, usual=False):
         """Each month, every country's conditions move with its own simulated economy, so years of growth reach
         people's lives: income per person grows with the country's growth less its population growth (estimated from
@@ -3271,8 +3317,16 @@ class World:
                         n["gdp0"] = (n.get("life") or {}).get("gdp")
                     if n.get("nat0") is not None:
                         g0, g1 = n.get("gdp0"), (n.get("life") or {}).get("gdp")
-                        drop = FLOW * BIRTH_TRANSITION * math.log(g1 / g0) if g0 and g1 else 0.0
-                        nat = max(-2.0, min(4.0, n["nat0"] - max(0.0, drop)))
+                        if NAT_CURVE and g0 and g1:
+                            # births minus deaths as real countries at that income have them (see NAT_CURVE), plus the
+                            # country's own difference at the start, fading over NAT_CURVE years
+                            y0 = (self.w.get("start") or [2026])[0]
+                            if n.get("nat_off") is None:
+                                n["nat_off"] = round(n["nat0"] - self.nat_curve(y0, g0), 3)
+                            nat = max(-2.0, min(4.0, self.nat_curve(year, g1) + n["nat_off"] * math.exp(-max(0, year - y0) / NAT_CURVE)))
+                        else:
+                            drop = FLOW * BIRTH_TRANSITION * math.log(g1 / g0) if g0 and g1 else 0.0
+                            nat = max(-2.0, min(4.0, n["nat0"] - max(0.0, drop)))
                 else:
                     nat = self.natural_rate(c, year)
             if nat is not None:
