@@ -5,10 +5,10 @@
 //  - what the sea's warmth does to the weather is in ocean.js (it uses these currents); the ripples here are carried by
 //    the same real currents.
 // Drawn the way you'd sketch water by hand (Dec 20, 2026, at the owner's request: "simple... like (((" ): little
-// groups of thin curved ripple marks, no shading or gloss. The marks curve along the currents' own flow lines (the
-// stream function of the real currents, ocean/stream.json), so they wrap round the gyres and bunch up along fast
-// currents, and drift slowly. About the same size on screen at any zoom. (Streaks of light, a wave pattern, a sun
-// glint and glossy ripples came first, and were taken out.)
+// groups of three curved ripple marks scattered over the sea, each turned to face the way the real current flows
+// there (from the stream function of the real currents, ocean/stream.json), in the sea's own colour made lighter. No
+// shading or gloss. About the same size on screen at any zoom. (Streaks of light, a wave pattern, a sun glint,
+// glossy ripples and long flow lines came first, and were taken out.)
 import * as THREE from "/vendor/three.min.js";
 import { SUN } from "/sun.js";
 import { countryIds } from "/lights.js";
@@ -55,39 +55,48 @@ void main() {
 }`;
 const SWIRL_F = `
 #include <logdepthbuf_pars_fragment>
-uniform sampler2D uLand; uniform sampler2D uPsi; uniform sampler2D uCloud; uniform vec3 uSun;
-uniform float uOpacity, uHasCloud, uLandOk, uRings, uPatch, uTime;
+uniform sampler2D uLand; uniform sampler2D uPsi; uniform sampler2D uCloud; uniform sampler2D uBase; uniform vec3 uSun;
+uniform float uOpacity, uHasCloud, uLandOk, uHasBase, uCell, uTime;
 varying vec3 vP; varying vec2 vUv; varying vec3 vCam;
 const float PI = 3.14159265;
 float psiAt(float lat, float lon) { return texture2D(uPsi, vec2(mod(lon - 20.0, 360.0) / 360.0 + 0.5 / 360.0, (80.0 - lat + 0.5) / 161.0)).r; }
-float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-float vnoise(vec3 p) {
-  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
-             mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}
+float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
   #include <logdepthbuf_fragment>
   vec3 up = normalize(vP);
   float lat = asin(clamp(up.y, -1.0, 1.0)) * 180.0 / PI;
   float lon = atan(up.z, -up.x) * 180.0 / PI - 180.0;
-  if (abs(lat) > 79.0) discard;
+  if (abs(lat) > 76.0) discard;
   float sea = uLandOk > 0.5 ? 1.0 - smoothstep(0.3, 0.7, texture2D(uLand, vUv).r) : 0.0;
   if (sea < 0.01) discard;
-  // the marks lie along the flow lines: one every so often across the current, drifting slowly
-  float k = psiAt(lat, lon) * uRings / (2.0 * PI) - uTime * 0.12;
-  float fw = fwidth(k);
-  if (fw > 0.6) discard;                                      // too close together to draw here
-  float d = abs(fract(k + 0.5) - 0.5);                         // 0 on a mark
-  float line = 1.0 - smoothstep(0.0, fw * 1.3, d);
-  // only short groups of marks, like ((( here and there, not whole lines
-  float g = vnoise(vP * uPatch) * 0.7 + vnoise(vP * uPatch * 2.3 + 7.0) * 0.3;
-  float group = smoothstep(0.58, 0.66, g);
-  float a = line * group * (1.0 - smoothstep(0.3, 0.6, fw));
+  // the sea in cells about the size of a mark; some cells get a mark, at a random spot in the cell
+  float cl = max(0.2, cos(lat * PI / 180.0));
+  vec2 q = vec2(lon * cl, lat);
+  vec2 cell = floor(q / uCell);
+  float h = hash2(cell);
+  if (h < 0.5) discard;
+  vec2 mid = (cell + 0.5 + (vec2(hash2(cell + 3.1), hash2(cell + 7.7)) - 0.5) * 0.35) * uCell;
+  // which way the current runs at the mark (along the flow lines of the real currents)
+  float mlon = mid.x / cl, mlat = mid.y;
+  float gx = (psiAt(mlat, mlon + 1.5) - psiAt(mlat, mlon - 1.5)) / cl / 3.0;
+  float gy = (psiAt(mlat + 1.5, mlon) - psiAt(mlat - 1.5, mlon)) / 3.0;
+  vec2 f = vec2(-gy, gx);
+  f = length(f) > 1e-7 ? normalize(f) : vec2(1.0, 0.0);
+  // (((: three arcs around a point just behind the mark, on the side the water is heading
+  vec2 p = q - (mid - f * uCell * 0.22);
+  float r = length(p) / (uCell * 0.14);
+  float facing = dot(p / max(1e-6, length(p)), f);
+  float n = clamp(floor(r + 0.5), 1.0, 3.0);
+  float line = 1.0 - smoothstep(0.0, fwidth(r) * 1.2 + 0.06, abs(r - n));
+  float a = line * smoothstep(0.45, 0.7, facing) * step(0.5, r) * step(r, 3.5);
   if (a < 0.01) discard;
-  float day = clamp(dot(up, uSun) * 4.0 + 0.5, 0.35, 1.0);
+  // the sea's own colour under the mark, made lighter
+  vec3 base = uHasBase > 0.5 ? texture2D(uBase, vUv).rgb : vec3(0.06, 0.16, 0.32);
+  vec3 col = mix(base, vec3(1.0), 0.35) * 1.15;
+  float day = clamp(dot(up, uSun) * 4.0 + 0.5, 0.4, 1.0);
   if (uHasCloud > 0.5) a *= 1.0 - 0.9 * smoothstep(0.06, 0.8, texture2D(uCloud, vUv).r);
-  gl_FragColor = vec4(vec3(0.86, 0.94, 1.0), 0.55 * a * day * sea * uOpacity);
+  gl_FragColor = vec4(col * day, 0.8 * a * sea * uOpacity);
+  #include <colorspace_fragment>
 }`;
 
 let psiP = null;
@@ -104,7 +113,7 @@ export function addCurrents(world, tier, renderer) {
   const blank = new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType); blank.needsUpdate = true;
   const U = {
     uLand: { value: blank }, uPsi: { value: blank }, uCloud: { value: null }, uSun: SUN.uSun, uOpacity: { value: 0 },
-    uHasCloud: { value: 0 }, uLandOk: { value: 0 }, uRings: { value: 60 }, uPatch: { value: 60 }, uTime: { value: 0 },
+    uHasCloud: { value: 0 }, uLandOk: { value: 0 }, uCell: { value: 3 }, uTime: { value: 0 }, uBase: { value: null }, uHasBase: { value: 0 },
   };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: SWIRL_V, fragmentShader: SWIRL_F, transparent: true, depthWrite: false });
   // a little above the sea and finely divided: a coarser sphere dips below the globe's own between its corners
@@ -134,12 +143,12 @@ export function addCurrents(world, tier, renderer) {
     setWorld() {},
     setWinds() {},
     setClouds(t) { U.uCloud.value = t; U.uHasCloud.value = t ? 1 : 0; },
+    setBase(t) { U.uBase.value = t; U.uHasBase.value = t ? 1 : 0; },         // the globe's own picture, for the sea's colour
     update(dt, alt) {
       const want = ready && U.uLandOk.value ? 1 : 0;
       opacity += (want - opacity) * 0.05; U.uOpacity.value = opacity; mesh.visible = opacity > 0.01;
       U.uTime.value += Math.min(0.1, dt || 0);
-      U.uRings.value = 17 / Math.max(0.02, alt);             // more marks as you zoom in, about the same spacing on screen
-      U.uPatch.value = 22 / Math.max(0.02, alt);             // and the groups of marks too
+      U.uCell.value = Math.max(0.02, Math.min(8, 2.2 * alt));    // degrees: marks about the same size on screen at any zoom
     },
     dispose() { gone = true; world.remove(mesh); mesh.geometry.dispose(); mat.dispose(); },
   };

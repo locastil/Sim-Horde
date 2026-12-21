@@ -437,7 +437,8 @@ export function mountGlobe(root, opts = {}) {
     if (future) future.dispose();
     future = addFuture(world); if (tdata.globe) future.set(tdata.globe.projects);   // the simulated world's building projects (future.js)
     if (currents) currents.dispose();
-    currents = addCurrents(world, tier, renderer); if (tdata.globe) { currents.setWorld(tdata.globe); setEnso(tdata.globe.enso); }   // ocean currents: real to start, then simulated (currents.js)
+    currents = addCurrents(world, tier, renderer); if (tdata.globe) { currents.setWorld(tdata.globe); setEnso(tdata.globe.enso); }
+    currents.setBase(tex);   // ocean currents: real to start, then simulated (currents.js)
     if (nuclear) nuclear.dispose();
     nuclear = addNuclear(world);                               // where nuclear weapons fell: destroyed cities, closed fallout rings (nuclear.js)
     lights = addLights(world, tier);                          // light pollution: the real night lights, faint (lights.js)
