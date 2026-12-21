@@ -6,7 +6,7 @@
 //    the same real currents.
 // Drawn the way you'd sketch water by hand (Dec 20, 2026, at the owner's request: "simple... like (((" ): little
 // groups of three curved ripple marks scattered over the sea, each turned to face the way the real current flows
-// there (from the stream function of the real currents, ocean/stream.json), in the sea's own colour made lighter. No
+// there (from the stream function of the real currents, ocean/stream.json), in a darker ocean blue. No
 // shading or gloss. About the same size on screen at any zoom. (Streaks of light, a wave pattern, a sun glint,
 // glossy ripples and long flow lines came first, and were taken out.)
 import * as THREE from "/vendor/three.min.js";
@@ -90,9 +90,9 @@ void main() {
   float line = 1.0 - smoothstep(0.0, fwidth(r) * 1.2 + 0.06, abs(r - n));
   float a = line * smoothstep(0.45, 0.7, facing) * step(0.5, r) * step(r, 3.5);
   if (a < 0.01) discard;
-  // the sea's own colour under the mark, made lighter
+  // a darker ocean blue, blended with the sea's own colour under the mark
   vec3 base = uHasBase > 0.5 ? texture2D(uBase, vUv).rgb : vec3(0.06, 0.16, 0.32);
-  vec3 col = mix(base, vec3(1.0), 0.35) * 1.15;
+  vec3 col = mix(base, vec3(0.05, 0.16, 0.38), 0.6);
   float day = clamp(dot(up, uSun) * 4.0 + 0.5, 0.4, 1.0);
   if (uHasCloud > 0.5) a *= 1.0 - 0.9 * smoothstep(0.06, 0.8, texture2D(uCloud, vUv).r);
   gl_FragColor = vec4(col * day, 0.8 * a * sea * uOpacity);
