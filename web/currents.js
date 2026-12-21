@@ -4,12 +4,11 @@
 //    the Gulf Stream, the Kuroshio, the equatorial currents, the Antarctic Circumpolar Current and the rest.
 //  - what the sea's warmth does to the weather is in ocean.js (it uses these currents); the ripples here are carried by
 //    the same real currents.
-// Drawn as glossy ripples that swirl with the currents (Dec 20, 2026, after the owner's pictures of rippling water;
-// streaks of light, a drawn wave pattern and a sun glint came first). The ripples' crests follow the currents' own
-// flow lines (the stream function of the real currents, ocean/stream.json), so they ring the great gyres, crowd
-// together where the water runs fast (the Gulf Stream, the Kuroshio, the Agulhas) and spread out where it is slow,
-// and they roll slowly outward. Shaded like water: deep blue in the troughs, bright along the crests. A picture of
-// the flow, about the same size on screen at any zoom, not the real size of waves.
+// Drawn the way you'd sketch water by hand (Dec 20, 2026, at the owner's request: "simple... like (((" ): little
+// groups of thin curved ripple marks, no shading or gloss. The marks curve along the currents' own flow lines (the
+// stream function of the real currents, ocean/stream.json), so they wrap round the gyres and bunch up along fast
+// currents, and drift slowly. About the same size on screen at any zoom. (Streaks of light, a wave pattern, a sun
+// glint and glossy ripples came first, and were taken out.)
 import * as THREE from "/vendor/three.min.js";
 import { SUN } from "/sun.js";
 import { countryIds } from "/lights.js";
@@ -57,10 +56,16 @@ void main() {
 const SWIRL_F = `
 #include <logdepthbuf_pars_fragment>
 uniform sampler2D uLand; uniform sampler2D uPsi; uniform sampler2D uCloud; uniform vec3 uSun;
-uniform float uOpacity, uHasCloud, uLandOk, uRings, uTime;
+uniform float uOpacity, uHasCloud, uLandOk, uRings, uPatch, uTime;
 varying vec3 vP; varying vec2 vUv; varying vec3 vCam;
 const float PI = 3.14159265;
 float psiAt(float lat, float lon) { return texture2D(uPsi, vec2(mod(lon - 20.0, 360.0) / 360.0 + 0.5 / 360.0, (80.0 - lat + 0.5) / 161.0)).r; }
+float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float vnoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
 void main() {
   #include <logdepthbuf_fragment>
   vec3 up = normalize(vP);
@@ -69,31 +74,20 @@ void main() {
   if (abs(lat) > 79.0) discard;
   float sea = uLandOk > 0.5 ? 1.0 - smoothstep(0.3, 0.7, texture2D(uLand, vUv).r) : 0.0;
   if (sea < 0.01) discard;
-  // the flow lines: the stream function and which way it rises (across the current)
-  float psi = psiAt(lat, lon);
-  float gx = (psiAt(lat, lon + 1.5) - psiAt(lat, lon - 1.5)) / max(0.1, cos(lat * PI / 180.0)) / 3.0;
-  float gy = (psiAt(lat + 1.5, lon) - psiAt(lat - 1.5, lon)) / 3.0;
-  vec3 north = normalize(vec3(0.0, 1.0, 0.0) - up * up.y + vec3(1e-5, 0.0, 0.0)), east = cross(north, up);
-  float gl = length(vec2(gx, gy));
-  vec3 across = gl > 1e-7 ? normalize(east * gx + north * gy) : east;
-  // ripples along the flow lines, rolling slowly outward; faded where they'd be too close together to draw
-  float ph = psi * uRings - uTime * 0.8;
-  float fw = fwidth(ph);
-  float amp = (1.0 - smoothstep(0.8, 2.2, fw)) * smoothstep(0.0, 0.02, gl * uRings);
-  vec3 n = normalize(up + 0.6 * amp * cos(ph) * across);
-  // lit like the pictures of water: a soft light from above and the sun, deep blue between, bright on the crests
-  vec3 V = normalize(vCam - vP);
-  vec3 Lk = normalize(up * 0.7 + north * 0.5 + east * 0.2);
-  float shade = dot(n, Lk) - dot(up, Lk);
-  vec3 R = reflect(-V, n);
-  float hi = pow(max(dot(R, Lk), 0.0), 24.0) + 0.5 * pow(max(dot(R, uSun), 0.0), 60.0) * step(0.0, dot(up, uSun));
-  float day = clamp(dot(up, uSun) * 4.0 + 0.45, 0.25, 1.0);
-  vec3 deep = vec3(0.04, 0.16, 0.38), light = vec3(0.72, 0.86, 1.0);
-  vec3 col = mix(deep, light, clamp(0.5 + shade * 2.2, 0.0, 1.0));
-  col += vec3(1.0) * hi * amp * 0.9;
-  float a = (0.06 + 0.5 * amp * abs(shade) + 0.55 * hi * amp) * day;
+  // the marks lie along the flow lines: one every so often across the current, drifting slowly
+  float k = psiAt(lat, lon) * uRings / (2.0 * PI) - uTime * 0.12;
+  float fw = fwidth(k);
+  if (fw > 0.6) discard;                                      // too close together to draw here
+  float d = abs(fract(k + 0.5) - 0.5);                         // 0 on a mark
+  float line = 1.0 - smoothstep(0.0, fw * 1.3, d);
+  // only short groups of marks, like ((( here and there, not whole lines
+  float g = vnoise(vP * uPatch) * 0.7 + vnoise(vP * uPatch * 2.3 + 7.0) * 0.3;
+  float group = smoothstep(0.58, 0.66, g);
+  float a = line * group * (1.0 - smoothstep(0.3, 0.6, fw));
+  if (a < 0.01) discard;
+  float day = clamp(dot(up, uSun) * 4.0 + 0.5, 0.35, 1.0);
   if (uHasCloud > 0.5) a *= 1.0 - 0.9 * smoothstep(0.06, 0.8, texture2D(uCloud, vUv).r);
-  gl_FragColor = vec4(col, clamp(a, 0.0, 0.6) * sea * uOpacity);
+  gl_FragColor = vec4(vec3(0.86, 0.94, 1.0), 0.55 * a * day * sea * uOpacity);
 }`;
 
 let psiP = null;
@@ -110,7 +104,7 @@ export function addCurrents(world, tier, renderer) {
   const blank = new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType); blank.needsUpdate = true;
   const U = {
     uLand: { value: blank }, uPsi: { value: blank }, uCloud: { value: null }, uSun: SUN.uSun, uOpacity: { value: 0 },
-    uHasCloud: { value: 0 }, uLandOk: { value: 0 }, uRings: { value: 60 }, uTime: { value: 0 },
+    uHasCloud: { value: 0 }, uLandOk: { value: 0 }, uRings: { value: 60 }, uPatch: { value: 60 }, uTime: { value: 0 },
   };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: SWIRL_V, fragmentShader: SWIRL_F, transparent: true, depthWrite: false });
   // a little above the sea and finely divided: a coarser sphere dips below the globe's own between its corners
@@ -144,7 +138,8 @@ export function addCurrents(world, tier, renderer) {
       const want = ready && U.uLandOk.value ? 1 : 0;
       opacity += (want - opacity) * 0.05; U.uOpacity.value = opacity; mesh.visible = opacity > 0.01;
       U.uTime.value += Math.min(0.1, dt || 0);
-      U.uRings.value = 17 / Math.max(0.02, alt);             // more rings as you zoom in, about the same spacing on screen
+      U.uRings.value = 17 / Math.max(0.02, alt);             // more marks as you zoom in, about the same spacing on screen
+      U.uPatch.value = 22 / Math.max(0.02, alt);             // and the groups of marks too
     },
     dispose() { gone = true; world.remove(mesh); mesh.geometry.dispose(); mat.dispose(); },
   };
