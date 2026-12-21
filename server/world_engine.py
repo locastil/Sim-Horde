@@ -137,7 +137,10 @@ TRAJECTORY = 0.75
 # Tested on 2012-2024 (153 countries): error in income per person 0.222 against 0.361 for fixed paces.
 # pull: share of the way a year (0.35 tested best). help: a game rule, not from data: a helper's spotlight draws this
 # much extra investment (% of GDP) while it lasts.
-DEVELOPMENT = dict(on=True, pull=0.35, help=2.0)
+# world_pace: the average the targets are centred on, the real 2012-2024 average growth of 195 countries' economies
+# (World Bank, income per person times people: 2.66% a year, 1.50% per person). Before Dec 20, 2026 it was the
+# simulation's own current average, which drifted down to 0.8% by 2191.
+DEVELOPMENT = dict(on=True, pull=0.35, help=2.0, world_pace=2.66)
 # the future made visible (Dec 18, 2026), so a world in 2150 doesn't look like 2026:
 #  - city lights: each country's night lights scale with its whole economy (income per person times people) since the
 #    start, to the power 1.5: nights brighten about 1.5% for each 1% of GDP (Beyer, Hu and Yao, IMF/World Bank, VIIRS).
@@ -271,6 +274,15 @@ NAT_CURVE = 25
 # year, 0.5 gives 9.67 billion people in 2050, 10.38 in 2080 and 10.40 in 2100 (UN: 9.66, 10.29 at the peak, 10.18);
 # all of it gave 9.3 at the peak, none of it 13.7 in 2100.
 NAT_DRIFT = 0.5
+# NAT_LATE (Dec 20, 2026): the UN's projection ends in 2100; after it, birth rates at every income keep converging on
+# the richest countries' level, over about this many years (the UN's long-range projections to 2300 assumed fertility
+# converging everywhere). Before, the poorest kept 2100's +1.6% a year forever.
+NAT_LATE = 50
+# SUBSIST: a survival income (income per person a year, as the simulation counts it): below it, people can't live
+# on what there is, so a population stops growing and shrinks (1 point a year more deaths for each e-fold below it).
+# A sanity rule, not measured: the poorest real countries today have about $800-1,000 a person (PPP). Before, the
+# simulation had Mozambique at $17 a person with its population still growing 1.6% a year.
+SUBSIST = 1000.0
 BIRTH_TRANSITION = 0.7                     # percentage points of natural growth lost per e-fold rise in income
 GROWTH_MEMORY = 1 / 120                    # how fast usual growth follows the country's own simulated growth, a month
 REFUGEE_CAP = {1: 3.0, 2: REFUGEE_MAX}       # per 1,000 people a year
@@ -1228,7 +1240,9 @@ class World:
             return {}
         # centred so the average target equals today's average usual pace, also where targets meet the limits
         # (-1% and 8% a year): the shift is found in a few steps
-        um = sum(n["econ"]["usual"] for n in live if n["code"] in rule) / len(rule)
+        # the real world's average pace (DEVELOPMENT["world_pace"]); it was today's average in the simulation, which
+        # drifted down for 165 years until rich economies shrank every year (Dec 20, 2026)
+        um = DEVELOPMENT.get("world_pace") or sum(n["econ"]["usual"] for n in live if n["code"] in rule) / len(rule)
         off = um - sum(rule.values()) / len(rule)
         clip = lambda x: max(-1.0, min(8.0, x))
         for _ in range(30):
@@ -3299,6 +3313,7 @@ class World:
             self._natx = [math.log(x) for x in (1000, 2100, 4200, 8500, 17000, 35000, 70000)]
             self._natb = [[c for c, r in raw.items() if r.get("gdp") and edges[i] <= r["gdp"] < edges[i + 1] and c in B] for i in range(7)]
             self._natB = B
+        late = max(0, int(year) - 2100)
         y = max(2023, min(2100, int(year)))
         ys = self._natc.get(y)
         if ys is None:
@@ -3320,7 +3335,12 @@ class World:
         if y == 2023:
             return at(ys)
         base = self.nat_curve(2023, gdp)
-        return base + NAT_DRIFT * (at(ys) - base)
+        v = base + NAT_DRIFT * (at(ys) - base)
+        if late:          # after 2100, every income level keeps converging on the richest's (NAT_LATE years)
+            r0 = self._natc[2023][-1]
+            rich = r0 + NAT_DRIFT * (ys[-1] - r0)
+            v = rich + (v - rich) * math.exp(-late / NAT_LATE)
+        return v
 
     def grow(self, months=1, usual=False):
         """Each month, every country's conditions move with its own simulated economy, so years of growth reach
@@ -3350,7 +3370,10 @@ class World:
                             y0 = (self.w.get("start") or [2026])[0]
                             if n.get("nat_off") is None:
                                 n["nat_off"] = round(n["nat0"] - self.nat_curve(y0, g0), 3)
-                            nat = max(-2.0, min(4.0, self.nat_curve(year, g1) + n["nat_off"] * math.exp(-max(0, year - y0) / NAT_CURVE)))
+                            nat = self.nat_curve(year, g1) + n["nat_off"] * math.exp(-max(0, year - y0) / NAT_CURVE)
+                            if g1 < SUBSIST:            # below a survival income, deaths rise (see SUBSIST)
+                                nat = min(nat, 0.0) - 1.0 * math.log(SUBSIST / max(1.0, g1))
+                            nat = max(-2.0, min(4.0, nat))
                         else:
                             drop = FLOW * BIRTH_TRANSITION * math.log(g1 / g0) if g0 and g1 else 0.0
                             nat = max(-2.0, min(4.0, n["nat0"] - max(0.0, drop)))
