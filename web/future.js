@@ -83,7 +83,13 @@ export function addFuture(world) {
           const hex = []; for (let i = 0; i < 6; i++) { const t = i * Math.PI / 3; hex.push(new THREE.Vector3(Math.cos(t), Math.sin(t), 0).multiplyScalar(SEA_R * k * 1.08)); }
           const rim = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(hex),
             new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.9, depthWrite: false }));
-          for (const o of [deck, rim]) { o.position.copy(c); o.lookAt(c.clone().multiplyScalar(2)); group.add(o); }
+          // a ring of buildings and a park in the middle, a little above the deck
+          const ring = new THREE.Mesh(new THREE.RingGeometry(SEA_R * k * 0.38, SEA_R * k * 0.78, 6),
+            new THREE.MeshBasicMaterial({ color: 0x8a949e, transparent: true, opacity: state ? 0.95 : 0.4, depthWrite: false, side: THREE.DoubleSide }));
+          const park = new THREE.Mesh(new THREE.CircleGeometry(SEA_R * k * 0.3, 24),
+            new THREE.MeshBasicMaterial({ color: 0x5f8f5a, transparent: true, opacity: state ? 0.95 : 0.0, depthWrite: false, side: THREE.DoubleSide }));
+          ring.position.copy(pos(a[0], a[1], 1.00045)); park.position.copy(pos(a[0], a[1], 1.0005));
+          for (const o of [deck, rim, ring, park]) { if (o !== ring && o !== park) o.position.copy(c); o.lookAt(o.position.clone().multiplyScalar(2)); group.add(o); }
           if (!state) building.push(rim.material);
         }
         const p = pos(a[0], a[1]); P.push(p.x, p.y, p.z);
