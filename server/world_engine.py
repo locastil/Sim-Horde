@@ -1225,6 +1225,9 @@ class World:
                 continue
             c = C.get(n["code"]) or {}
             ly = math.log(L["gdp"] * (c.get("ppp", r["gdp"]) / r["gdp"]))       # income per person now, real PPP scale
+            # only within the incomes the rule was measured on (real countries, $1,048 to $134,549 a person): stretched
+            # past them, it had the richest simulated economies shrinking every year (Dec 20, 2026)
+            ly = max(math.log(1048.0), min(math.log(134549.0), ly))
             school = c.get("school") or max(5.0, D["school_line"][0] * ly + D["school_line"][1])
             lt = math.log(max(5.0, n.get("open") or c.get("trade") or 50))
             past = ec.get("usual", 2.0)
