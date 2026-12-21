@@ -8,12 +8,15 @@
 //  - dry and wet seasons: the simulation's El Nino / La Nina droughts brown a country's vegetation, its rains green it.
 //  - cities: built-up land spreads around the real night lights where the simulated economy has grown (the same glow
 //    as the night lights) and fades back where it has collapsed.
+//  - urban sprawl (Dec 20, 2026): cities also spread outward into the land around them, patchily, as far as the
+//    economy has grown, and the simulated world's new cities appear as built-up land (sprawl.js).
 //  - farmland back to forest: once lab-grown food reaches a country (a technology era, a game rule), its fields slowly
 //    regrow, over about 50 years.
 // The rising sea is painted into the base picture itself (globe.js).
 import * as THREE from "/vendor/three.min.js";
 import { countryIds } from "/lights.js";
 import { warmingAt } from "/skysim.js";
+import { sprawlTex, setSprawlProjects, SPRAWL_GLSL } from "/sprawl.js";
 
 const SW = 2048, SH = 1024;
 const LIGHTS = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0"
@@ -30,7 +33,7 @@ const black = (() => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 
 export function addLand(m) {
   const U = {
     uSeaA: { value: blank }, uSeaB: { value: blank }, uSnowA: { value: black }, uSnowB: { value: black }, uMix: { value: 0 },
-    uState: { value: blank }, uCity: { value: black }, uWarm: { value: 0 }, uOn: { value: 0 },
+    uState: { value: blank }, uCity: { value: black }, uWarm: { value: 0 }, uOn: { value: 0 }, uSprawl: { value: sprawlTex },
   };
   // the countries' state, painted into a picture of the planet: red = wet (above 128) or dry (below), green = the
   // economy's growth since the start (as the night lights: 128 = as at the start, 20 steps to a doubling), blue = years
@@ -72,7 +75,7 @@ export function addLand(m) {
   m.onBeforeCompile = (sh, r) => {
     if (prev) prev(sh, r);
     Object.assign(sh.uniforms, U);
-    sh.fragmentShader = `uniform sampler2D uSeaA, uSeaB, uSnowA, uSnowB, uState, uCity; uniform float uMix, uWarm, uOn;\n` + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+    sh.fragmentShader = `uniform sampler2D uSeaA, uSeaB, uSnowA, uSnowB, uState, uCity; uniform float uMix, uWarm, uOn;\n` + SPRAWL_GLSL + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
   #ifdef USE_MAP
   if (uOn > 0.5) {
     vec2 q = vMapUv;
@@ -103,6 +106,9 @@ export function addLand(m) {
     // countries grey (Dec 19, 2026); and a city spreads at most to where its lights are a quarter as bright
     // (the Black Marble picture shows bare land at about 0.13-0.16 even with no lights: only the light above that grows)
     float u0 = smoothstep(0.22, 0.55, L), u1 = max(u0, smoothstep(0.22, 0.55, 0.18 + max(0.0, L - 0.18) * sqrt(min(g, 16.0))));
+    // sprawl: outward into the countryside around the cities, and the world's new cities (sprawl.js)
+    u1 = max(u1, sprawlAt(q, g) * 0.85);
+    u1 = max(u1, builtAt(q) * texture2D(uSprawl, q).g);
     float du = u1 - u0;
     if (du > 0.0) col = mix(col, vec3(0.30, 0.29, 0.28), du * 0.65);
     else col = mix(col, col * vec3(0.85, 1.05, 0.8), -du * 0.5);
@@ -121,6 +127,7 @@ export function addLand(m) {
     setWorld(g) {
       if (!g) return;
       paint(g.nations);
+      setSprawlProjects(g.projects);
       const d = String(g.date || "");
       const mi = MONTHS.indexOf(d.split(" ")[0].toLowerCase()), yr = parseInt(d.split(" ").pop(), 10);
       if (mi >= 0) setMonth(mi);

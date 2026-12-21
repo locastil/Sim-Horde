@@ -172,15 +172,21 @@ ERAS = [   # (income, short name, invented, reaches a country)
 # as internet, electricity, phones and clean cooking spread, countries got no happier beyond what their income did, so
 # developments help only through income, health and time (levers measured elsewhere), not by easing stress directly.
 PROJECT_FX = dict(rail=dict(income=0.5), newcity=dict(income=0.5, dens=-0.03), solar=dict(income=0.3),
-                  seawall=dict(), fusion=dict(income=0.8), spaceport=dict(income=0.3), elevator=dict(income=1.0))
-PROJECT_COST = dict(rail=1.0, newcity=2.0, solar=0.5, seawall=0.5, fusion=1.0, spaceport=0.5, elevator=3.0)   # % of GDP
+                  seawall=dict(), fusion=dict(income=0.8), spaceport=dict(income=0.3), elevator=dict(income=1.0),
+                  seacity=dict(income=0.3, dens=-0.02))
+PROJECT_COST = dict(rail=1.0, newcity=2.0, solar=0.5, seawall=0.5, fusion=1.0, spaceport=0.5, elevator=3.0,
+                    seacity=1.5)   # % of GDP
 BUILD_MULT = 0.4
 ERA_FX = [dict(hale=0.2), dict(income=1.0), dict(income=1.0, hours=-1.0), dict(hale=2.0),
           dict(income=0.5), dict(income=0.5), dict(income=0.5), dict(income=0.5), dict(income=0.5)]
 LANDLOCKED = set("AFG AND ARM AUT AZE BLR BTN BOL BWA BFA BDI CAF TCD CZE SWZ ETH HUN KAZ XKX KGZ LAO LSO LIE LUX MWI MLI MDA MNG NPL NER MKD PRY RWA SMR SRB SSD CHE TJK UGA UZB VAT ZMB ZWE SVK".split())
 PROJECTS = dict(   # kind: (weight, years to build lo-hi)
     rail=(3.0, (4, 8)), newcity=(1.5, (8, 15)), solar=(2.5, (2, 3)), seawall=(2.0, (3, 6)),
-    fusion=(2.0, (5, 8)), spaceport=(1.0, (4, 7)), elevator=(0.5, (12, 20)))
+    fusion=(2.0, (5, 8)), spaceport=(1.0, (4, 7)), elevator=(0.5, (12, 20)),
+    # ocean settlements (Dec 20, 2026, a game rule): floating cities off the coast of countries with fusion power and
+    # $150,000 a person, likelier the higher the sea has risen (room on land shrinks); like a new city, they add a
+    # little income and ease crowding
+    seacity=(1.0, (8, 14)))
 # FLOW: the same for people moving between countries and for births: who leaves and why, people emigrating, refugees
 # fleeing a war, births falling as incomes rise (split from TRAJECTORY Dec 6, 2026, so the two can be tuned apart:
 # tune_strengths.py). 0.5 = half strength.
@@ -1353,6 +1359,8 @@ class World:
             if y >= 6000: opts["solar"] = PROJECTS["solar"][0]
             if coast and n["code"] not in LANDLOCKED and sea >= 0.2 and y >= 15000: opts["seawall"] = PROJECTS["seawall"][0] * sea
             if era >= 2: opts["fusion"] = PROJECTS["fusion"][0]
+            if coast and n["code"] not in LANDLOCKED and era >= 2 and y >= 150000:
+                opts["seacity"] = PROJECTS["seacity"][0] * (1 + 2 * sea)
             if era >= 6 and y >= 50000: opts["spaceport"] = PROJECTS["spaceport"][0]
             eq = [c for c in cs if abs(c[1]) <= 8]
             if era >= 8 and eq and elevators < 3: opts["elevator"] = PROJECTS["elevator"][0]
@@ -1360,7 +1368,7 @@ class World:
             if not opts:
                 continue
             kind = rnd.choices(list(opts), weights=list(opts.values()))[0]
-            c0 = cs[0] if kind != "seawall" else rnd.choice(coast[:3])
+            c0 = cs[0] if kind not in ("seawall", "seacity") else rnd.choice(coast[:3])
             if kind == "elevator": c0 = eq[0]
             a, b = [c0[1], c0[2]], None
             def near(c, km):
@@ -1380,6 +1388,14 @@ class World:
                 c0 = rnd.choice(cs[:4]); a = near(c0, 35); name = f"A giant solar farm near {c0[0]}"
             elif kind == "seawall":
                 name = f"The {c0[0]} sea wall"
+            elif kind == "seacity":
+                # out to sea, away from the middle of the country (the globe moves it onto open water if it lands on shore)
+                mid = self._latlng_of(n["code"])
+                dy, dx = c0[1] - mid[0], (c0[2] - mid[1]) * max(0.2, math.cos(math.radians(c0[1])))
+                d = math.hypot(dx, dy) or 1.0
+                km = rnd.uniform(15, 40)
+                a = [round(c0[1] + km / 111 * dy / d, 3), round(c0[2] + km / (111 * max(0.2, math.cos(math.radians(c0[1])))) * dx / d, 3)]
+                name = f"A floating city off {c0[0]}"
             elif kind == "fusion":
                 c0 = rnd.choice(cs[:4]); a = near(c0, 25); name = f"The {c0[0]} fusion power plant"
             elif kind == "spaceport":
@@ -1391,7 +1407,7 @@ class World:
                           via=self.rail_route(a, b, cs) if kind == "rail" and b else None,
                           open=e + 12 * rnd.randint(lo, hi), state=0))
             busy.add((n["code"], kind))
-            if n["pop"] >= 60e6 or kind in ("spaceport", "elevator"):
+            if n["pop"] >= 60e6 or kind in ("spaceport", "elevator", "seacity"):
                 say(n, "BUILD", f"Work begins on {name[0].lower() + name[1:]} in {the(n['name'])}.")
         if len(P) > FUTURE["keep"]:                     # the oldest finished ones make room
             done = [p for p in P if p["state"] == 1]
@@ -1981,6 +1997,17 @@ class World:
                         ti[c] *= 1 - 1 / 480
                         if ti[c] < 50:
                             del ti[c]
+
+    def _latlng_of(self, code):
+        """A country's middle (latitude, longitude), from world/base_nations.json."""
+        self.nuke_lat(code)
+        v = self._latlng.get(code) or [0, 0]
+        if isinstance(v, str):
+            try:
+                v = json.loads(v)
+            except ValueError:
+                v = [0, 0]
+        return [float(v[0]), float(v[1])]
 
     def ties_seed(self):
         """Each country's emigrants by where they live: UN DESA International Migrant Stock 2024 (CC BY 3.0 IGO)."""

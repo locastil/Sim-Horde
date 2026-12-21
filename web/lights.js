@@ -7,6 +7,7 @@
 // IMF and World Bank estimates from VIIRS). A booming country's faint suburbs and roads light up; a collapsed one goes dark.
 import * as THREE from "/vendor/three.min.js";
 import { SUN, NIGHT_GLSL } from "/sun.js";
+import { sprawlTex, SPRAWL_GLSL } from "/sprawl.js";
 
 const LAYER = "VIIRS_Black_Marble", TIME = "2016-01-01";
 const URL = (w, h) => "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0"
@@ -51,7 +52,7 @@ export function addLights(world, tier) {
   const gc = document.createElement("canvas"); gc.width = GW; gc.height = GH;
   const gg = gc.getContext("2d"), gimg = gg.createImageData(GW, GH);
   const gainTex = new THREE.CanvasTexture(gc); gainTex.minFilter = gainTex.magFilter = THREE.LinearFilter; gainTex.generateMipmaps = false;
-  const U = { uGain: { value: gainTex }, uUseIds: { value: 0 } };
+  const U = { uGain: { value: gainTex }, uUseIds: { value: 0 }, uSprawl: { value: sprawlTex } };
   let ids = null, pending = null;
   const applyGlow = (nations) => {
     if (!ids) { pending = nations; return; }
@@ -69,12 +70,14 @@ export function addLights(world, tier) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uSun = SUN.uSun; Object.assign(sh.uniforms, U);
     sh.vertexShader = "varying vec3 vSunP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vSunP = position;");
-    sh.fragmentShader = "uniform sampler2D uGain; uniform float uUseIds;\n" + NIGHT_GLSL + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+    sh.fragmentShader = "uniform sampler2D uGain; uniform float uUseIds;\n" + NIGHT_GLSL + SPRAWL_GLSL + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
   { float l = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
     if (uUseIds > 0.5) {                                  // this country's growth since the start (see glow above)
       float gv = texture2D(uGain, vMapUv).r * 255.0;
       l *= pow(exp2((gv - 128.0) / 20.0), 0.5);           // shown with the square root: brighter suburbs, not a white sheet
+      l = max(l, sprawlAt(vMapUv, exp2((gv - 128.0) / 20.0)) * 0.42);   // the suburbs cities have spread into (sprawl.js)
     }
+    l = max(l, builtAt(vMapUv) * 0.75);                  // new cities and floating ones out at sea
     l = pow(smoothstep(0.18, 1.0, l), 1.8);
     diffuseColor.rgb = vec3(1.0, 0.68, 0.34) * l * sunNight(vSunP); }`);   // lit only where it's dark
   };

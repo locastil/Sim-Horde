@@ -2,9 +2,34 @@
 // point of light for each new city, solar farm, sea wall, fusion plant, spaceport and space elevator. Built where the
 // simulation's economies are rich and growing (a game rule, not data: see FUTURE in world_engine.py). Ones still being
 // built pulse faintly; finished ones shine steadily.
+// Floating ocean cities (Dec 20, 2026): a pale hexagonal platform out at sea, about 12 km across, ringed with light;
+// half size while being built. If the engine's spot lands on the shore, it moves to the nearest open water.
 import * as THREE from "/vendor/three.min.js";
+import { countryIds } from "/lights.js";
 
-const COLOR = { rail: 0xffffff, newcity: 0xffe08a, solar: 0xffc24d, seawall: 0x6fe0d0, fusion: 0xd59bff, spaceport: 0xffffff, elevator: 0xffffff };
+const COLOR = { rail: 0xffffff, newcity: 0xffe08a, solar: 0xffc24d, seawall: 0x6fe0d0, fusion: 0xd59bff, spaceport: 0xffffff, elevator: 0xffffff, seacity: 0x8fe3ff };
+const SEA_R = 6 / 6371;                     // a floating city's platform: 6 km out from its middle (in globe radii)
+let ids = null;
+countryIds().then((r) => { ids = r; });
+// the nearest open water to a spot (the countries' map: 2048 x 1024, about 20 km a pixel), one pixel off the coast
+function toSea(lat, lon) {
+  if (!ids) return [lat, lon];
+  const W = 2048, H = 1024, at = (x, y) => ids.idx[Math.max(0, Math.min(H - 1, y)) * W + ((x % W) + W) % W];
+  const x0 = Math.floor((lon + 180) / 360 * W), y0 = Math.floor((90 - lat) / 180 * H);
+  if (!at(x0, y0) && !at(x0 + 1, y0) && !at(x0 - 1, y0) && !at(x0, y0 + 1) && !at(x0, y0 - 1)) return [lat, lon];
+  for (let r = 1; r <= 10; r++) {
+    let best = null;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || at(x0 + dx, y0 + dy)) continue;
+      const d = dx * dx + dy * dy; if (!best || d < best[2]) best = [dx, dy, d];
+    }
+    if (best) {
+      const k = (r + 1) / r, x = x0 + best[0] * k, y = y0 + best[1] * k;      // a little farther out, off the shore
+      return [90 - (y + 0.5) / H * 180, (x + 0.5) / W * 360 - 180];
+    }
+  }
+  return [lat, lon];
+}
 const R = 1.0025, RAIL = 1.0008;            // points sit just above the ground; rail lines on it
 const TIE_GAP = 15 / 6371, TIE_HALF = 4 / 6371;   // cross-ties every 15 km, 8 km across (in globe radii); shown up close
 const xyz = (lat, lon, r = R) => {
@@ -15,16 +40,18 @@ const xyz = (lat, lon, r = R) => {
 export function addFuture(world) {
   const group = new THREE.Group(); group.renderOrder = 3; world.add(group);
   const pos = xyz;
-  let pts = null, building = [], ties = [];
+  let pts = null, building = [], ties = [], last = null, waited = false;
   function clear() {
     for (const o of [...group.children]) { group.remove(o); o.geometry.dispose(); o.material.dispose(); }
     pts = null; building = []; ties = [];
   }
   function set(projects) {
+    last = projects;
+    if (!ids && !waited) { waited = true; countryIds().then(() => { if (last) set(last); }); }
     clear();
     if (!projects || !projects.length) return;
     const P = [], C = [];
-    for (const [kind, , a, b, state, , via] of projects) {
+    for (let [kind, , a, b, state, , via] of projects) {
       const col = new THREE.Color(COLOR[kind] || 0xffffff);
       if (kind === "rail" && b) {
         // a railway, not a flight: from city to city along the way (the engine's route), each hop flat on the ground
@@ -48,6 +75,17 @@ export function addFuture(world) {
         if (tie.length) { const t = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(tie), m); t.userData.tie = true; group.add(t); ties.push(t); }
         if (!state) building.push(m);
       } else {
+        if (kind === "seacity") {
+          a = toSea(a[0], a[1]);
+          const k = state ? 1 : 0.5, c = pos(a[0], a[1], 1.0004);
+          const deck = new THREE.Mesh(new THREE.CircleGeometry(SEA_R * k, 6),
+            new THREE.MeshBasicMaterial({ color: 0xc8d1d9, transparent: true, opacity: state ? 0.92 : 0.5, depthWrite: false, side: THREE.DoubleSide }));
+          const hex = []; for (let i = 0; i < 6; i++) { const t = i * Math.PI / 3; hex.push(new THREE.Vector3(Math.cos(t), Math.sin(t), 0).multiplyScalar(SEA_R * k * 1.08)); }
+          const rim = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(hex),
+            new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.9, depthWrite: false }));
+          for (const o of [deck, rim]) { o.position.copy(c); o.lookAt(c.clone().multiplyScalar(2)); group.add(o); }
+          if (!state) building.push(rim.material);
+        }
         const p = pos(a[0], a[1]); P.push(p.x, p.y, p.z);
         const k = state ? 1 : 0.4; C.push(col.r * k, col.g * k, col.b * k);
       }
