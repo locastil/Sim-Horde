@@ -412,6 +412,8 @@ void main(){
     },
     setShown(on) { shown = !!on; if (!shown) clouds.visible = false; },
     // for checking: the weather's numbers, and the cloud cover by latitude (2-degree bands, south first)
+    // the simulated sky's winds near the ground and the month's usual ones, for the ocean currents (currents.js)
+    winds() { return ready && sky ? { W: sky.W, clim: sky.climW } : null; },
     peek() {
       if (!ready) return { ready: false };
       const W = 360, H = 180, small = new THREE.WebGLRenderTarget(W, H, { type: THREE.UnsignedByteType, depthBuffer: false });

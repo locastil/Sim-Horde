@@ -4018,6 +4018,6 @@ class World:
                         people=round(sum(n["pop"] for n in N.values())), simulated=sum(n["agents"] for n in N.values()),
                         happiness=self.unruled(last[1]) if last else None, fit=W.get("happy_fit"), mig_fit=W.get("mig_fit"), conflicts=last[3] if last else 0, levels=levels,
                         simulated_detail=sum(n.get("detail_agents", n["agents"]) if n.get("detail") else n["agents"] for n in N.values()),
-                        sea=W.get("sea"), eras=[x[1] for x in ERAS[:(W.get("future") or {}).get("eras", 0)]],
+                        sea=W.get("sea"), enso=round(((W.get("enso") or {}).get("x") or 0.0), 2), eras=[x[1] for x in ERAS[:(W.get("future") or {}).get("eras", 0)]],
                         projects=[[p["kind"], p["name"], p["a"], p["b"], p["state"], p["num"], p.get("via") or []] for p in W.get("projects", [])],
                         nations=nations, events=ev, county_fit=W.get("county_fit"), region_fit=W.get("region_fit"), series=[[x[0], self.unruled(x[1]), x[3], x[4]] for x in W["world_series"][-240:]], source=W.get("data", {}).get("source"))
