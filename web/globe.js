@@ -536,7 +536,11 @@ export function mountGlobe(root, opts = {}) {
     if (performance.now() - sunAt > 20000) { sunAt = performance.now(); updateSun(); }   // the sunrise line creeps on
     if (lights) lights.update(alt());
     if (future) future.update(now, alt());
-    if (currents) { currents.setWinds(weather && weather.winds ? weather.winds() : null); currents.update(frameGap, alt()); }
+    if (currents) {
+      currents.setWinds(weather && weather.winds ? weather.winds() : null);
+      currents.setClouds(weather && weather.cloudTex ? weather.cloudTex() : null);
+      currents.update(frameGap, alt());
+    }
     { const fig = document.getElementById("globe"), close = alt() < 0.3; if (fig && close !== fig.classList.contains("close-in")) fig.classList.toggle("close-in", close); }
     if (local) { world.updateMatrixWorld(); camera.updateMatrixWorld(); const keep = SLOW("streets", () => local.update(dt, lon, lat, alt(), camera.aspect, scaleTag, camera, streetNames)); if (people) { people.setFade(keep, alt()); SLOW("dots", () => people.view(lon, lat, alt())); } world.updateMatrixWorld(); camera.updateMatrixWorld(); local.labels(camera, cityNames, lon, lat, alt(), camera.aspect); }
     SLOW("draw", () => renderer.render(scene, camera));

@@ -12,8 +12,8 @@
 import * as THREE from "/vendor/three.min.js";
 import { NX, NY, LAT0, DEG } from "/skysim.js";
 
-const COUNT = { low: 3000, medium: 6000, high: 9000, epic: 12000 };
-const K = 10;                       // points in each streak's trail
+const COUNT = { low: 5000, medium: 9000, high: 14000, epic: 20000 };
+const K = 12;                       // points in each streak's trail
 const PUSH = 4;                     // frames between trail points
 const DAYS_PER_SEC = 4;             // how fast the water moves on screen
 const EK = 0.015, ENSO_U = 0.25;    // wind-driven share of the wind's speed; El Nino current change, m/s per degree
@@ -75,6 +75,17 @@ export function addCurrents(world, tier) {
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.1);
   const mat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+  // under thick simulated cloud the streaks fade (the clouds are see-through, and drawn after them)
+  const CU = { uCloud: { value: null }, uHasCloud: { value: 0 } };
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, CU);
+    sh.vertexShader = "varying vec2 vCuv;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+  { float la = asin(clamp(position.y / length(position), -1.0, 1.0)); float ph = atan(position.z, -position.x); if (ph < 0.0) ph += 6.2831853;
+    vCuv = vec2(ph / 6.2831853, 0.5 + la / 3.1415927); }`);
+    sh.fragmentShader = "uniform sampler2D uCloud; uniform float uHasCloud; varying vec2 vCuv;\n" + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+  if (uHasCloud > 0.5) diffuseColor.a *= 1.0 - 0.92 * smoothstep(0.06, 0.8, texture2D(uCloud, vCuv).r);`);
+  };
+  mat.customProgramCacheKey = () => "currents";
   const lines = new THREE.LineSegments(g, mat); lines.renderOrder = 2; lines.frustumCulled = false;
   world.add(lines);
   let frame = 0, ready = false, enso = 0, winds = null, opacity = 0;
@@ -113,6 +124,7 @@ export function addCurrents(world, tier) {
   return {
     setWorld(gd) { if (gd && typeof gd.enso === "number") enso = Math.max(-2.5, Math.min(3, gd.enso)); },
     setWinds(w) { winds = w; },
+    setClouds(t) { CU.uCloud.value = t; CU.uHasCloud.value = t ? 1 : 0; },
     update(dt, alt) {
       const want = ready ? Math.max(0, Math.min(1, (3.6 - alt) / 0.6)) : 0;
       opacity += (want - opacity) * 0.1; mat.opacity = opacity; lines.visible = opacity > 0.01;
@@ -134,7 +146,7 @@ export function addCurrents(world, tier) {
         }
         xyz(lat[p], lon[p], o);
         // brighter where the water is faster; fading in when born and out before it ends; the tail fainter
-        const b = Math.min(1, 0.12 + spd[p] * 1.6) * Math.min(1, age[p] / 0.6, (life[p] - age[p]) / 0.8);
+        const b = Math.min(1, 0.2 + spd[p] * 1.6) * Math.min(1, age[p] / 0.6, (life[p] - age[p]) / 0.8);
         col[oc] = 0.62; col[oc + 1] = 0.86; col[oc + 2] = 1.0; col[oc + 3] = b;
         if (push) for (let s = 1; s < K; s++) col[oc + s * 4 + 3] *= 1 - 1 / K;
       }

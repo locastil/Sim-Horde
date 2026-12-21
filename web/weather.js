@@ -414,6 +414,8 @@ void main(){
     // for checking: the weather's numbers, and the cloud cover by latitude (2-degree bands, south first)
     // the simulated sky's winds near the ground and the month's usual ones, for the ocean currents (currents.js)
     winds() { return ready && sky ? { W: sky.W, clim: sky.climW } : null; },
+    // the cloud field now (red: how much cloud, 0-1, on the map's layout), so the currents fade under thick cloud
+    cloudTex() { return ready && shown ? cur.texture : null; },
     peek() {
       if (!ready) return { ready: false };
       const W = 360, H = 180, small = new THREE.WebGLRenderTarget(W, H, { type: THREE.UnsignedByteType, depthBuffer: false });
