@@ -278,11 +278,8 @@ NAT_DRIFT = 0.5
 # the richest countries' level, over about this many years (the UN's long-range projections to 2300 assumed fertility
 # converging everywhere). Before, the poorest kept 2100's +1.6% a year forever.
 NAT_LATE = 50
-# SUBSIST: a survival income (income per person a year, as the simulation counts it): below it, people can't live
-# on what there is, so a population stops growing and shrinks (1 point a year more deaths for each e-fold below it).
-# A sanity rule, not measured: the poorest real countries today have about $800-1,000 a person (PPP). Before, the
-# simulation had Mozambique at $17 a person with its population still growing 1.6% a year.
-SUBSIST = 1000.0
+# (A "survival income" below which populations shrank was tried on Dec 20, 2026 and taken out the same day at the
+# owner's request: it wasn't from real data.)
 BIRTH_TRANSITION = 0.7                     # percentage points of natural growth lost per e-fold rise in income
 GROWTH_MEMORY = 1 / 120                    # how fast usual growth follows the country's own simulated growth, a month
 REFUGEE_CAP = {1: 3.0, 2: REFUGEE_MAX}       # per 1,000 people a year
@@ -3371,8 +3368,6 @@ class World:
                             if n.get("nat_off") is None:
                                 n["nat_off"] = round(n["nat0"] - self.nat_curve(y0, g0), 3)
                             nat = self.nat_curve(year, g1) + n["nat_off"] * math.exp(-max(0, year - y0) / NAT_CURVE)
-                            if g1 < SUBSIST:            # below a survival income, deaths rise (see SUBSIST)
-                                nat = min(nat, 0.0) - 1.0 * math.log(SUBSIST / max(1.0, g1))
                             nat = max(-2.0, min(4.0, nat))
                         else:
                             drop = FLOW * BIRTH_TRANSITION * math.log(g1 / g0) if g0 and g1 else 0.0
