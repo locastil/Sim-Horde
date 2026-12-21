@@ -23,6 +23,7 @@ const WIND_COOL = 0.004 / 24;         // C per hour per m/s of wind above usual
 const WAKE = 1.5 / 24;                // C per hour under a strong tropical storm
 const N = NX * NY;
 const A = new Float32Array(N), U = new Float32Array(N), V = new Float32Array(N), wet = new Uint8Array(N), tmp = new Float32Array(N);
+const typ = new Float32Array(N).fill(NaN);   // each cell's typical wind speed lately (about a month), to judge "stronger than usual"
 let ready = false, enso = 0, acc = 0;
 const latOf = (j) => LAT0 + DEG * j, lonOf = (i) => -180 + DEG * i;
 
@@ -77,9 +78,13 @@ function step(h, sky) {
       if (!wet[k]) { A[k] = 0; continue; }
       let a = tmp[k] * fade;
       if (W && C) {
-        // stronger winds than usual cool the surface, calmer ones let it warm (both ways, or the sea drifts cold)
-        const more = Math.hypot(W.U[k], W.V[k]) - Math.hypot(C.U[k], C.V[k]);
-        a -= WIND_COOL * Math.max(-8, Math.min(15, more)) * h;
+        // stronger winds than usual cool the surface, calmer ones let it warm. "Usual" is the cell's own recent
+        // average wind speed: the month's average flow is smoother than any day's weather, so against it the
+        // winds always looked strong and the whole sea drifted cold
+        const sp = Math.hypot(W.U[k], W.V[k]);
+        if (Number.isNaN(typ[k])) typ[k] = sp;
+        typ[k] += (sp - typ[k]) * (1 - Math.exp(-h / (30 * 24)));
+        a -= WIND_COOL * Math.max(-8, Math.min(15, sp - typ[k])) * h;
       }
       // El Nino / La Nina: the equatorial Pacific (about 160E to 80W, strongest around 130W) follows the index
       const lo = ((lonOf(i) % 360) + 360) % 360;
