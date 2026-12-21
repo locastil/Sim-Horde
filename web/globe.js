@@ -13,7 +13,6 @@ import { addWeather } from "/weather.js";
 import { addTerrain, U as TERRAIN } from "/terrain.js";
 import { addLights } from "/lights.js";
 import { addFuture } from "/future.js";
-import { addCurrents } from "/currents.js";
 import { setEnso, oceanStats } from "/ocean.js";
 import { addLand } from "/land.js";
 import { inRing } from "/ringtest.js";
@@ -331,7 +330,7 @@ export function mountGlobe(root, opts = {}) {
   let weather = null, weatherOn = true;
   const cheapSky = () => tier === "low" || handheld;        // phones and Low: one picture, shorter wind paths
   let traffic = null, people = null, local = null, moon = null, atmoMat = null, peopleKey = "";
-  let terrain = null, liftScan = 0, lights = null, future = null, land = null, currents = null;
+  let terrain = null, liftScan = 0, lights = null, future = null, land = null;
   // the city lights only need redrawing when which countries are at war changes
   const warKey = () => Object.entries((tdata.globe && tdata.globe.nations) || {}).filter(([, n]) => n.conflict).map(([k]) => k).join();
   const refreshPeople = (force) => {
@@ -436,9 +435,7 @@ export function mountGlobe(root, opts = {}) {
     if (lights) lights.dispose();
     if (future) future.dispose();
     future = addFuture(world); if (tdata.globe) future.set(tdata.globe.projects);   // the simulated world's building projects (future.js)
-    if (currents) currents.dispose();
-    currents = addCurrents(world, tier, renderer); if (tdata.globe) { currents.setWorld(tdata.globe); setEnso(tdata.globe.enso); }
-    currents.setBase(tex);   // ocean currents: real to start, then simulated (currents.js)
+    if (tdata.globe) setEnso(tdata.globe.enso);                  // El Nino for the ocean's warmth (ocean.js)
     if (nuclear) nuclear.dispose();
     nuclear = addNuclear(world);                               // where nuclear weapons fell: destroyed cities, closed fallout rings (nuclear.js)
     lights = addLights(world, tier);                          // light pollution: the real night lights, faint (lights.js)
@@ -538,11 +535,6 @@ export function mountGlobe(root, opts = {}) {
     if (performance.now() - sunAt > 20000) { sunAt = performance.now(); updateSun(); }   // the sunrise line creeps on
     if (lights) lights.update(alt());
     if (future) future.update(now, alt());
-    if (currents) {
-      currents.setWinds(weather && weather.winds ? weather.winds() : null);
-      currents.setClouds(weather && weather.cloudTex ? weather.cloudTex() : null);
-      currents.update(frameGap, alt());
-    }
     { const fig = document.getElementById("globe"), close = alt() < 0.3; if (fig && close !== fig.classList.contains("close-in")) fig.classList.toggle("close-in", close); }
     if (local) { world.updateMatrixWorld(); camera.updateMatrixWorld(); const keep = SLOW("streets", () => local.update(dt, lon, lat, alt(), camera.aspect, scaleTag, camera, streetNames)); if (people) { people.setFade(keep, alt()); SLOW("dots", () => people.view(lon, lat, alt())); } world.updateMatrixWorld(); camera.updateMatrixWorld(); local.labels(camera, cityNames, lon, lat, alt(), camera.aspect); }
     SLOW("draw", () => renderer.render(scene, camera));
@@ -610,7 +602,6 @@ export function mountGlobe(root, opts = {}) {
     tdata.globe = g; tdata.instant = !!opts.quick; if (traffic && tdata.cities) traffic.setData(tdata);
     if (lights && lights.setGlow) lights.setGlow(g.nations);
     if (future) future.set(g.projects);
-    if (currents) currents.setWorld(g);
     setEnso(g.enso);
     if (land) land.setWorld(g);
     if (moon) moon.setWorld(g);
