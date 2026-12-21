@@ -132,7 +132,10 @@ export function addCurrents(world, tier) {
       opacity += (want - opacity) * 0.1; mat.opacity = opacity; lines.visible = opacity > 0.01;
       if (!lines.visible) return;
       dt = Math.min(0.1, dt);
-      const sec = dt * DAYS_PER_SEC * 86400, push = ++frame % PUSH === 0;
+      // farther out, the water moves faster on screen and the ripples are wider, so the streaks and their waves look
+      // about the same size on screen at any zoom (at 14 km a ripple vanished when the whole globe was in view)
+      const zf = Math.max(0.5, Math.min(5, alt / 0.7));
+      const sec = dt * DAYS_PER_SEC * zf * 86400, push = ++frame % PUSH === 0;
       for (let p = 0; p < N; p++) {
         age[p] += dt;
         const f = flow(lat[p], lon[p], tmp);
@@ -148,7 +151,7 @@ export function addCurrents(world, tier) {
         }
         // drawn with a ripple across the flow, so each streak is a wave, not a straight line
         // the ripple grows with the water's speed (about a tenth of the streak's length), so slow water doesn't zigzag
-        const amp = Math.min(WAVE_KM, spd[p] * 20);
+        const amp = Math.min(WAVE_KM, spd[p] * 20) * zf;
         const w = amp * Math.sin(age[p] * 2 * Math.PI / WAVE_S + ph[p]) / Math.max(1e-6, spd[p]);
         xyz(lat[p] + f[0] * w / 111, lon[p] - f[1] * w / (111 * c), o);
         // brighter where the water is faster; fading in when born and out before it ends; the tail fainter
