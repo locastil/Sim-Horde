@@ -215,7 +215,13 @@ let landGrid = null;                      // 0-1, how much of each cell is land
 // the ocean's warmth (ocean.js): { anomaly(k): sea surface degrees above usual at grid cell k, at(lat, lon), enso }
 let OCEAN = null;
 export function setOcean(o) { OCEAN = o; }
-const OCEAN_FX = { born: Math.log(1.5), deeper: 0.08, lift: 0.12, atlEnso: -0.35, epacEnso: 0.2 };
+// atlEnso, epacEnso: El Nino's pull on each basin's storm count, per degree of the index (calibrated Dec 20, 2026 on
+// real seasons: the US saw 37 landfalling named storms in the 15 strongest El Nino years since 1950 against 61 in the
+// 15 coldest La Nina years, about x0.61 across 3 degrees, so -0.165; eastern Pacific seasons averaged 15.4 named
+// storms in El Nino years and 13.1 in La Nina years (NOAA CPC, 1981-2010), about +8% a degree, of which the warmer
+// water itself (ocean.js) already gives about +4%, so +0.045). born, deeper, lift, lowBorn, lowDeeper: rules of
+// thumb, not fitted (warm water feeds storms through evaporation)
+const OCEAN_FX = { born: Math.log(1.5), deeper: 0.08, lift: 0.12, atlEnso: -0.165, epacEnso: 0.045, lowBorn: 0.25, lowDeeper: 0.05 };
 export function setLand(L) { landGrid = L; }
 const landAt = (la, lo) => {
   if (!landGrid) return 0;
@@ -286,8 +292,13 @@ export class Sky {
     // births
     for (const [la, lo, sp, jan, jul] of LOW_BIRTH) {
       const rate = (la > 0 ? seasonal(m, jan, jul) : seasonal(m, jul, jan)) / 24 * h * TUNE.lowRate;
-      if (Math.random() < rate) {
-        this.systems.push(newLow(clamp(la + shiftAt(la) + gauss() * sp * 0.5, -75, 75), wrapLon(lo + gauss() * sp))); sum.low++;
+      // storms that grow over the sea (off the US east coast, off Japan, the Southern Ocean...) are likelier and
+      // deeper where the water is warmer than usual (ocean.js): warm currents feed them
+      const bla = clamp(la + shiftAt(la) + gauss() * sp * 0.5, -75, 75), blo = wrapLon(lo + gauss() * sp);
+      const wsea = OCEAN ? OCEAN.at(bla, blo) : 0;
+      if (Math.random() < rate * Math.exp(OCEAN_FX.lowBorn * wsea)) {
+        const low = newLow(bla, blo); low.peak *= clamp(1 + OCEAN_FX.lowDeeper * wsea, 0.8, 1.2);
+        this.systems.push(low); sum.low++;
         if (Math.random() < HIGH_RATE * TUNE.highRate) { this.systems.push(newHigh(clamp(la - Math.sign(la) * rnd(4, 10), -70, 70), wrapLon(lo - rnd(15, 30)))); sum.high++; }
       }
     }
