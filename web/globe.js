@@ -14,6 +14,7 @@ import { addTerrain, U as TERRAIN } from "/terrain.js";
 import { addLights } from "/lights.js";
 import { addFuture } from "/future.js";
 import { addCurrents } from "/currents.js";
+import { setEnso, oceanStats } from "/ocean.js";
 import { addLand } from "/land.js";
 import { inRing } from "/ringtest.js";
 import { addNight, addSunlight, updateSun } from "/sun.js";
@@ -436,7 +437,7 @@ export function mountGlobe(root, opts = {}) {
     if (future) future.dispose();
     future = addFuture(world); if (tdata.globe) future.set(tdata.globe.projects);   // the simulated world's building projects (future.js)
     if (currents) currents.dispose();
-    currents = addCurrents(world, tier); if (tdata.globe) currents.setWorld(tdata.globe);   // ocean currents: real to start, then simulated (currents.js)
+    currents = addCurrents(world, tier); if (tdata.globe) { currents.setWorld(tdata.globe); setEnso(tdata.globe.enso); }   // ocean currents: real to start, then simulated (currents.js)
     if (nuclear) nuclear.dispose();
     nuclear = addNuclear(world);                               // where nuclear weapons fell: destroyed cities, closed fallout rings (nuclear.js)
     lights = addLights(world, tier);                          // light pollution: the real night lights, faint (lights.js)
@@ -609,6 +610,7 @@ export function mountGlobe(root, opts = {}) {
     if (lights && lights.setGlow) lights.setGlow(g.nations);
     if (future) future.set(g.projects);
     if (currents) currents.setWorld(g);
+    setEnso(g.enso);
     if (land) land.setWorld(g);
     if (moon) moon.setWorld(g);
     refreshPeople(!!opts.quick);
@@ -830,7 +832,7 @@ export function mountGlobe(root, opts = {}) {
   // ---- what this device is simulating right now, lit up on the globe
   let piece = null, pieceGroup = null, focus = null, pulse = 0;
   const tag = document.getElementById("pieceTag");
-  window.simhordeGlobe = { view: () => ({ lon, lat, alt: alt(), pitch, heading }), pick: (x, y) => lonLatAt(x, y), cam: () => ({ pos: camera.position.toArray(), up: camera.up.toArray(), zoom }), moon: () => moon && moon.info(), moonHold: (d) => moon && moon.hold(d), sky: (lat) => weather && weather.peek(lat), scene: () => scene, renderer: () => renderer, go: (lo, la, a, p, h) => { lon = lo; lat = la; zoom = 1 + a; vLon = 0; focus = null; if (p != null) pitch = p; if (h != null) heading = h; } };   // for checking the view
+  window.simhordeGlobe = { view: () => ({ lon, lat, alt: alt(), pitch, heading }), pick: (x, y) => lonLatAt(x, y), cam: () => ({ pos: camera.position.toArray(), up: camera.up.toArray(), zoom }), moon: () => moon && moon.info(), moonHold: (d) => moon && moon.hold(d), sky: (lat) => weather && weather.peek(lat), ocean: () => oceanStats(), scene: () => scene, renderer: () => renderer, go: (lo, la, a, p, h) => { lon = lo; lat = la; zoom = 1 + a; vLon = 0; focus = null; if (p != null) pitch = p; if (h != null) heading = h; } };   // for checking the view
   const scaleTag = document.getElementById("scaleTag");
   const cityNames = document.createElement("div"); cityNames.className = "city-names"; cityNames.hidden = true; cityNames.setAttribute("aria-hidden", "true"); canvasWrap.after(cityNames);
   const streetNames = document.createElement("div"); streetNames.className = "street-names"; streetNames.hidden = true; streetNames.setAttribute("aria-hidden", "true"); cityNames.after(streetNames);

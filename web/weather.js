@@ -23,6 +23,7 @@
 import * as THREE from "/vendor/three.min.js";
 import { SUN, NIGHT_GLSL } from "/sun.js";
 import { Sky, NX, NY, LAT0, DEG, useClimate, setLand, setYear } from "/skysim.js";
+import { stepOcean } from "/ocean.js";
 
 const GIBS = (layer, fmt) => (t, b, w, h) => "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0" +
   `&LAYERS=${layer}&STYLES=&CRS=EPSG:4326&BBOX=${b}&WIDTH=${w}&HEIGHT=${h}&FORMAT=image/${fmt}${t ? "&TIME=" + t : ""}`;
@@ -335,7 +336,7 @@ void main(){
       const h = STEP_SECS * SIM_HOURS_PER_SEC, secs = h * 3600;
       const mo = getDate ? monthOf(getDate()) : null; if (mo != null) sky.setMonth(mo);
       const yr = getDate ? yearOf(getDate()) : null; if (yr) sky.setYear(yr + ((mo ?? 6) / 12));
-      sky.step(h); fillSky(windTex, sky);
+      sky.step(h); stepOcean(h, sky); fillSky(windTex, sky);
       advect.uniforms.src.value = cur.texture; advect.uniforms.dt.value = secs; pass(advect, hat);
       const u = stepM.uniforms; simT += h;
       u.C.value = cur.texture; u.H.value = hat.texture; u.detail.value = detail; u.dt.value = secs; u.hours.value = h;

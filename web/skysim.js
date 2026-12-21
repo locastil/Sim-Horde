@@ -212,6 +212,10 @@ export const TUNE = { lowRate: 1, lowDepth: 1, lowSize: 1, lowLife: 1, highRate:
 const HIGH_RATE = 0.55;                   // travelling highs per storm
 
 let landGrid = null;                      // 0-1, how much of each cell is land
+// the ocean's warmth (ocean.js): { anomaly(k): sea surface degrees above usual at grid cell k, at(lat, lon), enso }
+let OCEAN = null;
+export function setOcean(o) { OCEAN = o; }
+const OCEAN_FX = { born: Math.log(1.5), deeper: 0.08, lift: 0.12, atlEnso: -0.35, epacEnso: 0.2 };
 export function setLand(L) { landGrid = L; }
 const landAt = (la, lo) => {
   if (!landGrid) return 0;
@@ -297,17 +301,22 @@ export class Sky {
         if (deep >= 0.5 && Math.random() < HIGH_RATE * TUNE.highRate) { this.systems.push(newHigh(clamp(lat + rnd(-6, 6), -86, 86), wrapLon(lon - rnd(15, 30)))); sum.high++; }
       }
     }
-    for (const [la0, la1, lo0, lo1, n, peak, spread] of TC_BASINS) {
+    TC_BASINS.forEach(([la0, la1, lo0, lo1, n, peak, spread], b) => {
       const d = ((m - peak + 18) % 12) - 6;
       const norm = 1 / (spread * Math.sqrt(2 * Math.PI));
       const perHour = n * norm * Math.exp(-(d * d) / (2 * spread * spread)) / (365.25 / 12 * 24);
-      if (Math.random() < perHour * h * Math.max(0.3, 1 - 0.07 * dT)) {
-        const s = newTC(rnd(la0, la1), wrapLon(rnd(lo0, lo1)));
+      // the ocean (ocean.js): a spot picked first, then storms likelier where the water is warmer than usual, and
+      // El Nino's pull on the Atlantic (fewer) and the eastern Pacific (more)
+      const la = rnd(la0, la1), lo = wrapLon(rnd(lo0, lo1));
+      const sst = OCEAN ? OCEAN.at(la, lo) : 0, en = OCEAN ? OCEAN.enso : 0;
+      const ofx = Math.exp(OCEAN_FX.born * sst + (b === 0 ? OCEAN_FX.atlEnso * en : b === 1 ? OCEAN_FX.epacEnso * en : 0));
+      if (Math.random() < perHour * h * Math.max(0.3, 1 - 0.07 * dT) * ofx) {
+        const s = newTC(la, lo);
         s.peak *= 1 + 0.025 * dT;
         if (Math.random() < 0.065 * dT) s.peak = -rnd(45, 75);          // more reach the strongest categories
         this.systems.push(s); sum.tc++;
       }
-    }
+    });
     for (const k in sum) this.births[k] += sum[k];
     // movement and life
     const keep = [];
@@ -332,7 +341,9 @@ export class Sky {
       const km = 3.6 * h;
       s.lat = clamp(s.lat + v * km / 111, -82, 82);
       s.lon = wrapLon(s.lon + u * km / (111 * Math.max(0.1, Math.cos(s.lat * Math.PI / 180))));
-      s.depth = s.peak * shape(s) * (s.kind === "tc" ? s.sea : 1);
+      // a tropical storm deepens over water warmer than usual and weakens over cooler (its own cold wake too)
+      const warm = s.kind === "tc" && OCEAN ? clamp(1 + OCEAN_FX.deeper * OCEAN.at(s.lat, s.lon), 0.6, 1.4) : 1;
+      s.depth = s.peak * shape(s) * (s.kind === "tc" ? s.sea * warm : 1);
       keep.push(s);
     }
     this.systems = keep;
@@ -375,7 +386,9 @@ export class Sky {
         const lapC = (C[e] + C[w] - 2 * C[k]) / ((dk * c) ** 2) + (C[n] + C[s] - 2 * C[k]) / (dk * dk);
         // a storm's whole area rises (its cloud shield is as big as the low), most of all at its centre; highs sink
         const x = 0.7 * lapA - A[k] / 9 + 2.6 * lapC + 0.08 * V[k] * ns * mid + 0.02 * (C[k] < 1009 ? 1009 - C[k] : -(C[k] - 1016) * 0.5) * (1 - mid);
-        L[k] = Math.tanh(x);
+        // warmer tropical seas than usual lift more air (more cloud and rain), cooler ones less (ocean.js)
+        const sea = OCEAN ? OCEAN_FX.lift * OCEAN.anomaly(k) * (1 - clamp((Math.abs(la) - 20) / 15, 0, 1)) : 0;
+        L[k] = Math.tanh(x + sea);
       }
     }
     for (let i = 0; i < NX; i++) { L[i] = L[NX + i]; L[(NY - 1) * NX + i] = L[(NY - 2) * NX + i]; }

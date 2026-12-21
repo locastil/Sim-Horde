@@ -13,14 +13,15 @@ import * as THREE from "/vendor/three.min.js";
 import { NX, NY, LAT0, DEG } from "/skysim.js";
 
 const COUNT = { low: 5000, medium: 9000, high: 14000, epic: 20000 };
-const K = 12;                       // points in each streak's trail
-const PUSH = 4;                     // frames between trail points
+const K = 20;                       // points in each streak's trail
+const PUSH = 2;                     // frames between trail points
+const WAVE_KM = 14, WAVE_S = 0.55;  // the streaks ripple side to side as they go: about 14 km, a ripple every half second
 const DAYS_PER_SEC = 4;             // how fast the water moves on screen
 const EK = 0.015, ENSO_U = 0.25;    // wind-driven share of the wind's speed; El Nino current change, m/s per degree
 const R = 1.0012;                   // just above the sea
 
 let field = null, loading = null;
-function load() {
+export function load() {
   return loading || (loading = fetch("/ocean/currents.json").then((r) => r.json()).then((d) => {
     const dec = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
     const u = new Int8Array(dec(d.u).buffer), v = new Int8Array(dec(d.v).buffer), m = dec(d.mask);
@@ -33,7 +34,7 @@ function load() {
 const wet = (k) => field.m[k >> 3] & (1 << (k & 7));
 
 // the real usual current at a place (m/s east, north), bilinear over the ocean cells; null on land
-function real(lat, lon, out) {
+export function real(lat, lon, out) {
   const f = field, x = ((lon - f.lon0) % 360 + 360) % 360 / f.step, y = (f.lat0 - lat) / f.step;
   if (y < 0 || y > f.h - 1) return null;
   const i0 = Math.floor(x), j0 = Math.floor(y), fx = x - i0, fy = y - j0;
@@ -66,6 +67,7 @@ export function addCurrents(world, tier) {
   const N = COUNT[tier] || COUNT.medium;
   const pos = new Float32Array(N * K * 3), col = new Float32Array(N * K * 4);
   const lat = new Float32Array(N), lon = new Float32Array(N), age = new Float32Array(N), life = new Float32Array(N), spd = new Float32Array(N);
+  const ph = new Float32Array(N).map(() => Math.random() * Math.PI * 2);
   const g = new THREE.BufferGeometry();
   const pa = new THREE.BufferAttribute(pos, 3), ca = new THREE.BufferAttribute(col, 4);
   pa.setUsage(THREE.DynamicDrawUsage); ca.setUsage(THREE.DynamicDrawUsage);
@@ -144,7 +146,9 @@ export function addCurrents(world, tier) {
           pos.copyWithin(o + 3, o, o + (K - 1) * 3);
           col.copyWithin(oc + 4, oc, oc + (K - 1) * 4);
         }
-        xyz(lat[p], lon[p], o);
+        // drawn with a ripple across the flow, so each streak is a wave, not a straight line
+        const w = WAVE_KM * Math.sin(age[p] * 2 * Math.PI / WAVE_S + ph[p]) / Math.max(1e-6, spd[p]);
+        xyz(lat[p] + f[0] * w / 111, lon[p] - f[1] * w / (111 * c), o);
         // brighter where the water is faster; fading in when born and out before it ends; the tail fainter
         const b = Math.min(1, 0.2 + spd[p] * 1.6) * Math.min(1, age[p] / 0.6, (life[p] - age[p]) / 0.8);
         col[oc] = 0.62; col[oc + 1] = 0.86; col[oc + 2] = 1.0; col[oc + 3] = b;
