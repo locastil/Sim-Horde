@@ -106,11 +106,14 @@ export function addLand(m) {
     // countries grey (Dec 19, 2026); and a city spreads at most to where its lights are a quarter as bright
     // (the Black Marble picture shows bare land at about 0.13-0.16 even with no lights: only the light above that grows)
     float u0 = smoothstep(0.22, 0.55, L), u1 = max(u0, smoothstep(0.22, 0.55, 0.18 + max(0.0, L - 0.18) * sqrt(min(g, 16.0))));
-    // sprawl: outward into the countryside around the cities, and the world's new cities (sprawl.js)
-    u1 = max(u1, sprawlAt(q, g) * 0.85);
-    u1 = max(u1, builtAt(q) * texture2D(uSprawl, q).g);
+    // sprawl: outward into the countryside around the cities, and the world's new cities (sprawl.js); never on water
+    float water = smoothstep(0.0, 0.04, col.b - col.r) * (1.0 - smoothstep(0.06, 0.16, lum));
+    u1 = max(u1, sprawlAt(q, g) * 0.8 * (1.0 - water));
+    u1 = max(u1, builtAt(q) * smoothstep(0.6, 0.95, texture2D(uSprawl, q).g) * (1.0 - water));
     float du = u1 - u0;
-    if (du > 0.0) col = mix(col, vec3(0.30, 0.29, 0.28), du * 0.65);
+    // built-up land seen from above: mottled grey-brown (roofs, roads, a few trees), not a flat grey
+    vec3 town = mix(vec3(0.24, 0.23, 0.22), vec3(0.40, 0.37, 0.33), sprawlNoise(q * vec2(14000.0, 7000.0)));
+    if (du > 0.0) col = mix(col, town, du * 0.6);
     else col = mix(col, col * vec3(0.85, 1.05, 0.8), -du * 0.5);
     // fields back to forest after lab-grown food (a game rule), over about fifty years
     float regrow = st.b * (1.0 - u1);

@@ -85,11 +85,12 @@ float sprawlNoise(vec2 p) {
   float c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453), d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
+float sprawlNoiseAt(vec2 q) { return 0.6 * sprawlNoise(q * vec2(2600.0, 1300.0)) + 0.4 * sprawlNoise(q * vec2(9000.0, 4500.0)); }
 float sprawlAt(vec2 q, float g) {
   vec3 s = texture2D(uSprawl, q).rgb;
-  float grow = max(0.0, sqrt(min(g, 64.0)) - 1.0);           // nothing until the economy has grown; up to 7x at 64x
-  float n = 0.6 * sprawlNoise(q * vec2(2600.0, 1300.0)) + 0.4 * sprawlNoise(q * vec2(9000.0, 4500.0));
-  return smoothstep(0.35, 0.75, s.r * grow * 0.6 + n * 0.35) * s.g;
+  float grow = max(0.0, sqrt(min(g, 16.0)) - 1.0);           // nothing until the economy has grown; at most 3 (at 16x)
+  // patches, not a sheet: solid near big cities, scattered towns at the edges, countryside left between
+  return smoothstep(0.62, 0.72, s.r * grow * 0.5 + sprawlNoiseAt(q) * 0.5) * smoothstep(0.6, 0.95, s.g);
 }
 float builtAt(vec2 q) { return texture2D(uSprawl, q).b; }
 `;
