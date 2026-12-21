@@ -980,6 +980,11 @@
      "Isolation and hardship",
      "Loneliness test, US counties (Nov 2026)",
      "Where work and money are scarce, people get fewer chances to connect. Took the loneliness match from almost nothing to 0.37."
+    ],
+    [
+     "Each person's brain profile",
+     "Brain areas: Neurosynth (about 14,000 brain-imaging studies) on the Julich-Brain 3.1 atlas; spread tuned on the World Database of Happiness, 149 countries",
+     "Every person has their own lifelong mix of four brain systems: threat makes rudeness land harder, self-control holds irritation back, reward lets kindness soothe more, and social bonding lets kindness build connection. Made happiness within countries vary more like real surveys (0.18 → 0.25)."
     ]
    ]
   },
