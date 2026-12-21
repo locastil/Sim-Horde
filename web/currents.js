@@ -77,7 +77,7 @@ void main() {
   float a = 0.0;
   for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
     vec2 cell = c0 + vec2(float(dx), float(dy));
-    if (hash2(cell) < 0.55) continue;
+    float on = step(0.55, hash2(cell));                          // (off, not skipped: the stroke width needs every cell)
     vec2 mid = (cell + 0.5 + (vec2(hash2(cell + 3.1), hash2(cell + 7.7)) - 0.5) * 0.2) * uCell;
     // which way the current runs at the mark (along the flow lines of the real currents)
     float mlon = mid.x / cl, mlat = mid.y;
@@ -93,12 +93,12 @@ void main() {
     float px = abs(r - n) / max(1e-6, fwidth(r));                // distance from the arc's line, in screen pixels
     float stroke = 1.0 - smoothstep(0.55, 1.35, px);             // about a 2-pixel line, smooth edges
     float ends = smoothstep(0.62, 0.78, facing);                  // the arc spans about 100 degrees, ends fading
-    a = max(a, stroke * ends);
+    a = max(a, stroke * ends * on);
   }
   if (a < 0.01) discard;
   // a darker ocean blue, blended with the sea's own colour under the mark
   vec3 base = uHasBase > 0.5 ? texture2D(uBase, vUv).rgb : vec3(0.06, 0.16, 0.32);
-  vec3 col = mix(base, vec3(0.05, 0.16, 0.38), 0.6);
+  vec3 col = mix(base, vec3(0.02, 0.09, 0.24), 0.7);
   float day = clamp(dot(up, uSun) * 4.0 + 0.5, 0.4, 1.0);
   // underneath the clouds: hidden wherever there's cloud, even thin cloud (the clouds are partly see-through)
   if (uHasCloud > 0.5) a *= 1.0 - smoothstep(0.02, 0.3, texture2D(uCloud, vUv).r);
