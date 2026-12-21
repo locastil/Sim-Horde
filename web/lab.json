@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-19",
+ "updated": "2026-12-20",
  "baseline": {
   "happiness": 0.78,
   "happiness_note": "the simulation's match with real happiness surveys in its own 2015-2023 run",
@@ -766,6 +766,38 @@
    "what": "The ground on the globe is now the simulated world's, the way the clouds are: it starts from the real cloudless satellite picture and the simulation changes it. Seasons: each place takes its real colour for the simulated month, so hills green in spring and turn golden by late summer, the tropics have wet and dry seasons, and snow spreads south in winter and melts back. Warming: as the simulated climate warms, there is less snow, the thinnest first. Dry and wet years: when the simulation's El Nino or La Nina dries a country out, its plants brown for the season; its rains green them. Cities: built-up land spreads around cities in countries whose economies have grown, and fades where they've collapsed. Farmland: once lab-grown food reaches a country, its fields slowly turn back to forest over about fifty years. The rising sea floods low coasts.",
    "source": "Base picture: Sentinel-2 cloudless 2024 by EOX (s2maps.eu). Seasons: NASA's MISR monthly natural-colour surface reflectance (Directional Hemispherical Reflectance), each month averaged over 2006-2015, via NASA GIBS. Snow and warming: Northern Hemisphere spring snow cover falls about 8% per degree of global warming (Mudryk et al. 2020, CMIP6, The Cryosphere). Cities: NASA Black Marble night lights (VIIRS). Droughts: the simulation's own El Nino / La Nina (see that entry). Lab-grown food: a technology era, a game rule.",
    "why": "Kept December 18, 2026: the world had reached the 2160s while the ground still showed one summer of the 2020s, and the West Coast looked like a desert because the cloudless picture is made mostly from dry-season days. The seasons and the snow are measured; how strongly droughts brown the land, how fast cities spread and forests return are set by eye and labelled as such."
+  },
+  {
+   "id": "brain_profile",
+   "name": "Each person's brain profile",
+   "status": "kept",
+   "what": "Every simulated person has their own mix of four brain systems, fixed for life: threat (how hard rudeness lands), self-control (how well irritation is held back), reward (how much kindness soothes) and social bonding (how much kindness builds connection).",
+   "source": "Which brain areas make up each system: Neurosynth (about 14,000 brain-imaging studies, release 7) mapped onto the Julich-Brain 3.1 atlas. How much people differ: World Database of Happiness (Veenhoven, Erasmus University Rotterdam), spread of life satisfaction within 149 countries, 2010-2018.",
+   "why": "Kept December 20, 2026: on countries it never saw, how much happiness differs between people within a country matched real surveys better (0.18 → 0.25), the order of countries held, and ten years ran steady. A small gain: simulated people are still far more alike than real ones (0.4 against about 2.2)."
+  },
+  {
+   "id": "mood_layer",
+   "name": "Stress-driven mood",
+   "status": "rejected",
+   "what": "Under strain the brain's alarm reacts more and its brakes hold less, so a stressed person would snap more easily and take rudeness harder.",
+   "source": "Well-established findings on stress, the amygdala and the prefrontal cortex.",
+   "why": "Rejected December 20, 2026: at nine strengths, up to five times stronger, it didn't change how well happiness matched real surveys. The model's stress, irritation and connection already carry it."
+  },
+  {
+   "id": "brain_talk",
+   "name": "Brain cues in the conversations",
+   "status": "rejected",
+   "what": "Telling the conversation writer how each speaker's stress and support would show in how they talk.",
+   "source": "Well-established findings on stress and self-control; judged by the conversation model reading each conversation blind.",
+   "why": "Rejected December 20, 2026: in 145 pairs of simulated people, a blind read picked the more stressed speaker 52% of the time with the cues and 47% without, within chance. The judge itself barely beats a coin flip, so a stronger judge would be needed to settle it."
+  },
+  {
+   "id": "brain_pattern",
+   "name": "Brain systems linked as in real people",
+   "status": "rejected",
+   "what": "Making each person's four brain systems go together the way they do in real adults, for example more threat with less social bonding.",
+   "source": "Data were provided by the Human Connectome Project, WU-Minn Consortium (Principal Investigators: David Van Essen and Kamil Ugurbil; 1U54MH091657): open data for about 1,200 adults.",
+   "why": "Rejected December 20, 2026: it didn't bring the spread of happiness closer to real surveys. The same data showed that brain sizes predict none of these behaviours (all r below 0.09), so brain scans can't set a simulated person's profile."
   }
  ],
  "migration_baseline": {
