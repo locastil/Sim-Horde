@@ -83,7 +83,7 @@ void main() {
   vec3 n = normalize(up + 0.6 * amp * cos(ph) * across);
   // lit like the pictures of water: a soft light from above and the sun, deep blue between, bright on the crests
   vec3 V = normalize(vCam - vP);
-  vec3 Lk = normalize(up * 0.55 + V * 0.35 + north * 0.45);
+  vec3 Lk = normalize(up * 0.7 + north * 0.5 + east * 0.2);
   float shade = dot(n, Lk) - dot(up, Lk);
   vec3 R = reflect(-V, n);
   float hi = pow(max(dot(R, Lk), 0.0), 24.0) + 0.5 * pow(max(dot(R, uSun), 0.0), 60.0) * step(0.0, dot(up, uSun));
@@ -144,7 +144,7 @@ export function addCurrents(world, tier, renderer) {
       const want = ready && U.uLandOk.value ? 1 : 0;
       opacity += (want - opacity) * 0.05; U.uOpacity.value = opacity; mesh.visible = opacity > 0.01;
       U.uTime.value += Math.min(0.1, dt || 0);
-      U.uRings.value = 3.5 / Math.max(0.02, alt);             // more rings as you zoom in, about the same spacing on screen
+      U.uRings.value = 17 / Math.max(0.02, alt);             // more rings as you zoom in, about the same spacing on screen
     },
     dispose() { gone = true; world.remove(mesh); mesh.geometry.dispose(); mat.dispose(); },
   };
