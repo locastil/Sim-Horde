@@ -69,26 +69,32 @@ void main() {
   if (abs(lat) > 76.0) discard;
   float sea = uLandOk > 0.5 ? 1.0 - smoothstep(0.3, 0.7, texture2D(uLand, vUv).r) : 0.0;
   if (sea < 0.01) discard;
-  // the sea in cells about the size of a mark; some cells get a mark, at a random spot in the cell
+  // the sea in cells about the size of a mark; some cells get a mark. Each pixel looks at its own cell and the
+  // eight around it, so a mark is never cut off at a cell's edge
   float cl = max(0.2, cos(lat * PI / 180.0));
   vec2 q = vec2(lon * cl, lat);
-  vec2 cell = floor(q / uCell);
-  float h = hash2(cell);
-  if (h < 0.5) discard;
-  vec2 mid = (cell + 0.5 + (vec2(hash2(cell + 3.1), hash2(cell + 7.7)) - 0.5) * 0.35) * uCell;
-  // which way the current runs at the mark (along the flow lines of the real currents)
-  float mlon = mid.x / cl, mlat = mid.y;
-  float gx = (psiAt(mlat, mlon + 1.5) - psiAt(mlat, mlon - 1.5)) / cl / 3.0;
-  float gy = (psiAt(mlat + 1.5, mlon) - psiAt(mlat - 1.5, mlon)) / 3.0;
-  vec2 f = vec2(-gy, gx);
-  f = length(f) > 1e-7 ? normalize(f) : vec2(1.0, 0.0);
-  // (((: three arcs around a point just behind the mark, on the side the water is heading
-  vec2 p = q - (mid - f * uCell * 0.22);
-  float r = length(p) / (uCell * 0.14);
-  float facing = dot(p / max(1e-6, length(p)), f);
-  float n = clamp(floor(r + 0.5), 1.0, 3.0);
-  float line = 1.0 - smoothstep(0.0, fwidth(r) * 1.2 + 0.06, abs(r - n));
-  float a = line * smoothstep(0.45, 0.7, facing) * step(0.5, r) * step(r, 3.5);
+  vec2 c0 = floor(q / uCell);
+  float a = 0.0;
+  for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+    vec2 cell = c0 + vec2(float(dx), float(dy));
+    if (hash2(cell) < 0.55) continue;
+    vec2 mid = (cell + 0.5 + (vec2(hash2(cell + 3.1), hash2(cell + 7.7)) - 0.5) * 0.2) * uCell;
+    // which way the current runs at the mark (along the flow lines of the real currents)
+    float mlon = mid.x / cl, mlat = mid.y;
+    float gx = (psiAt(mlat, mlon + 1.5) - psiAt(mlat, mlon - 1.5)) / cl / 3.0;
+    float gy = (psiAt(mlat + 1.5, mlon) - psiAt(mlat - 1.5, mlon)) / 3.0;
+    vec2 f = vec2(-gy, gx);
+    f = length(f) > 1e-7 ? normalize(f) : vec2(1.0, 0.0);
+    // (((: three evenly spaced arcs around a point just behind the mark, each over the same 100 degrees, ends tapered
+    vec2 p = q - (mid - f * uCell * 0.16);
+    float r = length(p) / (uCell * 0.1);
+    float facing = dot(p / max(1e-6, length(p)), f);
+    float n = clamp(floor(r + 0.5), 1.0, 3.0);
+    float px = abs(r - n) / max(1e-6, fwidth(r));                // distance from the arc's line, in screen pixels
+    float stroke = 1.0 - smoothstep(0.55, 1.35, px);             // about a 2-pixel line, smooth edges
+    float ends = smoothstep(0.62, 0.78, facing);                  // the arc spans about 100 degrees, ends fading
+    a = max(a, stroke * ends);
+  }
   if (a < 0.01) discard;
   // a darker ocean blue, blended with the sea's own colour under the mark
   vec3 base = uHasBase > 0.5 ? texture2D(uBase, vUv).rgb : vec3(0.06, 0.16, 0.32);
