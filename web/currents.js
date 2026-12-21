@@ -94,7 +94,8 @@ void main() {
   vec3 base = uHasBase > 0.5 ? texture2D(uBase, vUv).rgb : vec3(0.06, 0.16, 0.32);
   vec3 col = mix(base, vec3(0.05, 0.16, 0.38), 0.6);
   float day = clamp(dot(up, uSun) * 4.0 + 0.5, 0.4, 1.0);
-  if (uHasCloud > 0.5) a *= 1.0 - 0.9 * smoothstep(0.06, 0.8, texture2D(uCloud, vUv).r);
+  // underneath the clouds: hidden wherever there's cloud, even thin cloud (the clouds are partly see-through)
+  if (uHasCloud > 0.5) a *= 1.0 - smoothstep(0.02, 0.3, texture2D(uCloud, vUv).r);
   gl_FragColor = vec4(col * day, 0.8 * a * sea * uOpacity);
   #include <colorspace_fragment>
 }`;
