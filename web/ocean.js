@@ -89,8 +89,8 @@ function step(h, sky) {
       // El Nino / La Nina: the equatorial Pacific (about 160E to 80W, strongest around 130W) follows the index
       const lo = ((lonOf(i) % 360) + 360) % 360;
       if (lo > 150 && lo < 285) {
-        const w = Math.exp(-((la / 7) ** 2)) * Math.exp(-(((lo - 225) / 45) ** 2));
-        a += (enso * w - a) * follow * Math.min(1, w * 1.5);
+        const w = Math.exp(-((la / 9) ** 2)) * Math.exp(-(((lo - 220) / 55) ** 2));
+        a += (enso * Math.min(1, 1.3 * w) - a) * follow * Math.min(1, w * 1.5);   // the Nino 3.4 box itself at the index
       }
       A[k] = Math.max(-4, Math.min(4, a));
     }
