@@ -6,8 +6,8 @@
 //   - it fades back toward usual over about 60 days (the surface layer trading heat with the air)
 //   - El Nino and La Nina: the equatorial Pacific is held near the simulation's index (it is defined as the sea
 //     surface anomaly there, Nino 3.4, 5S-5N 170W-120W)
-//   - wind cools it: winds stronger than usual stir up cooler water and draw off heat (about 0.004 C a day for each
-//     m/s; 10 m/s more wind over a 50 m surface layer is about 100 W/m2 more heat lost)
+//   - wind: winds stronger than usual stir up cooler water and draw off heat, calmer ones let it warm (about 0.004 C
+//     a day for each m/s; 10 m/s more wind over a 50 m surface layer is about 100 W/m2 more heat lost)
 //   - tropical storms leave a cold wake: up to about 3 C cooler along their path, as real ones do
 // And back to the weather (skysim.js): warmer water than usual makes tropical storms likelier to form (x1.5 per
 // degree) and stronger (8% deeper per degree: potential intensity rises about 5-10% a degree), and lifts more air over
@@ -77,8 +77,9 @@ function step(h, sky) {
       if (!wet[k]) { A[k] = 0; continue; }
       let a = tmp[k] * fade;
       if (W && C) {
+        // stronger winds than usual cool the surface, calmer ones let it warm (both ways, or the sea drifts cold)
         const more = Math.hypot(W.U[k], W.V[k]) - Math.hypot(C.U[k], C.V[k]);
-        if (more > 0) a -= WIND_COOL * more * h;
+        a -= WIND_COOL * Math.max(-8, Math.min(15, more)) * h;
       }
       // El Nino / La Nina: the equatorial Pacific (about 160E to 80W, strongest around 130W) follows the index
       const lo = ((lonOf(i) % 360) + 360) % 360;
