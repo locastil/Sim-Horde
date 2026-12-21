@@ -57,15 +57,18 @@ const RIPPLE_GLSL_F = `
 uniform sampler2D uFlow; uniform sampler2D uLand; uniform sampler2D uCloud; uniform vec3 uSun; uniform float uTime, uWave, uOpacity, uHasCloud, uLandOk, uEnso;
 varying vec3 vP; varying vec2 vUv; varying vec3 vCam;
 const float PI = 3.14159265;
-// a few swells crossing at different angles (fixed directions around the globe, so no seams), carried by the flow
+// several swells crossing at different angles (fixed directions around the globe, so no seams), carried by the flow
 float swells(vec3 q, out vec3 grad) {
-  vec3 G[4]; G[0] = normalize(vec3(0.62, 0.21, 0.75)); G[1] = normalize(vec3(-0.35, 0.83, 0.43)); G[2] = normalize(vec3(0.71, -0.54, -0.45)); G[3] = normalize(vec3(-0.12, -0.31, 0.94));
-  float km[4]; km[0] = 1.0; km[1] = 1.37; km[2] = 0.73; km[3] = 2.11;
-  float am[4]; am[0] = 1.0; am[1] = 0.6; am[2] = 0.8; am[3] = 0.35;
+  vec3 G[6]; G[0] = normalize(vec3(0.62, 0.21, 0.75)); G[1] = normalize(vec3(-0.35, 0.83, 0.43)); G[2] = normalize(vec3(0.71, -0.54, -0.45)); G[3] = normalize(vec3(-0.12, -0.31, 0.94)); G[4] = normalize(vec3(0.9, 0.4, -0.2)); G[5] = normalize(vec3(-0.6, -0.7, 0.38));
+  float km[6]; km[0] = 1.0; km[1] = 1.37; km[2] = 0.73; km[3] = 2.11; km[4] = 1.71; km[5] = 0.89;
+  float am[6]; am[0] = 1.0; am[1] = 0.55; am[2] = 0.75; am[3] = 0.3; am[4] = 0.4; am[5] = 0.6;
+  float kb = 2.0 * PI / uWave;
+  // a slight warp so the swells bend and break up instead of making a regular grid
+  vec3 wq = q + uWave * 0.45 * vec3(sin(dot(q, vec3(0.3, 0.8, 0.5)) * kb * 0.21 + 1.3), sin(dot(q, vec3(0.7, -0.2, 0.6)) * kb * 0.17 + 4.1), sin(dot(q, vec3(-0.5, 0.6, 0.6)) * kb * 0.23 + 2.2));
   float h = 0.0; grad = vec3(0.0);
-  for (int i = 0; i < 4; i++) {
-    float k = 2.0 * PI / uWave * km[i];
-    float ph = dot(G[i], q) * k - uTime * (2.4 + 0.9 * float(i));
+  for (int i = 0; i < 6; i++) {
+    float k = kb * km[i];
+    float ph = dot(G[i], wq) * k - uTime * (2.4 + 0.7 * float(i));
     h += am[i] * sin(ph); grad += am[i] * k * cos(ph) * G[i];
   }
   return h;
@@ -90,17 +93,17 @@ void main() {
   float h1 = swells(vP - F * uWave * 1.6 * t1, g1), h2 = swells(vP - F * uWave * 1.6 * t2 + vec3(0.37, 0.11, 0.53) * uWave, g2);
   vec3 grad = mix(g2, g1, w1);
   vec3 tg = grad - up * dot(grad, up);
-  vec3 n = normalize(up - 0.035 * uWave * tg);
+  vec3 n = normalize(up - 0.02 * uWave * tg);
   float daySide = clamp(dot(up, uSun) * 5.0 + 0.25, 0.0, 1.0);
   float d = dot(n, uSun) - dot(up, uSun);
   vec3 cam = vCam;
   float spec = pow(max(dot(reflect(-uSun, n), normalize(cam - vP)), 0.0), 60.0) * daySide;
   float lit = d * mix(0.35, 1.0, daySide);
   vec3 col = lit > 0.0 ? vec3(0.82, 0.92, 1.0) : vec3(0.0, 0.02, 0.06);
-  float a = (lit > 0.0 ? lit * 9.0 : -lit * 7.0) + spec * 0.9;
+  float a = (lit > 0.0 ? lit * 2.2 : -lit * 1.8) + spec * 0.7;
   col = mix(col, vec3(1.0, 0.97, 0.9), clamp(spec * 1.5, 0.0, 1.0));
   if (uHasCloud > 0.5) a *= 1.0 - 0.9 * smoothstep(0.06, 0.8, texture2D(uCloud, vUv).r);
-  gl_FragColor = vec4(col, clamp(a, 0.0, 0.55) * sea * uOpacity);
+  gl_FragColor = vec4(col, clamp(a, 0.0, 0.3) * sea * uOpacity);
 }`;
 
 export function addCurrents(world, tier) {
@@ -145,7 +148,7 @@ export function addCurrents(world, tier) {
       const want = ready ? 1 : 0;
       opacity += (want - opacity) * 0.05; U.uOpacity.value = opacity; mesh.visible = opacity > 0.01;
       U.uTime.value += Math.min(0.1, dt);
-      U.uWave.value = Math.max(0.0006, Math.min(0.06, 0.022 * alt));     // ripples about the same size on screen at any zoom
+      U.uWave.value = Math.max(0.0004, Math.min(0.04, 0.014 * alt));     // ripples about the same size on screen at any zoom
     },
     dispose() { gone = true; world.remove(mesh); mesh.geometry.dispose(); mat.dispose(); },
   };
