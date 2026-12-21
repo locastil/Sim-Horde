@@ -393,7 +393,7 @@ MKT = dict(drift=0.0075, world_sd=0.03, crash=0.10, correction=0.45, rally=0.25)
 SHOCK = dict(PROTEST=-0.03, CRACKDOWN=-0.015, COUP=-0.12, CONFLICT=-0.10, WAR=-0.12, PEACE=0.06, BORDER=-0.03,
              TRANSITION=0.03, BACKSLIDING=-0.06, OPENING=0.05, SANCTIONS=-0.10, TARIFF=-0.025, DEAL=0.025, BAN=-0.015,
              AID=0.01, MEDIATION=0.02, CONCESSION=0.01, REFORM=0.01, BOOM=0.04, RELIEF=0.02, LIFT=0.06, RAPPROCHEMENT=0.03,
-             HEALTH=0.005, TECH=0.02, DEBT=-0.10)
+             HEALTH=0.005, TECH=0.02, DEBT=-0.10, STORM=-0.03)
 # Prices and growth. Each country starts from its real inflation and growth (World Bank, world/trade_data.py) and
 # drifts back toward its usual level, with its central bank raising rates when prices run hot (which slows growth).
 # Shocks: world energy and food price spikes (a few a decade), export bans, tariffs, sanctions (currency
@@ -426,6 +426,35 @@ ENSO_ON = True              # on since Dec 14, 2026, with the economic effects o
 # simulation closer to the real surveys; growth and food prices are checked against real data 1991-2024 (enso_econ_check.py)
 ENSO_FX = dict(growth=0.24, infl=0.6, stress=0.0, leave=0.0, flood_growth=0.03, rain_growth=0.03, rain_infl=0.1, world_food=0.04)
 _ENSO = None
+# Ocean warmth in the shared world (Dec 20, 2026). Major tropical cyclones: coastal countries in the storm belts (by
+# where the country lies: the real basins) are struck by a major cyclone about once a decade each, in their season.
+# El Nino cuts Atlantic strikes and adds eastern Pacific ones, at the sizes calibrated on real seasons for the weather
+# (skysim.js: x0.85 and x1.08 a degree of the index); they grow a little likelier as the world warms (more storms reach
+# the strongest categories: +5% a degree, a rough reading of IPCC AR6). Each strike slows the country's growth for
+# 15 years, adding up to 7.4% less income per person: Hsiang & Jina (2014), 6,700 cyclones, 1950-2008, "a 90th
+# percentile event reduces per capita incomes by 7.4% two decades later", with no bounce-back. Strikes run at the shared
+# strength (TRAJECTORY) like every other effect on growth. Fisheries: in an El Nino the cold, fish-rich water off
+# South America warms and Peru's anchovy fishery collapses; growth falls in Peru, Ecuador and Chile (rough sizes:
+# fishing and fishmeal are about 1-2% of Peru's economy, and catches fell by half or more in strong El Ninos).
+CYCLONE_BASINS = {          # name, lat range, lon range, peak month (0-11), season spread (months), word for the storm
+    "atlantic": ((8, 45), (-100, -55), 8.3, 1.4, "hurricane"),
+    "east_pacific": ((8, 32), (-120, -85), 7.5, 1.5, "hurricane"),
+    "west_pacific": ((5, 45), (100, 160), 8.0, 2.2, "typhoon"),
+    "north_indian": ((5, 30), (50, 100), 9.8, 2.4, "cyclone"),
+    "south_indian": ((-30, -5), (30, 120), 1.6, 1.6, "cyclone"),
+    "south_pacific": ((-35, -5), (120, 200), 1.6, 1.5, "cyclone"),
+}
+CYCLONE = dict(on=True, per_year=0.1, years=15, drag=7.4 / 15, atl_enso=-0.165, epac_enso=0.08, warm=0.05)
+FISH_ENSO = dict(PER=0.8, ECU=0.3, CHL=0.2)     # growth points lost in a strong El Nino (index 2 and up), less in weaker ones
+WARMING = [[1950, 0.6], [2000, 0.9], [2023, 1.3], [2031, 1.5], [2051, 2.0], [2091, 2.7], [2200, 3.6]]   # as skysim.js (SSP2-4.5)
+
+
+def warming_at(year):
+    for k in range(1, len(WARMING)):
+        if year <= WARMING[k][0]:
+            (y0, t0), (y1, t1) = WARMING[k - 1], WARMING[k]
+            return t0 + (t1 - t0) * max(0, year - y0) / (y1 - y0)
+    return WARMING[-1][1]
 
 
 def enso_data():
@@ -1522,6 +1551,55 @@ class World:
             else:
                 n.pop("enso", None)
         return ENSO_FX["world_food"] * max(0.0, x - 1.0)
+
+    def cyclone_basins(self, code):
+        """Which tropical cyclone basins a country lies in (by where it lies; none if landlocked)."""
+        if code in LANDLOCKED:
+            return []
+        la, lo = self._latlng_of(code)
+        out = []
+        for b, ((a0, a1), (o0, o1), *_rest) in CYCLONE_BASINS.items():
+            lo2 = lo if o1 <= 180 else (lo % 360)
+            if a0 <= la <= a1 and o0 <= lo2 <= o1:
+                out.append(b)
+        return out
+
+    def cyclones_month(self, e, rnd, live, say):
+        """Major tropical cyclones striking countries (see CYCLONE)."""
+        if not CYCLONE["on"]:
+            return
+        year = self.sim_year()
+        if not year:
+            return
+        m = (self.w["start"][1] - 1 + e - self.w.get("warmup", 0)) % 12
+        x = (self.w.get("enso") or {}).get("x", 0.0)
+        warm = 1 + CYCLONE["warm"] * max(0.0, warming_at(year) - warming_at(2023))
+        if not hasattr(self, "_basins"):
+            self._basins = {}
+        for n in live:
+            hits = n.get("cyclone_hits")
+            if hits:                                        # strikes wear off after CYCLONE["years"]
+                n["cyclone_hits"] = [h for h in hits if e - h < 12 * CYCLONE["years"]]
+            bs = self._basins.get(n["code"])
+            if bs is None:
+                bs = self._basins[n["code"]] = self.cyclone_basins(n["code"])
+            for b in bs:
+                _, _, peak, spread, word = CYCLONE_BASINS[b]
+                d = ((m - peak + 18) % 12) - 6
+                season = math.exp(-d * d / (2 * spread * spread)) / (spread * math.sqrt(2 * math.pi))   # share of the year's storms this month
+                en = math.exp(CYCLONE["atl_enso"] * x) if b == "atlantic" else math.exp(CYCLONE["epac_enso"] * x) if b == "east_pacific" else 1.0
+                if rnd.random() < CYCLONE["per_year"] * season * en * warm / len(bs):
+                    n.setdefault("cyclone_hits", []).append(e)
+                    say(n, "STORM", f"A major {word} strikes {the(n['name'])}, flattening homes and wrecking roads and crops; recovery will take years.")
+
+    def ocean_drag(self, n):
+        """Growth lost to the ocean this year: cyclones still being recovered from, and El Nino's toll on the fisheries."""
+        d = CYCLONE["drag"] * len(n.get("cyclone_hits") or [])
+        f = FISH_ENSO.get(n["code"])
+        if f:
+            x = (self.w.get("enso") or {}).get("x", 0.0)
+            d += f * max(0.0, min(1.0, (x - 0.5) / 1.5))
+        return d
 
     def enso_farm(self, n):
         """How much of a country lives off farming, roughly: most in the poorest countries, little in the richest."""
@@ -3244,6 +3322,7 @@ class World:
                 n.update(gov="dem", parties=party_set(n["code"], n["region"], "dem", rnd)); n["ruling"] = rnd.choice(n["parties"])
                 say(n, "OPENING", f"Courts and press in {the(n['name'])} win new independence; observers call it a full democracy.")
         self.good_news(rnd, live, dz, say)
+        self.cyclones_month(e, rnd, live, say)
         self.laws_month(e, live, say)
         self.ubi_month(e, live, say)
         self.tech_month(e, live, say)
@@ -3574,6 +3653,7 @@ class World:
             dev -= 0.15 * spike * (0.5 + poor)
             dev -= 0.2 if n["coup_recent"] else 0
             dev -= UBI["growth"] * (n.get("ubi") or {}).get("t", 0.0) / 0.15     # the tax that pays for a basic income
+            dev -= self.ocean_drag(n)                                    # cyclones and El Nino's fisheries (see CYCLONE)
             dev += self.build_boost(n)                                   # projects being built (see PROJECT_COST)
             g = ec["growth"] + 0.08 * (ec["usual"] - ec["growth"]) + TRAJECTORY * dev + SWING * noise   # real-pace swings (see SWING)
             infl, g = max(-3.0, min(400.0, infl)), max(-20.0, min(15.0, g))
