@@ -1,24 +1,16 @@
-// Ocean currents on the globe (Dec 20, 2026), the way the clouds work: the real ocean to start, then the simulation's.
+// Ocean currents on the globe (Dec 20, 2026).
 //  - the real start: the ocean's usual surface flow, OSCAR's satellite-derived currents (Earth & Space Research, NASA;
 //    via NOAA CoastWatch), one 5-day picture a month through 2012, averaged, at 1 degree (ocean/currents.json):
 //    the Gulf Stream, the Kuroshio, the equatorial currents, the Antarctic Circumpolar Current and the rest.
-//  - simulated after it: the wind-driven part follows the simulation's own winds (weather.js): where the simulated
-//    winds blow harder or from another way than the month's usual, the surface water is pushed along at about 1.5%
-//    of the difference, turned 45 degrees to the right of the wind in the north and to the left in the south (Ekman
-//    drift; surface wind-driven currents run about 1-3% of the wind's speed).
-//  - El Nino and La Nina (the simulation's index): in an El Nino the equatorial Pacific's westward current weakens or
-//    turns east, about 0.25 m/s per degree of the index; in a La Nina it runs stronger.
-// Drawn as streaks of light that drift with the water, about four days of flow a second, brighter where it's faster.
+//  - what the sea's warmth does to the weather is in ocean.js (it uses these currents); the ripples here are carried by
+//    the same real currents.
+// Drawn as ripples on the sea itself (Dec 20, 2026; first as streaks of light, which the owner didn't want): a
+// moving wave pattern on the ocean's surface, carried along by the currents (faster water, faster-moving ripples),
+// lit by the sun with a glint on the day side and faint at night. The ripples are drawn about the same size on screen
+// at any zoom (a picture, not the real size of waves).
 import * as THREE from "/vendor/three.min.js";
-import { NX, NY, LAT0, DEG } from "/skysim.js";
-
-const COUNT = { low: 5000, medium: 9000, high: 14000, epic: 20000 };
-const K = 20;                       // points in each streak's trail
-const PUSH = 2;                     // frames between trail points
-const WAVE_KM = 14, WAVE_S = 0.55;  // the streaks ripple side to side as they go: up to 14 km, a ripple every half second
-const DAYS_PER_SEC = 4;             // how fast the water moves on screen
-const EK = 0.015, ENSO_U = 0.25;    // wind-driven share of the wind's speed; El Nino current change, m/s per degree
-const R = 1.0012;                   // just above the sea
+import { SUN } from "/sun.js";
+import { countryIds } from "/lights.js";
 
 let field = null, loading = null;
 export function load() {
@@ -50,117 +42,101 @@ export function real(lat, lon, out) {
   return out;
 }
 
-// the simulated winds' difference from the month's usual, at a place (m/s east, north)
-function windGap(w, lat, lon, out) {
-  const y = (lat - LAT0) / DEG, x = ((lon + 180) % 360 + 360) % 360 / DEG;
-  const j0 = Math.max(0, Math.min(NY - 2, Math.floor(y))), i0 = Math.floor(x) % NX, fy = Math.max(0, Math.min(1, y - j0)), fx = x - Math.floor(x);
-  let a = 0, b = 0;
-  for (let dj = 0; dj < 2; dj++) for (let di = 0; di < 2; di++) {
-    const k = (j0 + dj) * NX + (i0 + di) % NX, t = (di ? fx : 1 - fx) * (dj ? fy : 1 - fy);
-    a += t * (w.W.U[k] - w.clim.U[k]); b += t * (w.W.V[k] - w.clim.V[k]);
+const RIPPLE_GLSL_V = `
+varying vec3 vP; varying vec2 vUv;
+void main() { vP = position; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const RIPPLE_GLSL_F = `
+uniform sampler2D uFlow; uniform sampler2D uLand; uniform sampler2D uCloud; uniform vec3 uSun; uniform float uTime, uWave, uOpacity, uHasCloud, uLandOk, uEnso;
+varying vec3 vP; varying vec2 vUv;
+const float PI = 3.14159265;
+// a few swells crossing at different angles (fixed directions around the globe, so no seams), carried by the flow
+float swells(vec3 q, out vec3 grad) {
+  vec3 G[4]; G[0] = normalize(vec3(0.62, 0.21, 0.75)); G[1] = normalize(vec3(-0.35, 0.83, 0.43)); G[2] = normalize(vec3(0.71, -0.54, -0.45)); G[3] = normalize(vec3(-0.12, -0.31, 0.94));
+  float km[4]; km[0] = 1.0; km[1] = 1.37; km[2] = 0.73; km[3] = 2.11;
+  float am[4]; am[0] = 1.0; am[1] = 0.6; am[2] = 0.8; am[3] = 0.35;
+  float h = 0.0; grad = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    float k = 2.0 * PI / uWave * km[i];
+    float ph = dot(G[i], q) * k - uTime * (2.4 + 0.9 * float(i));
+    h += am[i] * sin(ph); grad += am[i] * k * cos(ph) * G[i];
   }
-  out[0] = a; out[1] = b;
-  return out;
+  return h;
 }
+void main() {
+  vec3 up = normalize(vP);
+  float lat = asin(clamp(up.y, -1.0, 1.0)) * 180.0 / PI;
+  float lon = atan(up.z, -up.x) * 180.0 / PI - 180.0;
+  if (abs(lat) > 79.5) discard;
+  float sea = uLandOk > 0.5 ? 1.0 - smoothstep(0.3, 0.7, texture2D(uLand, vUv).r) : 1.0;
+  vec4 fl = texture2D(uFlow, vec2(mod(lon - 20.0, 360.0) / 360.0 + 0.5 / 360.0, (80.0 - lat + 0.5) / 161.0));
+  sea *= fl.b;
+  if (sea < 0.01) discard;
+  vec2 f = (fl.rg * 2.0 - 1.0) * 2.0;                                   // m/s east, north
+  vec3 north = normalize(vec3(0.0, 1.0, 0.0) - up * up.y + vec3(1e-5, 0.0, 0.0)), east = cross(north, up);
+  vec3 F = east * f.x + north * f.y;
+  // carried by the current: two copies of the pattern, each moved along the flow for a while and then reset, blended
+  // so the resets don't show (a flow map)
+  float T = uTime / 2.0, t1 = fract(T), t2 = fract(T + 0.5), w1 = 1.0 - abs(2.0 * t1 - 1.0);
+  vec3 g1, g2;
+  float h1 = swells(vP - F * uWave * 1.6 * t1, g1), h2 = swells(vP - F * uWave * 1.6 * t2 + vec3(0.37, 0.11, 0.53) * uWave, g2);
+  vec3 grad = mix(g2, g1, w1);
+  vec3 tg = grad - up * dot(grad, up);
+  vec3 n = normalize(up - 0.035 * uWave * tg);
+  float daySide = clamp(dot(up, uSun) * 5.0 + 0.25, 0.0, 1.0);
+  float d = dot(n, uSun) - dot(up, uSun);
+  vec3 cam = transpose(mat3(modelMatrix)) * (cameraPosition - modelMatrix[3].xyz);
+  float spec = pow(max(dot(reflect(-uSun, n), normalize(cam - vP)), 0.0), 60.0) * daySide;
+  float lit = d * mix(0.35, 1.0, daySide);
+  vec3 col = lit > 0.0 ? vec3(0.82, 0.92, 1.0) : vec3(0.0, 0.02, 0.06);
+  float a = (lit > 0.0 ? lit * 9.0 : -lit * 7.0) + spec * 0.9;
+  col = mix(col, vec3(1.0, 0.97, 0.9), clamp(spec * 1.5, 0.0, 1.0));
+  if (uHasCloud > 0.5) a *= 1.0 - 0.9 * smoothstep(0.06, 0.8, texture2D(uCloud, vUv).r);
+  gl_FragColor = vec4(col, clamp(a, 0.0, 0.55) * sea * uOpacity);
+}`;
 
 export function addCurrents(world, tier) {
-  const N = COUNT[tier] || COUNT.medium;
-  const pos = new Float32Array(N * K * 3), col = new Float32Array(N * K * 4);
-  const lat = new Float32Array(N), lon = new Float32Array(N), age = new Float32Array(N), life = new Float32Array(N), spd = new Float32Array(N);
-  const ph = new Float32Array(N).map(() => Math.random() * Math.PI * 2);
-  const g = new THREE.BufferGeometry();
-  const pa = new THREE.BufferAttribute(pos, 3), ca = new THREE.BufferAttribute(col, 4);
-  pa.setUsage(THREE.DynamicDrawUsage); ca.setUsage(THREE.DynamicDrawUsage);
-  g.setAttribute("position", pa); g.setAttribute("color", ca);
-  const idx = new Uint32Array(N * (K - 1) * 2);
-  for (let p = 0, o = 0; p < N; p++) for (let s = 0; s < K - 1; s++) { idx[o++] = p * K + s; idx[o++] = p * K + s + 1; }
-  g.setIndex(new THREE.BufferAttribute(idx, 1));
-  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.1);
-  const mat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
-  // under thick simulated cloud the streaks fade (the clouds are see-through, and drawn after them)
-  const CU = { uCloud: { value: null }, uHasCloud: { value: 0 } };
-  mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, CU);
-    sh.vertexShader = "varying vec2 vCuv;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
-  { float la = asin(clamp(position.y / length(position), -1.0, 1.0)); float ph = atan(position.z, -position.x); if (ph < 0.0) ph += 6.2831853;
-    vCuv = vec2(ph / 6.2831853, 0.5 + la / 3.1415927); }`);
-    sh.fragmentShader = "uniform sampler2D uCloud; uniform float uHasCloud; varying vec2 vCuv;\n" + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
-  if (uHasCloud > 0.5) diffuseColor.a *= 1.0 - 0.92 * smoothstep(0.06, 0.8, texture2D(uCloud, vCuv).r);`);
+  const seg = tier === "low" ? 128 : 256;
+  const flowTex = new THREE.DataTexture(new Uint8Array(4), 1, 1); flowTex.needsUpdate = true;
+  const U = {
+    uFlow: { value: flowTex }, uLand: { value: flowTex }, uCloud: { value: null }, uSun: SUN.uSun, uTime: { value: 0 },
+    uWave: { value: 0.03 }, uOpacity: { value: 0 }, uHasCloud: { value: 0 }, uLandOk: { value: 0 }, uEnso: { value: 0 },
   };
-  mat.customProgramCacheKey = () => "currents";
-  const lines = new THREE.LineSegments(g, mat); lines.renderOrder = 2; lines.frustumCulled = false;
-  world.add(lines);
-  let frame = 0, ready = false, enso = 0, winds = null, opacity = 0;
-  const tmp = [0, 0], tw = [0, 0];
-  const xyz = (la, lo, o) => {
-    const a = la * Math.PI / 180, phi = (lo + 180) * Math.PI / 180, c = Math.cos(a);   // as the globe's own (globe.js)
-    pos[o] = -Math.cos(phi) * c * R; pos[o + 1] = Math.sin(a) * R; pos[o + 2] = Math.sin(phi) * c * R;
-  };
-  function spawn(p) {
-    const f = field;
-    for (let tries = 0; tries < 20; tries++) {
-      const k = f.ocean[Math.floor(Math.random() * f.ocean.length)];
-      const la = f.lat0 - Math.floor(k / f.w) * f.step + (Math.random() - 0.5) * f.step;
-      if (Math.random() > Math.cos(la * Math.PI / 180)) continue;            // even over the sphere, not crowded at the poles
-      lat[p] = la; lon[p] = f.lon0 + (k % f.w) * f.step + (Math.random() - 0.5) * f.step;
-      break;
+  const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: RIPPLE_GLSL_V, fragmentShader: RIPPLE_GLSL_F, transparent: true, depthWrite: false });
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1.0005, seg, seg / 2), mat);
+  mesh.renderOrder = 1; world.add(mesh);
+  let gone = false, ready = false, opacity = 0;
+  load().then((f) => {
+    if (!f || gone) return;
+    const d = new Uint8Array(f.w * f.h * 4);
+    for (let k = 0; k < f.w * f.h; k++) {
+      const wet = f.m[k >> 3] & (1 << (k & 7));
+      d[4 * k] = Math.round(Math.max(0, Math.min(1, f.u[k] * f.q / 4 + 0.5)) * 255);
+      d[4 * k + 1] = Math.round(Math.max(0, Math.min(1, f.v[k] * f.q / 4 + 0.5)) * 255);
+      d[4 * k + 2] = wet ? 255 : 0; d[4 * k + 3] = 255;
     }
-    age[p] = 0; life[p] = 3 + Math.random() * 5; spd[p] = 0;
-    const o = p * K * 3; xyz(lat[p], lon[p], o);
-    for (let s = 1; s < K; s++) { pos[o + s * 3] = pos[o]; pos[o + s * 3 + 1] = pos[o + 1]; pos[o + s * 3 + 2] = pos[o + 2]; }
-    for (let s = 0; s < K; s++) col[(p * K + s) * 4 + 3] = 0;
-  }
-  // the current here now: the real usual flow, plus the wind-driven change, plus El Nino's
-  function flow(la, lo, out) {
-    if (!real(la, lo, out)) return null;
-    if (winds) {
-      windGap(winds, la, lo, tw);
-      const turn = -Math.PI / 4 * Math.sign(la) * Math.min(1, Math.abs(la) / 10), c = Math.cos(turn), s = Math.sin(turn);
-      out[0] += EK * (tw[0] * c - tw[1] * s); out[1] += EK * (tw[0] * s + tw[1] * c);
-    }
-    const plo = ((lo % 360) + 360) % 360;
-    if (enso && Math.abs(la) < 8 && plo >= 140 && plo <= 280) out[0] += ENSO_U * enso * Math.exp(-((la / 3) ** 2));
-    return out;
-  }
-  load().then((f) => { if (!f) return; for (let p = 0; p < N; p++) { spawn(p); age[p] = Math.random() * life[p]; } ready = true; });
+    const t = new THREE.DataTexture(d, f.w, f.h, THREE.RGBAFormat);
+    t.wrapS = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+    U.uFlow.value = t; ready = true;
+  });
+  countryIds().then((r) => {           // the coasts, sharper than the currents' 1-degree grid
+    if (!r || gone) return;
+    const c = document.createElement("canvas"); c.width = 2048; c.height = 1024;
+    const g = c.getContext("2d"), im = g.createImageData(2048, 1024);
+    for (let i = 0, p = 0; i < r.idx.length; i++, p += 4) { const v = r.idx[i] ? 255 : 0; im.data[p] = im.data[p + 1] = im.data[p + 2] = v; im.data[p + 3] = 255; }
+    g.putImageData(im, 0, 0);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
+    U.uLand.value = t; U.uLandOk.value = 1;
+  });
   return {
-    setWorld(gd) { if (gd && typeof gd.enso === "number") enso = Math.max(-2.5, Math.min(3, gd.enso)); },
-    setWinds(w) { winds = w; },
-    setClouds(t) { CU.uCloud.value = t; CU.uHasCloud.value = t ? 1 : 0; },
+    setWorld(gd) { if (gd && typeof gd.enso === "number") U.uEnso.value = gd.enso; },
+    setWinds() {},
+    setClouds(t) { U.uCloud.value = t; U.uHasCloud.value = t ? 1 : 0; },
     update(dt, alt) {
-      const want = ready ? Math.max(0, Math.min(1, (3.6 - alt) / 0.6)) : 0;
-      opacity += (want - opacity) * 0.1; mat.opacity = opacity; lines.visible = opacity > 0.01;
-      if (!lines.visible) return;
-      dt = Math.min(0.1, dt);
-      // farther out, the water moves faster on screen and the ripples are wider, so the streaks and their waves look
-      // about the same size on screen at any zoom (at 14 km a ripple vanished when the whole globe was in view)
-      const zf = Math.max(0.5, Math.min(5, alt / 0.7));
-      const sec = dt * DAYS_PER_SEC * zf * 86400, push = ++frame % PUSH === 0;
-      for (let p = 0; p < N; p++) {
-        age[p] += dt;
-        const f = flow(lat[p], lon[p], tmp);
-        if (!f || age[p] > life[p]) { spawn(p); continue; }
-        const c = Math.max(0.15, Math.cos(lat[p] * Math.PI / 180));
-        lat[p] += f[1] * sec / 111000; lon[p] += f[0] * sec / (111000 * c);
-        if (lat[p] > 79 || lat[p] < -79) { spawn(p); continue; }
-        spd[p] = Math.hypot(f[0], f[1]);
-        const o = p * K * 3, oc = p * K * 4;
-        if (push) {                                    // the trail moves on: each point takes the one before it
-          pos.copyWithin(o + 3, o, o + (K - 1) * 3);
-          col.copyWithin(oc + 4, oc, oc + (K - 1) * 4);
-        }
-        // drawn with a ripple across the flow, so each streak is a wave, not a straight line
-        // the ripple grows with the water's speed (about a tenth of the streak's length), so slow water doesn't zigzag
-        const amp = Math.min(WAVE_KM, spd[p] * 20) * zf;
-        const w = amp * Math.sin(age[p] * 2 * Math.PI / WAVE_S + ph[p]) / Math.max(1e-6, spd[p]);
-        xyz(lat[p] + f[0] * w / 111, lon[p] - f[1] * w / (111 * c), o);
-        // brighter where the water is faster; fading in when born and out before it ends; the tail fainter
-        const b = Math.min(1, 0.2 + spd[p] * 1.6) * Math.min(1, age[p] / 0.6, (life[p] - age[p]) / 0.8);
-        col[oc] = 0.62; col[oc + 1] = 0.86; col[oc + 2] = 1.0; col[oc + 3] = b;
-        if (push) for (let s = 1; s < K; s++) col[oc + s * 4 + 3] *= 1 - 1 / K;
-      }
-      pa.needsUpdate = true; ca.needsUpdate = true;
+      const want = ready ? 1 : 0;
+      opacity += (want - opacity) * 0.05; U.uOpacity.value = opacity; mesh.visible = opacity > 0.01;
+      U.uTime.value += Math.min(0.1, dt);
+      U.uWave.value = Math.max(0.0006, Math.min(0.06, 0.022 * alt));     // ripples about the same size on screen at any zoom
     },
-    dispose() { world.remove(lines); g.dispose(); mat.dispose(); },
+    dispose() { gone = true; world.remove(mesh); mesh.geometry.dispose(); mat.dispose(); },
   };
 }
