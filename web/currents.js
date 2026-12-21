@@ -43,11 +43,19 @@ export function real(lat, lon, out) {
 }
 
 const RIPPLE_GLSL_V = `
-varying vec3 vP; varying vec2 vUv;
-void main() { vP = position; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+#include <common>
+#include <logdepthbuf_pars_vertex>
+varying vec3 vP; varying vec2 vUv; varying vec3 vCam;
+void main() {
+  vP = position; vUv = uv;
+  vCam = transpose(mat3(modelMatrix)) * (cameraPosition - modelMatrix[3].xyz);    // the camera, in the globe's own frame
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  #include <logdepthbuf_vertex>
+}`;
 const RIPPLE_GLSL_F = `
+#include <logdepthbuf_pars_fragment>
 uniform sampler2D uFlow; uniform sampler2D uLand; uniform sampler2D uCloud; uniform vec3 uSun; uniform float uTime, uWave, uOpacity, uHasCloud, uLandOk, uEnso;
-varying vec3 vP; varying vec2 vUv;
+varying vec3 vP; varying vec2 vUv; varying vec3 vCam;
 const float PI = 3.14159265;
 // a few swells crossing at different angles (fixed directions around the globe, so no seams), carried by the flow
 float swells(vec3 q, out vec3 grad) {
@@ -63,6 +71,7 @@ float swells(vec3 q, out vec3 grad) {
   return h;
 }
 void main() {
+  #include <logdepthbuf_fragment>
   vec3 up = normalize(vP);
   float lat = asin(clamp(up.y, -1.0, 1.0)) * 180.0 / PI;
   float lon = atan(up.z, -up.x) * 180.0 / PI - 180.0;
@@ -84,7 +93,7 @@ void main() {
   vec3 n = normalize(up - 0.035 * uWave * tg);
   float daySide = clamp(dot(up, uSun) * 5.0 + 0.25, 0.0, 1.0);
   float d = dot(n, uSun) - dot(up, uSun);
-  vec3 cam = transpose(mat3(modelMatrix)) * (cameraPosition - modelMatrix[3].xyz);
+  vec3 cam = vCam;
   float spec = pow(max(dot(reflect(-uSun, n), normalize(cam - vP)), 0.0), 60.0) * daySide;
   float lit = d * mix(0.35, 1.0, daySide);
   vec3 col = lit > 0.0 ? vec3(0.82, 0.92, 1.0) : vec3(0.0, 0.02, 0.06);
@@ -95,14 +104,15 @@ void main() {
 }`;
 
 export function addCurrents(world, tier) {
-  const seg = tier === "low" ? 128 : 256;
+  const seg = tier === "low" ? 192 : 256;
   const flowTex = new THREE.DataTexture(new Uint8Array(4), 1, 1); flowTex.needsUpdate = true;
   const U = {
     uFlow: { value: flowTex }, uLand: { value: flowTex }, uCloud: { value: null }, uSun: SUN.uSun, uTime: { value: 0 },
     uWave: { value: 0.03 }, uOpacity: { value: 0 }, uHasCloud: { value: 0 }, uLandOk: { value: 0 }, uEnso: { value: 0 },
   };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: RIPPLE_GLSL_V, fragmentShader: RIPPLE_GLSL_F, transparent: true, depthWrite: false });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1.0005, seg, seg / 2), mat);
+  // a little above the sea and finely divided: a coarser sphere dips below the globe's own between its corners
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1.0025, seg, seg / 2), mat);
   mesh.renderOrder = 1; world.add(mesh);
   let gone = false, ready = false, opacity = 0;
   load().then((f) => {
