@@ -798,6 +798,14 @@
    "what": "Making each person's four brain systems go together the way they do in real adults, for example more threat with less social bonding.",
    "source": "Data were provided by the Human Connectome Project, WU-Minn Consortium (Principal Investigators: David Van Essen and Kamil Ugurbil; 1U54MH091657): open data for about 1,200 adults.",
    "why": "Rejected December 20, 2026: it didn't bring the spread of happiness closer to real surveys. The same data showed that brain sizes predict none of these behaviours (all r below 0.09), so brain scans can't set a simulated person's profile."
+  },
+  {
+   "id": "ocean_economy",
+   "name": "Ocean warmth hits economies: cyclones and El Niño fisheries",
+   "status": "kept",
+   "what": "Coastal countries in the real storm basins are struck by a major hurricane, typhoon or cyclone about once a decade, in their season. El Niño means fewer Atlantic strikes and more eastern Pacific ones; warming adds a little. Each strike slows growth for 15 years. In a strong El Niño, Peru's, Ecuador's and Chile's fisheries lose growth.",
+   "source": "Hsiang & Jina (2014), NBER w20352: a 90th-percentile cyclone year lowers income per person 7.4% two decades later, with no bounce-back. El Niño sizes match the weather calibration (NOAA CPC seasons; US landfalls 1950 onward). Fisheries sizes are rough estimates.",
+   "why": "Kept December 20, 2026. Offline test over 100 years: 67 exposed countries, about 8 major strikes a year; Atlantic strikes 3.6 a year in La Niña vs 2.5 in El Niño."
   }
  ],
  "migration_baseline": {
