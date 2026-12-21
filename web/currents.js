@@ -71,29 +71,29 @@ void main() {
   if (sea < 0.01) discard;
   // the flow lines: the stream function and which way it rises (across the current)
   float psi = psiAt(lat, lon);
-  float gx = (psiAt(lat, lon + 0.5) - psiAt(lat, lon - 0.5)) / max(0.1, cos(lat * PI / 180.0));
-  float gy = psiAt(lat + 0.5, lon) - psiAt(lat - 0.5, lon);
+  float gx = (psiAt(lat, lon + 1.5) - psiAt(lat, lon - 1.5)) / max(0.1, cos(lat * PI / 180.0)) / 3.0;
+  float gy = (psiAt(lat + 1.5, lon) - psiAt(lat - 1.5, lon)) / 3.0;
   vec3 north = normalize(vec3(0.0, 1.0, 0.0) - up * up.y + vec3(1e-5, 0.0, 0.0)), east = cross(north, up);
   float gl = length(vec2(gx, gy));
   vec3 across = gl > 1e-7 ? normalize(east * gx + north * gy) : east;
   // ripples along the flow lines, rolling slowly outward; faded where they'd be too close together to draw
   float ph = psi * uRings - uTime * 0.8;
   float fw = fwidth(ph);
-  float amp = (1.0 - smoothstep(0.8, 2.2, fw)) * smoothstep(0.0, 0.004, gl * uRings);
-  vec3 n = normalize(up + 0.75 * amp * cos(ph) * across);
+  float amp = (1.0 - smoothstep(0.8, 2.2, fw)) * smoothstep(0.0, 0.02, gl * uRings);
+  vec3 n = normalize(up + 0.6 * amp * cos(ph) * across);
   // lit like the pictures of water: a soft light from above and the sun, deep blue between, bright on the crests
   vec3 V = normalize(vCam - vP);
   vec3 Lk = normalize(up * 0.55 + V * 0.35 + north * 0.45);
   float shade = dot(n, Lk) - dot(up, Lk);
   vec3 R = reflect(-V, n);
-  float hi = pow(max(dot(R, Lk), 0.0), 18.0) + 0.6 * pow(max(dot(R, uSun), 0.0), 40.0) * step(0.0, dot(up, uSun));
+  float hi = pow(max(dot(R, Lk), 0.0), 24.0) + 0.5 * pow(max(dot(R, uSun), 0.0), 60.0) * step(0.0, dot(up, uSun));
   float day = clamp(dot(up, uSun) * 4.0 + 0.45, 0.25, 1.0);
   vec3 deep = vec3(0.04, 0.16, 0.38), light = vec3(0.72, 0.86, 1.0);
   vec3 col = mix(deep, light, clamp(0.5 + shade * 2.2, 0.0, 1.0));
   col += vec3(1.0) * hi * amp * 0.9;
-  float a = (0.22 + 0.35 * amp * abs(shade) * 2.0 + 0.5 * hi * amp) * day;
+  float a = (0.06 + 0.5 * amp * abs(shade) + 0.55 * hi * amp) * day;
   if (uHasCloud > 0.5) a *= 1.0 - 0.9 * smoothstep(0.06, 0.8, texture2D(uCloud, vUv).r);
-  gl_FragColor = vec4(col, clamp(a, 0.0, 0.75) * sea * uOpacity);
+  gl_FragColor = vec4(col, clamp(a, 0.0, 0.6) * sea * uOpacity);
 }`;
 
 let psiP = null;
