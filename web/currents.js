@@ -85,10 +85,14 @@ void main() {
     float gy = (psiAt(mlat + 1.5, mlon) - psiAt(mlat - 1.5, mlon)) / 3.0;
     vec2 f = vec2(-gy, gx);
     f = length(f) > 1e-7 ? normalize(f) : vec2(1.0, 0.0);
-    // (((: three evenly spaced arcs around a point just behind the mark, each over the same 100 degrees, ends tapered
-    vec2 p = q - (mid - f * uCell * 0.16);
+    // a light motion: each mark sways gently back and forth along the current, at its own pace
+    float hp = hash2(cell + 5.3) * 6.2832;
+    mid += f * uCell * 0.06 * sin(uTime * 0.9 + hp);
+    // three evenly spaced arcs around a point just ahead of the mark, drawn on the side behind it, so the shortest arc
+    // leads the way the water goes; each over the same 100 degrees, ends tapered
+    vec2 p = q - (mid + f * uCell * 0.16);
     float r = length(p) / (uCell * 0.1);
-    float facing = dot(p / max(1e-6, length(p)), f);
+    float facing = -dot(p / max(1e-6, length(p)), f);
     float n = clamp(floor(r + 0.5), 1.0, 3.0);
     float px = abs(r - n) / max(1e-6, fwidth(r));                // distance from the arc's line, in screen pixels
     float stroke = 1.0 - smoothstep(0.55, 1.35, px);             // about a 2-pixel line, smooth edges
@@ -98,7 +102,7 @@ void main() {
   if (a < 0.01) discard;
   // a darker ocean blue, blended with the sea's own colour under the mark
   vec3 base = uHasBase > 0.5 ? texture2D(uBase, vUv).rgb : vec3(0.06, 0.16, 0.32);
-  vec3 col = mix(base, vec3(0.02, 0.09, 0.24), 0.7);
+  vec3 col = mix(base, vec3(0.01, 0.05, 0.15), 0.8);
   float day = clamp(dot(up, uSun) * 4.0 + 0.5, 0.4, 1.0);
   // underneath the clouds: hidden wherever there's cloud, even thin cloud (the clouds are partly see-through)
   if (uHasCloud > 0.5) a *= 1.0 - smoothstep(0.02, 0.3, texture2D(uCloud, vUv).r);
