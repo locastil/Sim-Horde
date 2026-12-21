@@ -15,7 +15,7 @@ import { NX, NY, LAT0, DEG } from "/skysim.js";
 const COUNT = { low: 5000, medium: 9000, high: 14000, epic: 20000 };
 const K = 20;                       // points in each streak's trail
 const PUSH = 2;                     // frames between trail points
-const WAVE_KM = 14, WAVE_S = 0.55;  // the streaks ripple side to side as they go: about 14 km, a ripple every half second
+const WAVE_KM = 14, WAVE_S = 0.55;  // the streaks ripple side to side as they go: up to 14 km, a ripple every half second
 const DAYS_PER_SEC = 4;             // how fast the water moves on screen
 const EK = 0.015, ENSO_U = 0.25;    // wind-driven share of the wind's speed; El Nino current change, m/s per degree
 const R = 1.0012;                   // just above the sea
@@ -147,7 +147,9 @@ export function addCurrents(world, tier) {
           col.copyWithin(oc + 4, oc, oc + (K - 1) * 4);
         }
         // drawn with a ripple across the flow, so each streak is a wave, not a straight line
-        const w = WAVE_KM * Math.sin(age[p] * 2 * Math.PI / WAVE_S + ph[p]) / Math.max(1e-6, spd[p]);
+        // the ripple grows with the water's speed (about a tenth of the streak's length), so slow water doesn't zigzag
+        const amp = Math.min(WAVE_KM, spd[p] * 20);
+        const w = amp * Math.sin(age[p] * 2 * Math.PI / WAVE_S + ph[p]) / Math.max(1e-6, spd[p]);
         xyz(lat[p] + f[0] * w / 111, lon[p] - f[1] * w / (111 * c), o);
         // brighter where the water is faster; fading in when born and out before it ends; the tail fainter
         const b = Math.min(1, 0.2 + spd[p] * 1.6) * Math.min(1, age[p] / 0.6, (life[p] - age[p]) / 0.8);
