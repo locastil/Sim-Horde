@@ -18,7 +18,7 @@ import { load, real } from "/currents.js";
 
 const STEP = 6;                       // hours per ocean step
 const TAU = 60 * 24;                  // hours to fade back to usual
-const ENSO_TAU = 20 * 24;             // hours for the equatorial Pacific to follow the index
+const ENSO_TAU = 5 * 24;              // hours for the equatorial Pacific to follow the index (fast, so the fading to usual can't hold it below)
 const WIND_COOL = 0.004 / 24;         // C per hour per m/s of wind above usual
 const WAKE = 1.5 / 24;                // C per hour under a strong tropical storm
 const N = NX * NY;
